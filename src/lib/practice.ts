@@ -2,14 +2,23 @@ import { z } from "zod";
 
 export type Mode = "video" | "audio";
 
-export type PracticeSetup = { topicId: string; speakSeconds: number; mode: Mode };
+/** How long the speaker means to talk for, in seconds, or null for no time limit. */
+export type SpeakSeconds = number | null;
+
+export type PracticeSetup = { topicId: string; speakSeconds: SpeakSeconds; mode: Mode };
 
 /** The part of a topic the practice pages show and pass around. */
 export type TopicSummary = { id: string; text: string };
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-export const SPEAK_SECONDS = { min: 10, max: 3600, default: 120 } as const;
+/** The speaking times on offer, shortest first, then no time limit. */
+export const SPEAK_TIMES: readonly SpeakSeconds[] = [120, 300, 600, null];
+
+export const DEFAULT_SPEAK_SECONDS = 120;
+
+/** How the query string spells no time limit. */
+const UNLIMITED = "unlimited";
 
 /** How long a custom topic's text may be, after trimming. */
 export const CUSTOM_TOPIC_LENGTH = { min: 3, max: 300 } as const;
@@ -21,10 +30,10 @@ export const customTopicText = z
   .min(CUSTOM_TOPIC_LENGTH.min, `Write a topic of at least ${CUSTOM_TOPIC_LENGTH.min} characters.`)
   .max(CUSTOM_TOPIC_LENGTH.max, `Keep the topic to ${CUSTOM_TOPIC_LENGTH.max} characters or fewer.`);
 
-/** Rounds a speaking time and brings it within the allowed range. Not-a-number gives the minimum. */
-export function clampSpeakSeconds(value: number): number {
-  if (Number.isNaN(value)) return SPEAK_SECONDS.min;
-  return Math.min(SPEAK_SECONDS.max, Math.max(SPEAK_SECONDS.min, Math.round(value)));
+/** The timed speaking time on offer nearest to `seconds`. Ties go to the shorter one. */
+export function nearestSpeakTime(seconds: number): number {
+  const timed = SPEAK_TIMES.filter((time) => time !== null);
+  return timed.reduce((best, time) => (Math.abs(time - seconds) < Math.abs(best - seconds) ? time : best));
 }
 
 export function isMode(value: unknown): value is Mode {
@@ -33,15 +42,17 @@ export function isMode(value: unknown): value is Mode {
 
 /**
  * Reads a practice setup from the query string. Each field is present only when its value is
- * usable, so callers choose their own fallbacks. A speaking time is brought within the limits.
+ * usable, so callers choose their own fallbacks. A speaking time is "unlimited" or a number of
+ * seconds, which is moved to the nearest one on offer, so older links still work.
  */
 export function parseSetup(query: SearchParams): Partial<PracticeSetup> {
   const setup: Partial<PracticeSetup> = {};
   const { topic, speak, mode } = query;
 
   if (typeof topic === "string" && z.uuid().safeParse(topic).success) setup.topicId = topic;
-  if (typeof speak === "string" && speak.trim() !== "" && Number.isFinite(Number(speak))) {
-    setup.speakSeconds = clampSpeakSeconds(Number(speak));
+  if (speak === UNLIMITED) setup.speakSeconds = null;
+  else if (typeof speak === "string" && speak.trim() !== "" && Number.isFinite(Number(speak))) {
+    setup.speakSeconds = nearestSpeakTime(Number(speak));
   }
   if (isMode(mode)) setup.mode = mode;
   return setup;
@@ -49,7 +60,11 @@ export function parseSetup(query: SearchParams): Partial<PracticeSetup> {
 
 /** A link to `path` carrying the setup in its query string, in the form `parseSetup` reads. */
 export function setupHref(path: string, setup: PracticeSetup): string {
-  const query = new URLSearchParams({ topic: setup.topicId, speak: String(setup.speakSeconds), mode: setup.mode });
+  const query = new URLSearchParams({
+    topic: setup.topicId,
+    speak: setup.speakSeconds === null ? UNLIMITED : String(setup.speakSeconds),
+    mode: setup.mode,
+  });
   return `${path}?${query}`;
 }
 
@@ -58,18 +73,14 @@ export function recordingMode(mimeType: string): Mode {
   return mimeType.trim().toLowerCase().startsWith("audio/") ? "audio" : "video";
 }
 
-/** Speaking times for a retake are offered in steps of this many seconds. */
-const RETAKE_STEP_SECONDS = 30;
-
 /**
- * A link to setup for a retake of a recording: the same topic and mode, with the speaking time
- * taken from how long the recording ran, rounded to the nearest step and within the limits.
+ * A link to setup for a retake of a recording: the same topic and mode, with the timed speaking
+ * time on offer nearest to how long the recording ran.
  */
 export function practiceAgainHref(recording: { topicId: string; durationSeconds: number; mimeType: string }): string {
-  const rounded = Math.round(recording.durationSeconds / RETAKE_STEP_SECONDS) * RETAKE_STEP_SECONDS;
   return setupHref("/practice", {
     topicId: recording.topicId,
-    speakSeconds: clampSpeakSeconds(rounded),
+    speakSeconds: nearestSpeakTime(recording.durationSeconds),
     mode: recordingMode(recording.mimeType),
   });
 }

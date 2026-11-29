@@ -121,7 +121,10 @@ function useFakeClock() {
 const startButton = () => screen.getByRole("button", { name: "Start recording" });
 const stopButton = () => screen.getByRole("button", { name: "Stop and save" });
 
-async function renderReady({ mode = "video", speakSeconds = 60 }: { mode?: Mode; speakSeconds?: number } = {}) {
+async function renderReady({
+  mode = "video",
+  speakSeconds = 60,
+}: { mode?: Mode; speakSeconds?: number | null } = {}) {
   const user = userEvent.setup();
   render(<RecordSession topic={topic} speakSeconds={speakSeconds} mode={mode} />);
   await waitFor(() => expect(startButton()).toBeEnabled());
@@ -247,6 +250,25 @@ describe("the speaking timer", () => {
     expect(FakeMediaRecorder.instances[0].stop).not.toHaveBeenCalled();
   });
 
+  it("says there's no time limit before recording starts, when there isn't one", async () => {
+    await renderReady({ speakSeconds: null });
+    expect(screen.getByText("No time limit")).toBeInTheDocument();
+  });
+
+  it("counts up with no time limit, never flashing or showing overtime", async () => {
+    const advance = useFakeClock();
+    const user = await renderReady({ speakSeconds: null });
+    await user.click(startButton());
+    expect(timer()).toHaveTextContent("0:00");
+
+    await advance(754_000);
+
+    expect(timer()).toHaveTextContent("12:34");
+    expect(timer()).not.toHaveClass("flash");
+    expect(timer()).not.toHaveClass("overtime");
+    expect(screen.queryByText(/Time's up/)).not.toBeInTheDocument();
+  });
+
   it("saves the full duration, overtime included, when the speaker stops", async () => {
     const advance = useFakeClock();
     const user = await renderReady({ speakSeconds: 10 });
@@ -325,10 +347,10 @@ describe("device access", () => {
 
 describe("changing the setup", () => {
   it("links back to the setup page with the topic, speaking time and mode filled in", async () => {
-    await renderReady({ mode: "audio", speakSeconds: 75 });
+    await renderReady({ mode: "audio", speakSeconds: 300 });
     expect(screen.getByRole("link", { name: "Change setup" })).toHaveAttribute(
       "href",
-      `/practice?topic=${topic.id}&speak=75&mode=audio`,
+      `/practice?topic=${topic.id}&speak=300&mode=audio`,
     );
   });
 

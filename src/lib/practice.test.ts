@@ -6,18 +6,26 @@ const topicId = "6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f";
 
 describe("parseSetup", () => {
   it("reads the topic, speaking time and mode from the query", () => {
-    expect(parseSetup({ topic: topicId, speak: "90", mode: "audio" })).toEqual({
+    expect(parseSetup({ topic: topicId, speak: "300", mode: "audio" })).toEqual({
       topicId,
-      speakSeconds: 90,
+      speakSeconds: 300,
       mode: "audio",
     });
   });
 
+  it("reads an unlimited speaking time as null", () => {
+    expect(parseSetup({ speak: "unlimited" })).toEqual({ speakSeconds: null });
+  });
+
   it.each([
-    ["1", 10],
-    ["99999", 3600],
-    ["45.6", 46],
-  ])("brings a speaking time of %s within the limits as %i", (speak, expected) => {
+    ["1", 120],
+    ["90", 120],
+    ["210", 120],
+    ["211", 300],
+    ["450", 300],
+    ["451", 600],
+    ["99999", 600],
+  ])("moves a speaking time of %s to the nearest on offer, %i", (speak, expected) => {
     expect(parseSetup({ topic: topicId, speak, mode: "video" }).speakSeconds).toBe(expected);
   });
 
@@ -30,6 +38,7 @@ describe("parseSetup", () => {
     ["a repeated topic", { topic: [topicId, topicId] }],
     ["a non-numeric speaking time", { speak: "long" }],
     ["an empty speaking time", { speak: "" }],
+    ["an unlimited speaking time in the wrong case", { speak: "Unlimited" }],
     ["an unknown mode", { mode: "screen" }],
     ["a mode in the wrong case", { mode: "Audio" }],
   ])("leaves out %s", (_name, query) => {
@@ -38,15 +47,21 @@ describe("parseSetup", () => {
 });
 
 describe("setupHref", () => {
-  const setup = { topicId, speakSeconds: 75, mode: "audio" } as const;
+  const setup = { topicId, speakSeconds: 300, mode: "audio" } as const;
 
   it("builds a link to the given page with the setup in the query", () => {
-    expect(setupHref("/practice/record", setup)).toBe(`/practice/record?topic=${topicId}&speak=75&mode=audio`);
+    expect(setupHref("/practice/record", setup)).toBe(`/practice/record?topic=${topicId}&speak=300&mode=audio`);
   });
 
-  it("round-trips through parseSetup", () => {
-    const url = new URL(setupHref("/practice", setup), "http://localhost");
-    expect(parseSetup(Object.fromEntries(url.searchParams))).toEqual(setup);
+  it("spells no time limit as unlimited", () => {
+    expect(setupHref("/practice", { ...setup, speakSeconds: null })).toBe(
+      `/practice?topic=${topicId}&speak=unlimited&mode=audio`,
+    );
+  });
+
+  it.each([300, null])("round-trips a speaking time of %s through parseSetup", (speakSeconds) => {
+    const url = new URL(setupHref("/practice", { ...setup, speakSeconds }), "http://localhost");
+    expect(parseSetup(Object.fromEntries(url.searchParams))).toEqual({ ...setup, speakSeconds });
   });
 });
 
@@ -63,27 +78,19 @@ describe("recordingMode", () => {
 });
 
 describe("practiceAgainHref", () => {
-  const recording = { topicId, durationSeconds: 100, mimeType: "audio/webm" };
+  const recording = { topicId, durationSeconds: 280, mimeType: "audio/webm" };
 
-  it("links to setup with the recording's topic, its duration as the speaking time and its mode", () => {
-    expect(practiceAgainHref(recording)).toBe(`/practice?topic=${topicId}&speak=90&mode=audio`);
+  it("links to setup with the recording's topic, the speaking time nearest its duration and its mode", () => {
+    expect(practiceAgainHref(recording)).toBe(`/practice?topic=${topicId}&speak=300&mode=audio`);
   });
 
   it.each([
-    [44, 30],
-    [45, 60],
-    [134, 120],
-    [136, 150],
-  ])("rounds a duration of %is to the nearest 30 seconds, giving %i", (durationSeconds, expected) => {
-    const url = new URL(practiceAgainHref({ ...recording, durationSeconds }), "http://localhost");
-    expect(url.searchParams.get("speak")).toBe(String(expected));
-  });
-
-  it.each([
-    [0, 10],
-    [5, 10],
-    [7200, 3600],
-  ])("brings a duration of %is within the limits as %i", (durationSeconds, expected) => {
+    [0, 120],
+    [100, 120],
+    [211, 300],
+    [451, 600],
+    [7200, 600],
+  ])("turns a duration of %is into the nearest timed speaking time, %i", (durationSeconds, expected) => {
     const url = new URL(practiceAgainHref({ ...recording, durationSeconds }), "http://localhost");
     expect(url.searchParams.get("speak")).toBe(String(expected));
   });

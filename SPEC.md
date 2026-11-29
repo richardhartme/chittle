@@ -13,9 +13,9 @@ General self-improvers and professionals (interview, presentation and public-spe
 1. User signs in with a magic link.
 2. User picks a **category** (e.g. Interview, Everyday, Opinion, Storytelling, Work).
 3. The app serves a random **topic** from that category. The user can ask for **another topic** as often as they like, with no cap, choose one from the category's list, or write a **custom topic** of their own.
-4. User sets their **speaking duration** and chooses to record **video and audio** or **audio only**, then continues to the record page. Setup never turns on the camera or microphone.
+4. User picks a **speaking time** of 2, 5 or 10 minutes, or unlimited, and chooses to record **video and audio** or **audio only**, then continues to the record page. Setup never turns on the camera or microphone.
 5. The record page asks only for the devices the chosen mode needs and shows a camera preview or a microphone level meter. The user prepares for as long as they like, then presses **Start recording**.
-6. While recording, the speaking time counts down. At zero it flashes, then counts the overtime. It never stops the recording: the user stops when they've finished.
+6. While recording, the speaking time counts down. At zero it flashes, then counts the overtime. With unlimited time it counts up instead. It never stops the recording: the user stops when they've finished.
 7. The recording is uploaded and saved to the user's private library, and the user lands on its results page.
 8. If the user has entered their provider keys, the recording is **assessed in the background**. The results page shows "Analysing…" and fills in when it's done.
 9. User reviews the score, feedback and coach insights, then can **practise the same topic again** to improve on it.
@@ -51,7 +51,7 @@ General self-improvers and professionals (interview, presentation and public-spe
 - Two modes, chosen on the setup page: **video and audio**, or **audio only**. The setup page remembers the last choice in the browser (`localStorage`); a mode in the URL takes priority.
 - Recorded via `MediaRecorder`. Video mode shows a camera preview before and during recording; audio-only mode asks for the microphone alone and shows a live level meter.
 - There's no prep timer: preparation is however long the user waits before pressing Start recording.
-- The speaking time counts down, flashes at zero, then shows the overtime (e.g. "+0:23"). It never cuts the speaker off; the alert is visual only, so nothing is added to the recording.
+- The speaking time counts down, flashes at zero, then shows the overtime (e.g. "+0:23"). With unlimited time it counts up from 0:00. It never cuts the speaker off; the alert is visual only, so nothing is added to the recording.
 - Store whatever format the browser produces (WebM on Chrome/Firefox, MP4 on Safari, for both video and audio) and record its MIME type. Whether a recording is audio only or video is derived from that MIME type. Transcoding is out of scope.
 - No limits on recording length or storage.
 
@@ -105,7 +105,7 @@ Shape, Brevity and Conviction are shown under "What you said", and Clarity, Flue
 ### Results page (`/library/[id]`)
 - Player (video uses the browser's controls; audio has the app's own: play/pause, a seek bar with the time, mute and volume, which phones leave to their own buttons), coach insights card, score composition bar (each dimension's share of 1000), six dimension cards under the headings "What you said" and "How you said it", overview, strengths, areas to improve, and the transcript as plain text.
 - Clicking a dimension card opens a drawer (native `<dialog>`) with its sub-scores, "View feedback" toggles, statistics and charts. A "Coach insights" card above the score shows the summary (or, for assessments from before it, the suggested opening) and opens a drawer with the coach insights and the ideal version.
-- A "Practise this topic again" link under the date opens setup with the same topic, speaking time and mode filled in.
+- A "Practise this topic again" link under the date opens setup with the same topic and mode filled in, and the timed speaking time nearest the recording's length.
 - When the speaker has an earlier assessed recording of the topic, the results show its score and the change beside the total (linking to it), and each dimension card shows its change.
 - Retry or Assess as described above. Once assessed, Re-assess sits at the foot of the page, above Delete, each in its own card.
 
@@ -201,7 +201,7 @@ The local-disk implementation writes under a configurable directory outside the 
 - `/login`, `/auth/verify` — magic link request and consumption
 - `/` — landing page when signed out; dashboard when signed in
 - `/practice` — setup: category, topic, speaking time and mode. Reads `topic`, `speak` and `mode` from the query to prefill when coming back from the record page or from "Practise this topic again".
-- `/practice/record?topic=<id>&speak=<seconds>&mode=video|audio` — device access, preview or level meter, recording and upload. Redirects to `/practice` if the topic is missing or unknown; the speaking time is clamped to 10–3600 seconds and the mode defaults to video.
+- `/practice/record?topic=<id>&speak=<seconds>|unlimited&mode=video|audio` — device access, preview or level meter, recording and upload. Redirects to `/practice` if the topic is missing or unknown; a number of seconds is moved to the nearest of 120, 300 and 600, the speaking time defaults to 120 and the mode defaults to video.
 - `/library` — list of recordings; `/library/[id]` — results page
 - `/account` — provider keys and account deletion
 - `POST /api/recordings` — upload (raw audio or video body, `topicId` and `durationSeconds` in the query string), then starts an assessment; `GET /api/recordings/[id]/file` — authenticated stream with byte-range support; `DELETE /api/recordings/[id]`

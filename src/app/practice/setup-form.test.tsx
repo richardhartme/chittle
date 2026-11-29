@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -57,6 +57,7 @@ afterEach(() => {
 });
 
 const continueButton = () => screen.getByRole("button", { name: "Continue" });
+const speakTime = (name: string) => screen.getByRole("button", { name });
 
 async function getTopic(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Get a random topic" }));
@@ -101,19 +102,38 @@ describe("the setup page", () => {
     expect(screen.queryByLabelText(/Prep time/)).not.toBeInTheDocument();
   });
 
-  it("clamps the speaking time to its limits and sends the clamped value", async () => {
+});
+
+describe("choosing a speaking time", () => {
+  it("offers 2, 5 and 10 minutes or unlimited, with 2 minutes chosen at first", () => {
+    render(<SetupForm categories={categories} />);
+    const group = within(screen.getByRole("group", { name: "Speaking time" }));
+
+    expect(group.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "2 min",
+      "5 min",
+      "10 min",
+      "Unlimited",
+    ]);
+    expect(speakTime("2 min")).toHaveAttribute("aria-pressed", "true");
+    expect(speakTime("5 min")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it.each([
+    ["5 min", "300"],
+    ["10 min", "600"],
+    ["Unlimited", "unlimited"],
+  ])("sends %s as speak=%s", async (label, speak) => {
     const user = userEvent.setup();
     render(<SetupForm categories={categories} />);
-    const speak = screen.getByLabelText("Speaking time (seconds)");
-
-    fireEvent.change(speak, { target: { value: "1" } });
-    expect(speak).toHaveValue(10);
-    fireEvent.change(speak, { target: { value: "99999" } });
-    expect(speak).toHaveValue(3600);
-
     await getTopic(user);
+
+    await user.click(speakTime(label));
+
+    expect(speakTime(label)).toHaveAttribute("aria-pressed", "true");
+    expect(speakTime("2 min")).toHaveAttribute("aria-pressed", "false");
     await user.click(continueButton());
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=3600&mode=video");
+    expect(push).toHaveBeenCalledWith(`/practice/record?topic=t1&speak=${speak}&mode=video`);
   });
 });
 
@@ -427,14 +447,14 @@ describe("choosing the recording mode", () => {
 });
 
 describe("coming back from the record page", () => {
-  const initial = { category: "b", topic: topicTwo, speakSeconds: 75, mode: "audio" as const };
+  const initial = { category: "b", topic: topicTwo, speakSeconds: 300, mode: "audio" as const };
 
   it("prefills the category, topic, speaking time and mode", () => {
     render(<SetupForm categories={categories} initial={initial} />);
 
     expect(screen.getByLabelText("Category")).toHaveValue("b");
     expect(screen.getByText(topicTwo.text, { selector: "p" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Speaking time (seconds)")).toHaveValue(75);
+    expect(speakTime("5 min")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("radio", { name: "Audio only" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Get another topic" })).toBeInTheDocument();
   });
@@ -445,7 +465,7 @@ describe("coming back from the record page", () => {
 
     await user.click(continueButton());
 
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t2&speak=75&mode=audio");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t2&speak=300&mode=audio");
     expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/topics/next")).toBe(false);
   });
 
@@ -457,8 +477,14 @@ describe("coming back from the record page", () => {
 
   it("uses the remembered mode when it isn't given one", () => {
     localStorage.setItem("chittle:practice-mode", "audio");
-    render(<SetupForm categories={categories} initial={{ speakSeconds: 75 }} />);
+    render(<SetupForm categories={categories} initial={{ speakSeconds: 600 }} />);
     expect(screen.getByRole("radio", { name: "Audio only" })).toBeChecked();
-    expect(screen.getByLabelText("Speaking time (seconds)")).toHaveValue(75);
+    expect(speakTime("10 min")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps an unlimited speaking time rather than falling back to the default", () => {
+    render(<SetupForm categories={categories} initial={{ speakSeconds: null }} />);
+    expect(speakTime("Unlimited")).toHaveAttribute("aria-pressed", "true");
+    expect(speakTime("2 min")).toHaveAttribute("aria-pressed", "false");
   });
 });
