@@ -543,6 +543,22 @@ video {
   font-weight: 500;
 }
 
+/* Speaking time choice on the setup page: one pressed button among a few. */
+
+.speak-times {
+  gap: 0.5rem;
+}
+
+.speak-times button {
+  padding: 0.45rem 1rem;
+  border-color: var(--border);
+}
+
+.speak-times button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--lavender-soft);
+}
+
 .choice {
   flex-direction: row;
   align-items: center;

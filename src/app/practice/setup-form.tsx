@@ -5,17 +5,18 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import {
   CUSTOM_TOPIC_LENGTH,
-  clampSpeakSeconds,
+  DEFAULT_SPEAK_SECONDS,
   isMode,
   type Mode,
-  SPEAK_SECONDS,
+  SPEAK_TIMES,
+  type SpeakSeconds,
   setupHref,
   type TopicSummary,
 } from "@/lib/practice";
 
 
 /** A setup to start from, e.g. when coming back from the record page. Every field is optional. */
-export type InitialSetup = { category?: string; topic?: TopicSummary; speakSeconds?: number; mode?: Mode };
+export type InitialSetup = { category?: string; topic?: TopicSummary; speakSeconds?: SpeakSeconds; mode?: Mode };
 
 type Props = { categories: { slug: string; name: string }[]; initial?: InitialSetup };
 
@@ -50,6 +51,8 @@ const MODE_OPTIONS: { value: Mode; label: string }[] = [
   { value: "audio", label: "Audio only" },
 ];
 
+const speakTimeLabel = (seconds: SpeakSeconds) => (seconds === null ? "Unlimited" : `${seconds / 60} min`);
+
 export function SetupForm({ categories, initial = {} }: Props) {
   const router = useRouter();
 
@@ -65,7 +68,10 @@ export function SetupForm({ categories, initial = {} }: Props) {
   const [customText, setCustomText] = useState("");
   const [savingTopic, setSavingTopic] = useState(false);
   const busy = loadingTopic || savingTopic;
-  const [speakSeconds, setSpeakSeconds] = useState<number>(initial.speakSeconds ?? SPEAK_SECONDS.default);
+  // Null is a real choice (no time limit), so only a missing speaking time falls back to the default.
+  const [speakSeconds, setSpeakSeconds] = useState<SpeakSeconds>(
+    initial.speakSeconds === undefined ? DEFAULT_SPEAK_SECONDS : initial.speakSeconds,
+  );
   // The mode given in the setup wins over the one remembered in this browser.
   const [chosenMode, setChosenMode] = useState<Mode | null>(initial.mode ?? null);
   const storedMode = useSyncExternalStore(subscribeToStorage, readStoredMode, () => null);
@@ -241,16 +247,19 @@ export function SetupForm({ categories, initial = {} }: Props) {
 
       {/* How to record it. */}
       <div className="row setup-options">
-        <label>
-          Speaking time (seconds)
-          <input
-            type="number"
-            min={SPEAK_SECONDS.min}
-            max={SPEAK_SECONDS.max}
-            value={speakSeconds}
-            onChange={(event) => setSpeakSeconds(clampSpeakSeconds(event.target.valueAsNumber))}
-          />
-        </label>
+        <fieldset className="choices speak-times">
+          <legend>Speaking time</legend>
+          {SPEAK_TIMES.map((seconds) => (
+            <button
+              key={String(seconds)}
+              type="button"
+              aria-pressed={speakSeconds === seconds}
+              onClick={() => setSpeakSeconds(seconds)}
+            >
+              {speakTimeLabel(seconds)}
+            </button>
+          ))}
+        </fieldset>
         <fieldset className="choices">
           <legend>Record</legend>
           {MODE_OPTIONS.map((option) => (

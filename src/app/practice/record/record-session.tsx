@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { formatDuration } from "@/lib/format";
-import { type Mode, setupHref, type TopicSummary } from "@/lib/practice";
+import { type Mode, setupHref, type SpeakSeconds, type TopicSummary } from "@/lib/practice";
 
 type Phase = "ready" | "recording" | "uploading";
 type Devices = "pending" | "ready" | "unavailable";
 
-type Props = { topic: TopicSummary; speakSeconds: number; mode: Mode };
+type Props = { topic: TopicSummary; speakSeconds: SpeakSeconds; mode: Mode };
 
 /** How long the timer flashes at zero before it switches to counting overtime. */
 const FLASH_MS = 3000;
@@ -164,7 +164,11 @@ export function RecordSession({ topic, speakSeconds, mode }: Props) {
       <div className="card stack">
         <p className="topic">{topic.text}</p>
 
-        {phase === "ready" && <p className="muted">Speaking time: {formatDuration(speakSeconds)}</p>}
+        {phase === "ready" && (
+          <p className="muted">
+            {speakSeconds === null ? "No time limit" : `Speaking time: ${formatDuration(speakSeconds)}`}
+          </p>
+        )}
 
         {phase === "recording" && <SpeakingTimer startedAt={startedAt} speakSeconds={speakSeconds} />}
 
@@ -254,16 +258,25 @@ function LevelMeter({ stream }: { stream: MediaStream }) {
 }
 
 /**
- * Counts the speaking time down, then flashes at zero and counts the overtime. It never stops the
- * recording: the speaker decides when they've finished.
+ * Counts the speaking time down, then flashes at zero and counts the overtime. With no time limit
+ * it counts up instead. It never stops the recording: the speaker decides when they've finished.
  */
-function SpeakingTimer({ startedAt, speakSeconds }: { startedAt: number; speakSeconds: number }) {
+function SpeakingTimer({ startedAt, speakSeconds }: { startedAt: number; speakSeconds: SpeakSeconds }) {
   const [elapsedMs, setElapsedMs] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => setElapsedMs(Date.now() - startedAt), 250);
     return () => clearInterval(timer);
   }, [startedAt]);
+
+  if (speakSeconds === null) {
+    return (
+      <p role="timer" className="countdown">
+        <span className="rec-dot" aria-label="Recording" />
+        {formatDuration(Math.floor(elapsedMs / 1000))}
+      </p>
+    );
+  }
 
   const overMs = elapsedMs - speakSeconds * 1000;
   const flashing = overMs >= 0 && overMs < FLASH_MS;
