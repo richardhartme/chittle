@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CoachInsights } from "@/lib/assessment/score";
 
@@ -30,27 +30,29 @@ const section = (name: string) => within(drawer()).getByRole("region", { name })
 const items = (list: HTMLElement) => within(list).getAllByRole("listitem").map((li) => li.textContent);
 
 describe("CoachInsightsCard", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("has no card for an assessment without coach insights", () => {
-    const { container } = render(<CoachInsightsCard />);
+    const { container } = render(<CoachInsightsCard topic="Tell me about a project" />);
 
     expect(screen.queryByRole("button", { name: "Coach insights" })).not.toBeInTheDocument();
     expect(container).toBeEmptyDOMElement();
   });
 
   it("shows the coach's summary on the card", () => {
-    render(<CoachInsightsCard insights={insights} />);
+    render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
 
     expect(card()).toHaveAccessibleDescription(insights.summary);
   });
 
   it("shows the suggested opening on the card of an assessment from before the summary", () => {
-    render(<CoachInsightsCard insights={{ ...insights, summary: undefined }} />);
+    render(<CoachInsightsCard insights={{ ...insights, summary: undefined }} topic="Tell me about a project" />);
 
     expect(card()).toHaveAccessibleDescription("Try opening with: “I led the migration that finished two weeks early.”");
   });
 
   it("opens the drawer with the summary under its heading", async () => {
-    render(<CoachInsightsCard insights={insights} />);
+    render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
 
     await userEvent.click(card());
 
@@ -59,7 +61,7 @@ describe("CoachInsightsCard", () => {
   });
 
   it("keeps the drawer's usual subheading for an assessment from before the summary", async () => {
-    render(<CoachInsightsCard insights={{ ...insights, summary: undefined }} />);
+    render(<CoachInsightsCard insights={{ ...insights, summary: undefined }} topic="Tell me about a project" />);
 
     await userEvent.click(card());
 
@@ -67,7 +69,7 @@ describe("CoachInsightsCard", () => {
   });
 
   it("closes on Esc and from the close button, returning focus to the card", async () => {
-    render(<CoachInsightsCard insights={insights} />);
+    render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
     await userEvent.click(card());
 
     await userEvent.keyboard("{Escape}");
@@ -83,7 +85,7 @@ describe("CoachInsightsCard", () => {
   });
 
   it("leaves out Shorter ways when none of the suggested sentences were spoken", async () => {
-    render(<CoachInsightsCard insights={{ ...insights, shorterWays: [] }} />);
+    render(<CoachInsightsCard insights={{ ...insights, shorterWays: [] }} topic="Tell me about a project" />);
 
     await userEvent.click(card());
 
@@ -91,7 +93,7 @@ describe("CoachInsightsCard", () => {
   });
 
   it("opens a drawer with your order against a better order, and why", async () => {
-    render(<CoachInsightsCard insights={insights} />);
+    render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
 
     await userEvent.click(card());
 
@@ -102,7 +104,7 @@ describe("CoachInsightsCard", () => {
   });
 
   it("shows the suggested opening in quotes, and each shorter way with the words it saves", async () => {
-    render(<CoachInsightsCard insights={insights} />);
+    render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
 
     await userEvent.click(card());
 
@@ -114,7 +116,7 @@ describe("CoachInsightsCard", () => {
   });
 
   it("shows the ideal version as a collapsible block for each framework step", async () => {
-    render(<CoachInsightsCard insights={insights} />);
+    render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
     await userEvent.click(card());
     const ideal = section("Ideal version");
 
@@ -125,5 +127,22 @@ describe("CoachInsightsCard", () => {
     await userEvent.click(within(steps[2]).getByText("Action"));
 
     expect(steps[2]).not.toHaveAttribute("open");
+  });
+
+  it("downloads the coach insights as a Markdown file named after the topic", async () => {
+    let blob: Blob | undefined;
+    URL.createObjectURL = (b) => ((blob = b as Blob), "blob:coach-insights");
+    URL.revokeObjectURL = () => {};
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
+    await userEvent.click(card());
+
+    await userEvent.click(within(drawer()).getByRole("button", { name: "Export as Markdown" }));
+
+    const link = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.download).toBe("tell-me-about-a-project-coach-insights.md");
+    expect(link.href).toBe("blob:coach-insights");
+    expect(blob?.type).toBe("text/markdown;charset=utf-8");
+    expect(await blob?.text()).toMatch(/^# Coach insights: Tell me about a project\n/);
   });
 });

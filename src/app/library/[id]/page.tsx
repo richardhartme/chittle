@@ -84,7 +84,7 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
         <video controls preload="metadata" src={src} />
       )}
 
-      <AssessmentPanel recording={recording} assessment={assessment} canAssess={canAssess} />
+      <AssessmentPanel recording={recording} topic={topic} assessment={assessment} canAssess={canAssess} />
 
       {assessment.status === "done" && (
         <ReassessPanel recordingId={recording.id} scoringVersion={row.scoringVersion} canReassess={canAssess} />
@@ -96,10 +96,12 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
 
 async function AssessmentPanel({
   recording,
+  topic,
   assessment,
   canAssess,
 }: {
   recording: Recording;
+  topic: string;
   assessment: AssessmentState;
   canAssess: boolean;
 }) {
@@ -134,7 +136,7 @@ async function AssessmentPanel({
     const compared = judged && row.total !== null ? previous : null;
     return (
       <>
-        <CoachInsightsCard insights={judged?.coachInsights} />
+        <CoachInsightsCard insights={judged?.coachInsights} topic={topic} />
         {/* Assessments from before judging was added have no total or feedback. */}
         {judged && row.total !== null && (
           <ScoreComposition total={row.total} scores={scoredOf(row.scores)} previous={compared} />
