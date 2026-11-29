@@ -4,14 +4,16 @@ import { useId, useRef } from "react";
 
 import type { CoachInsights } from "@/lib/assessment/score";
 
+import { coachInsightsFileName, coachInsightsMarkdown } from "./coach-insights-markdown";
 import { DrawerCloseButton, useDrawer } from "./drawer";
 
 /**
  * A card above the score with the coach's summary, opening a drawer with all the coach insights,
  * ending with the ideal version. Version 3 assessments have no summary, so the card shows the
  * suggested opening instead. Assessments from before version 3 have no coach insights, so no card.
+ * The drawer ends with a button that downloads the insights as Markdown, headed by the recording's topic.
  */
-export function CoachInsightsCard({ insights }: { insights?: CoachInsights }) {
+export function CoachInsightsCard({ insights, topic }: { insights?: CoachInsights; topic: string }) {
   const card = useRef<HTMLButtonElement>(null);
   const drawer = useDrawer<true>(() => card.current?.focus());
   const headingId = useId();
@@ -42,13 +44,13 @@ export function CoachInsightsCard({ insights }: { insights?: CoachInsights }) {
       </button>
 
       <dialog {...drawer.dialogProps} className="drawer coach-insights" aria-labelledby="coach-insights-title">
-        {drawer.value && <Drawer insights={insights} onClose={drawer.close} />}
+        {drawer.value && <Drawer insights={insights} topic={topic} onClose={drawer.close} />}
       </dialog>
     </>
   );
 }
 
-function Drawer({ insights, onClose }: { insights: CoachInsights; onClose: () => void }) {
+function Drawer({ insights, topic, onClose }: { insights: CoachInsights; topic: string; onClose: () => void }) {
   const { summary, howYouSaidIt, betterOrder, orderExplanation, tryOpeningWith, shorterWays, idealVersion } = insights;
   return (
     <div className="drawer-body stack">
@@ -108,8 +110,23 @@ function Drawer({ insights, onClose }: { insights: CoachInsights; onClose: () =>
           </details>
         ))}
       </Section>
+
+      <footer className="coach-export">
+        <button type="button" onClick={() => download(coachInsightsFileName(topic), coachInsightsMarkdown(insights, topic))}>
+          Export as Markdown
+        </button>
+      </footer>
     </div>
   );
+}
+
+function download(fileName: string, markdown: string) {
+  const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {

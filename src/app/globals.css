@@ -1587,6 +1587,11 @@ html:has(dialog.drawer[open]) {
   margin-top: 0.5rem;
 }
 
+.coach-export {
+  padding-top: 1.25rem;
+  border-top: 1.5px solid var(--border);
+}
+
 @media (max-width: 640px) {
   /* Phones set volume with their own buttons. */
   .audio-volume {
