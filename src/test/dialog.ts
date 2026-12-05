@@ -7,12 +7,13 @@ export function installDialog() {
   const proto = HTMLDialogElement.prototype;
   if ("showModal" in proto && typeof proto.showModal === "function") return;
 
-  proto.showModal = function (this: HTMLDialogElement) {
+  const open = function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
     // Like the browser, move focus to the first focusable element inside.
     this.querySelector<HTMLElement>("button, [href], input, select, textarea, [tabindex]")?.focus();
   };
-  proto.show = proto.showModal;
+  proto.showModal = open;
+  proto.show = open;
   proto.close = function (this: HTMLDialogElement, returnValue?: string) {
     if (!this.open) return;
     if (returnValue !== undefined) this.returnValue = returnValue;

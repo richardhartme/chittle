@@ -6,13 +6,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AudioPlayer } from "./audio-player";
 
 // jsdom has no media playback, so play() and pause() just fire the events a browser would.
+let playSpy: ReturnType<typeof vi.spyOn>;
+let pauseSpy: ReturnType<typeof vi.spyOn>;
+
 beforeEach(() => {
-  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
+  playSpy = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
     Object.defineProperty(this, "paused", { value: false, configurable: true });
     this.dispatchEvent(new Event("play"));
     return Promise.resolve();
   });
-  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (this: HTMLMediaElement) {
+  pauseSpy = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (this: HTMLMediaElement) {
     Object.defineProperty(this, "paused", { value: true, configurable: true });
     this.dispatchEvent(new Event("pause"));
   });
@@ -42,10 +45,10 @@ describe("AudioPlayer", () => {
     render(<AudioPlayer src="/a.webm" durationSeconds={120} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Play" }));
-    expect(audio().play).toHaveBeenCalled();
+    expect(playSpy).toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Pause" }));
-    expect(audio().pause).toHaveBeenCalled();
+    expect(pauseSpy).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
   });
 

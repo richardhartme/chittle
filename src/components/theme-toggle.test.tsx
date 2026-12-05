@@ -60,6 +60,7 @@ describe("ThemeToggle", () => {
 });
 
 describe("THEME_SCRIPT", () => {
+  // oxlint-disable-next-line typescript/no-implied-eval -- executes the inline <script> string under test
   const run = () => new Function(THEME_SCRIPT)();
 
   it("applies a stored dark or system theme", () => {

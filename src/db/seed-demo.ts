@@ -60,7 +60,9 @@ function silentWav(seconds: number): Uint8Array<ArrayBuffer> {
   const samples = Math.round(seconds * rate);
   const buffer = new Uint8Array(44 + samples).fill(128);
   const view = new DataView(buffer.buffer);
-  const write = (text: string, at: number) => [...text].forEach((c, i) => (buffer[at + i] = c.charCodeAt(0)));
+  const write = (text: string, at: number) => {
+    for (let i = 0; i < text.length; i++) buffer[at + i] = text.charCodeAt(i);
+  };
   write("RIFF", 0);
   view.setUint32(4, 36 + samples, true);
   write("WAVEfmt ", 8);
@@ -82,11 +84,20 @@ const FIRST_JUDGEMENT: Judgement = {
   structure: {
     summary:
       "The answer touches each part of a STAR story but never settles into one. The situation is vague, your own task isn't stated, and the result is “pretty much on time” with nothing measured.",
-    logicalSequence: sub(30, "The events come in order, but “I think we moved some features around” arrives after the result is half-told."),
-    transitions: sub(24, "Most links are “and” or “so”, which run the points together rather than moving between them."),
+    logicalSequence: sub(
+      30,
+      "The events come in order, but “I think we moved some features around” arrives after the result is half-told.",
+    ),
+    transitions: sub(
+      24,
+      "Most links are “and” or “so”, which run the points together rather than moving between them.",
+    ),
     signposting: sub(20, "Nothing tells the listener which part of the story they're in."),
     openingQuality: sub(22, "“Um, so, I guess this was, like, last year at work” spends the opening on hesitation."),
-    closingQuality: sub(26, "“I think that's an example of me leading” tells the listener what to conclude instead of showing it."),
+    closingQuality: sub(
+      26,
+      "“I think that's an example of me leading” tells the listener what to conclude instead of showing it.",
+    ),
   },
   conciseness: {
     summary: "Short, but much of it is padding: “kind of”, “basically” and “pretty much” soften every claim.",
@@ -99,7 +110,10 @@ const FIRST_JUDGEMENT: Judgement = {
     hedgingFrequency: sub(34, "“I guess”, “sort of” and four uses of “I think” in under a minute."),
     assertiveness: sub(36, "“I was sort of leading the team” plays down the role the question asks about."),
   },
-  pronunciation: { summary: "Clear throughout.", pronunciationClarity: { feedback: "Nearly every word was heard clearly." } },
+  pronunciation: {
+    summary: "Clear throughout.",
+    pronunciationClarity: { feedback: "Nearly every word was heard clearly." },
+  },
   fillerRate: {
     summary: "Fillers are the main thing holding this answer back.",
     fillerFrequency: { feedback: "“Um” and “uh” come roughly every ten words, with “like” and “you know” on top." },
@@ -124,9 +138,14 @@ const FIRST_JUDGEMENT: Judgement = {
   overview:
     "You have a good story here, a late API change you led a team through, but it's told without the details that make it convincing. Say what you did and what it achieved.",
   strengths: ["A relevant, real example", "Calm, even delivery"],
-  areasToImprove: ["Open with the situation, not “I guess”", "State what you personally did", "End on a measured result"],
+  areasToImprove: [
+    "Open with the situation, not “I guess”",
+    "State what you personally did",
+    "End on a measured result",
+  ],
   coachInsights: {
-    summary: "Say what you did. The answer describes what happened to the team, but the question is about how you led it.",
+    summary:
+      "Say what you did. The answer describes what happened to the team, but the question is about how you led it.",
     howYouSaidIt: [
       "It was last year, on a checkout redesign.",
       "The payments API changed late.",
@@ -140,16 +159,22 @@ const FIRST_JUDGEMENT: Judgement = {
       "You reorganised the work and moved features out.",
       "It launched on time.",
     ],
-    orderExplanation: "A STAR answer earns its result through your actions. Naming your role early lets the listener credit the actions to you.",
-    tryOpeningWith: "Last year a late API change put our checkout launch at risk, and I was leading the team that had to fix it.",
+    orderExplanation:
+      "A STAR answer earns its result through your actions. Naming your role early lets the listener credit the actions to you.",
+    tryOpeningWith:
+      "Last year a late API change put our checkout launch at risk, and I was leading the team that had to fix it.",
     shorterWays: [
       {
-        original: "The payments people changed their API, uh, quite late, and we basically had to redo a big part of it.",
+        original:
+          "The payments people changed their API, uh, quite late, and we basically had to redo a big part of it.",
         shorter: "Our payments provider changed its API late, so we had to rebuild.",
       },
     ],
     idealVersion: [
-      { step: "Situation", text: "Last year I was leading a team on a checkout redesign when our payments provider changed its API late in the project." },
+      {
+        step: "Situation",
+        text: "Last year I was leading a team on a checkout redesign when our payments provider changed its API late in the project.",
+      },
       { step: "Task", text: "I had to get the launch back on track and keep the team calm." },
       { step: "Action", text: "I reorganised the work and moved some features out of the launch." },
       { step: "Result", text: "We launched on time, and the team was happy with how it went." },
@@ -161,24 +186,51 @@ const SECOND_JUDGEMENT: Judgement = {
   structure: {
     summary:
       "A clear STAR answer: the situation and stakes are set quickly, your task is stated in one sentence, your actions are specific, and the result is measured. Signposting between the steps is the remaining gap.",
-    logicalSequence: sub(45, "Each step follows from the last, from the retired API to the two work streams to the launch."),
-    transitions: sub(40, "“Then I split the work” moves the story on well; elsewhere sentences simply follow one another."),
-    signposting: sub(36, "“My job was to” marks the task clearly, but the action and result aren't flagged in the same way."),
-    openingQuality: sub(44, "“Last spring I was leading a team of five developers” sets the scene and your role at once."),
-    closingQuality: sub(46, "“People need clarity more than they need speed” ends on a lesson the listener will remember."),
+    logicalSequence: sub(
+      45,
+      "Each step follows from the last, from the retired API to the two work streams to the launch.",
+    ),
+    transitions: sub(
+      40,
+      "“Then I split the work” moves the story on well; elsewhere sentences simply follow one another.",
+    ),
+    signposting: sub(
+      36,
+      "“My job was to” marks the task clearly, but the action and result aren't flagged in the same way.",
+    ),
+    openingQuality: sub(
+      44,
+      "“Last spring I was leading a team of five developers” sets the scene and your role at once.",
+    ),
+    closingQuality: sub(
+      46,
+      "“People need clarity more than they need speed” ends on a lesson the listener will remember.",
+    ),
   },
   conciseness: {
     summary: "Mostly tight. A couple of sentences carry a few more words than they need.",
     wordChoice: sub(60, "Specific details like “eleven per cent” and “fifteen-minute check-in” do a lot of work."),
-    wordEconomy: sub(54, "“The first thing I did was get everyone in a room and” could be simply “First, I got everyone together”."),
+    wordEconomy: sub(
+      54,
+      "“The first thing I did was get everyone in a room and” could be simply “First, I got everyone together”.",
+    ),
     sentenceLength: sub(50, "Most sentences are an easy length; the one about the launch date runs long."),
   },
   confidence: {
     summary: "You own your decisions here, which is exactly what this question is listening for.",
-    hedgingFrequency: sub(66, "Only one hedge, “I think the most important thing”, and the claim is strong enough without it."),
-    assertiveness: sub(64, "“I cut two nice-to-have features and agreed that with the product owner” shows a decision made and owned."),
+    hedgingFrequency: sub(
+      66,
+      "Only one hedge, “I think the most important thing”, and the claim is strong enough without it.",
+    ),
+    assertiveness: sub(
+      64,
+      "“I cut two nice-to-have features and agreed that with the product owner” shows a decision made and owned.",
+    ),
   },
-  pronunciation: { summary: "Clear and easy to follow.", pronunciationClarity: { feedback: "Almost every word was heard clearly." } },
+  pronunciation: {
+    summary: "Clear and easy to follow.",
+    pronunciationClarity: { feedback: "Almost every word was heard clearly." },
+  },
   fillerRate: {
     summary: "Fillers are rare now and don't get in the way.",
     fillerFrequency: { feedback: "One “um” and one “you know” in the whole answer." },
@@ -196,7 +248,8 @@ const SECOND_JUDGEMENT: Judgement = {
   strengths: ["Specific, measured result", "Clear ownership of decisions", "Memorable closing lesson"],
   areasToImprove: ["Lead with the result", "Signpost the action and result", "Drop “I think” before strong claims"],
   coachInsights: {
-    summary: "Open with the result. Saying you launched on time with conversion up eleven per cent would hook the listener before the detail.",
+    summary:
+      "Open with the result. Saying you launched on time with conversion up eleven per cent would hook the listener before the detail.",
     howYouSaidIt: [
       "You were leading five developers on a checkout redesign.",
       "The payments provider retired its API three weeks before launch.",
@@ -216,14 +269,17 @@ const SECOND_JUDGEMENT: Judgement = {
     ],
     orderExplanation:
       "Interviewers listen hardest in the first few seconds. Leading with the outcome tells them the story ends well, so your situation and actions land as the explanation of a result they already want to hear about, rather than a build-up they have to wait through.",
-    tryOpeningWith: "Three weeks before launch our payments API was retired, and I led my team to ship on the original date anyway.",
+    tryOpeningWith:
+      "Three weeks before launch our payments API was retired, and I led my team to ship on the original date anyway.",
     shorterWays: [
       {
-        original: "The first thing I did was get everyone in a room and, you know, lay out exactly what had changed and what hadn't.",
+        original:
+          "The first thing I did was get everyone in a room and, you know, lay out exactly what had changed and what hadn't.",
         shorter: "First, I got everyone together and laid out exactly what had changed.",
       },
       {
-        original: "I think the most important thing was a fifteen-minute check-in every morning, so problems came up in hours rather than days.",
+        original:
+          "I think the most important thing was a fifteen-minute check-in every morning, so problems came up in hours rather than days.",
         shorter: "A fifteen-minute check-in each morning surfaced problems in hours, not days.",
       },
     ],
@@ -254,7 +310,8 @@ async function main() {
   // Imported after dotenv so DATABASE_URL is set when the client is created.
   const { eq } = await import("drizzle-orm");
   const { db } = await import("./index");
-  const { assessments, focusVotes, magicLinks, progressInsights, recordings, topics, transcripts, users } = await import("./schema");
+  const { assessments, focusVotes, magicLinks, progressInsights, recordings, topics, transcripts, users } =
+    await import("./schema");
   const { measure } = await import("@/lib/assessment/measure");
   const { scoreJudgement } = await import("@/lib/assessment/score");
   const { SCORING_VERSION } = await import("@/lib/assessment/version");
@@ -309,7 +366,12 @@ async function main() {
 
     await db.insert(transcripts).values({ recordingId: recording.id, text: attempt.transcript, words, audioSeconds });
     const measured = measure(words, audioSeconds);
-    const { scores, total, judged } = scoreJudgement({ judgement: attempt.judgement, measured, words, durationSeconds: audioSeconds });
+    const { scores, total, judged } = scoreJudgement({
+      judgement: attempt.judgement,
+      measured,
+      words,
+      durationSeconds: audioSeconds,
+    });
     await db.insert(assessments).values({
       recordingId: recording.id,
       status: "done",
@@ -329,12 +391,18 @@ async function main() {
     latest = recording.id;
   }
 
-  await db.insert(focusVotes).values({ userId: user.id, recordingId: latest, area: "Lead with the result", vote: "up" });
+  await db
+    .insert(focusVotes)
+    .values({ userId: user.id, recordingId: latest, area: "Lead with the result", vote: "up" });
   await db.insert(progressInsights).values({ userId: user.id, text: PROGRESS_INSIGHT });
 
   const token = generateToken();
-  await db.insert(magicLinks).values({ email: DEMO_EMAIL, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 15 * 60 * 1000) });
-  console.log(`\nSign in as ${DEMO_EMAIL}:\n  ${env.appUrl}/auth/verify?token=${token}\nLatest attempt: ${env.appUrl}/library/${latest}`);
+  await db
+    .insert(magicLinks)
+    .values({ email: DEMO_EMAIL, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 15 * 60 * 1000) });
+  console.log(
+    `\nSign in as ${DEMO_EMAIL}:\n  ${env.appUrl}/auth/verify?token=${token}\nLatest attempt: ${env.appUrl}/library/${latest}`,
+  );
   process.exit(0);
 }
 
