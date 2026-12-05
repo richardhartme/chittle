@@ -77,8 +77,9 @@ class FakeAudioContext {
 
 type FetchHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 let uploadHandler: FetchHandler;
+const toUrl = (input: RequestInfo | URL) => (input instanceof Request ? input.url : input.toString());
 const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-  const url = String(input);
+  const url = toUrl(input);
   if (url.startsWith("/api/recordings")) return Promise.resolve(uploadHandler(url, init));
   throw new Error(`Unexpected fetch ${url}`);
 });
@@ -86,9 +87,8 @@ const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-const uploadCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/recordings"));
-const uploadQuery = (index = 0) =>
-  Object.fromEntries(new URL(String(uploadCalls()[index][0]), "http://x").searchParams);
+const uploadCalls = () => fetchMock.mock.calls.filter(([url]) => toUrl(url).startsWith("/api/recordings"));
+const uploadQuery = (index = 0) => Object.fromEntries(new URL(toUrl(uploadCalls()[index][0]), "http://x").searchParams);
 
 beforeEach(() => {
   push.mockReset();
@@ -121,10 +121,7 @@ function useFakeClock() {
 const startButton = () => screen.getByRole("button", { name: "Start recording" });
 const stopButton = () => screen.getByRole("button", { name: "Stop and save" });
 
-async function renderReady({
-  mode = "video",
-  speakSeconds = 60,
-}: { mode?: Mode; speakSeconds?: number | null } = {}) {
+async function renderReady({ mode = "video", speakSeconds = 60 }: { mode?: Mode; speakSeconds?: number | null } = {}) {
   const user = userEvent.setup();
   render(<RecordSession topic={topic} speakSeconds={speakSeconds} mode={mode} />);
   await waitFor(() => expect(startButton()).toBeEnabled());
@@ -149,7 +146,7 @@ describe("a video recording", () => {
     expect(uploadQuery()).toEqual({ topicId: topic.id, durationSeconds: "0" });
     const [, init] = uploadCalls()[0];
     expect(init?.method).toBe("POST");
-    expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("video/webm;codecs=vp9,opus");
+    expect(new Headers(init?.headers).get("Content-Type")).toBe("video/webm;codecs=vp9,opus");
     expect(init?.body).toBeInstanceOf(Blob);
   });
 });
@@ -166,7 +163,7 @@ describe("an audio-only recording", () => {
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/library/rec-9"));
     const [, init] = uploadCalls()[0];
-    expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("audio/webm;codecs=opus");
+    expect(new Headers(init?.headers).get("Content-Type")).toBe("audio/webm;codecs=opus");
   });
 
   it("falls back to MP4 audio where WebM isn't supported, as in Safari", async () => {

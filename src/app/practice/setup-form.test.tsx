@@ -20,8 +20,10 @@ const customTwo = { id: "c2", text: "What would you teach a room of strangers?" 
 
 type FetchHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 let handlers: { topics: FetchHandler; next: FetchHandler; create: FetchHandler };
+const toUrl = (input: RequestInfo | URL) => (input instanceof Request ? input.url : input.toString());
+const parseBody = (init?: RequestInit) => JSON.parse(typeof init?.body === "string" ? init.body : "");
 const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-  const url = String(input);
+  const url = toUrl(input);
   if (url.startsWith("/api/topics/next")) return Promise.resolve(handlers.next(url, init));
   if (url === "/api/topics" && init?.method === "POST") return Promise.resolve(handlers.create(url, init));
   if (url.startsWith("/api/topics")) return Promise.resolve(handlers.topics(url, init));
@@ -31,7 +33,7 @@ const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-const nextCall = () => fetchMock.mock.calls.find(([url]) => String(url) === "/api/topics/next")!;
+const nextCall = () => fetchMock.mock.calls.find(([url]) => toUrl(url) === "/api/topics/next")!;
 const createCall = () => fetchMock.mock.calls.find(([url, init]) => url === "/api/topics" && init?.method === "POST")!;
 
 const getUserMedia = vi.fn();
@@ -101,7 +103,6 @@ describe("the setup page", () => {
     render(<SetupForm categories={categories} />);
     expect(screen.queryByLabelText(/Prep time/)).not.toBeInTheDocument();
   });
-
 });
 
 describe("choosing a speaking time", () => {
@@ -153,7 +154,7 @@ describe("choosing a topic", () => {
     expect(await screen.findByText(topicOne.text, { selector: "p" })).toBeInTheDocument();
     const [, init] = nextCall();
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ category: "a" });
+    expect(parseBody(init)).toEqual({ category: "a" });
     expect(continueButton()).toBeEnabled();
     expect(screen.getByRole("button", { name: "Get another topic" })).toBeInTheDocument();
   });
@@ -184,7 +185,7 @@ describe("choosing a topic", () => {
     await user.selectOptions(picker, topicTwo.id);
 
     expect(await screen.findByText(topicTwo.text, { selector: "p" })).toBeInTheDocument();
-    expect(JSON.parse(String(nextCall()[1]?.body))).toEqual({ category: "a", topicId: topicTwo.id });
+    expect(parseBody(nextCall()[1])).toEqual({ category: "a", topicId: topicTwo.id });
     expect(continueButton()).toBeEnabled();
   });
 
@@ -280,7 +281,7 @@ describe("your own topics in the list", () => {
     await user.selectOptions(await screen.findByLabelText("Topic"), customOne.id);
 
     expect(await screen.findByText(customOne.text, { selector: "p" })).toBeInTheDocument();
-    expect(JSON.parse(String(nextCall()[1]?.body))).toEqual({ category: "a", topicId: customOne.id });
+    expect(parseBody(nextCall()[1])).toEqual({ category: "a", topicId: customOne.id });
   });
 });
 
@@ -311,7 +312,7 @@ describe("writing your own topic", () => {
     await user.click(useButton());
 
     expect(await screen.findByText(customOne.text, { selector: "p" })).toBeInTheDocument();
-    expect(JSON.parse(String(createCall()[1]?.body))).toEqual({ category: "b", text: customOne.text });
+    expect(parseBody(createCall()[1])).toEqual({ category: "b", text: customOne.text });
     expect(screen.queryByLabelText("Your topic")).not.toBeInTheDocument();
     expect(continueButton()).toBeEnabled();
 
@@ -466,7 +467,7 @@ describe("coming back from the record page", () => {
     await user.click(continueButton());
 
     expect(push).toHaveBeenCalledWith("/practice/record?topic=t2&speak=300&mode=audio");
-    expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/topics/next")).toBe(false);
+    expect(fetchMock.mock.calls.some(([url]) => toUrl(url) === "/api/topics/next")).toBe(false);
   });
 
   it("prefers the mode it was given over the one remembered in this browser", () => {

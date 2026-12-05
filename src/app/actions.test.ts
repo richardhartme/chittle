@@ -44,7 +44,6 @@ import {
   verifyLoginLink,
 } from "./actions";
 
-
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
 vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
@@ -235,7 +234,12 @@ describe("setFocusVote", () => {
     const recording = await createRecording(userId, topic.id);
     const words = wordsOf("We should ship it now.");
     const measured = measure(words, 2);
-    const { judged } = scoreJudgement({ judgement: judgementFixture({ areasToImprove: areas }), measured, words, durationSeconds: 2 });
+    const { judged } = scoreJudgement({
+      judgement: judgementFixture({ areasToImprove: areas }),
+      measured,
+      words,
+      durationSeconds: 2,
+    });
     await db.insert(assessments).values({
       recordingId: recording.id,
       status: "done",
@@ -263,7 +267,10 @@ describe("setFocusVote", () => {
     await setFocusVote(recording.id, "Open with your point", "up");
 
     expect(await setFocusVote(recording.id, "Cut the hedges", "down")).toEqual({ saved: true });
-    expect(await focusVotesOn(user.id, recording.id)).toEqual({ "Cut the hedges": "down", "Open with your point": "up" });
+    expect(await focusVotesOn(user.id, recording.id)).toEqual({
+      "Cut the hedges": "down",
+      "Open with your point": "up",
+    });
 
     expect(await setFocusVote(recording.id, "Cut the hedges", null)).toEqual({ saved: true });
     expect(await focusVotesOn(user.id, recording.id)).toEqual({ "Open with your point": "up" });
@@ -441,7 +448,7 @@ describe("saveProviderKey", () => {
     expect(await save({ provider: "deepgram", key: "dg-secret-abcd" })).toEqual({ saved: true });
 
     const [url, init] = deepgramFetch.mock.calls[0];
-    expect(String(url)).toBe("https://api.deepgram.com/v1/projects");
+    expect(url instanceof Request ? url.url : url.toString()).toBe("https://api.deepgram.com/v1/projects");
     expect(new Headers(init?.headers).get("authorization")).toBe("Token dg-secret-abcd");
 
     const [row] = await db.select().from(providerKeys);
@@ -481,7 +488,9 @@ describe("saveProviderKey", () => {
     await signIn();
     listModels.mockRejectedValue(error);
 
-    expect(await save({ provider: "anthropic", key: "sk-wrong" })).toEqual({ error: "The provider rejected that key." });
+    expect(await save({ provider: "anthropic", key: "sk-wrong" })).toEqual({
+      error: "The provider rejected that key.",
+    });
     expect(await db.select().from(providerKeys)).toHaveLength(0);
   });
 
@@ -503,7 +512,9 @@ describe("saveProviderKey", () => {
     await signIn();
     listModels.mockRejectedValue(new APIConnectionError({ message: "Connection error." }));
 
-    expect(await save({ provider: "anthropic", key: "sk-ant" })).toEqual({ error: "Couldn't check the key. Try again." });
+    expect(await save({ provider: "anthropic", key: "sk-ant" })).toEqual({
+      error: "Couldn't check the key. Try again.",
+    });
     expect(await db.select().from(providerKeys)).toHaveLength(0);
   });
 

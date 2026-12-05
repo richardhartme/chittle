@@ -16,8 +16,13 @@ import { getStorage } from "@/lib/storage";
 
 export type FormState = { error?: string; sent?: boolean } | undefined;
 
+function formField(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
 export async function requestLoginLink(_prev: FormState, formData: FormData): Promise<FormState> {
-  const email = z.email().safeParse(normaliseEmail(String(formData.get("email") ?? "")));
+  const email = z.email().safeParse(normaliseEmail(formField(formData, "email")));
   if (!email.success) return { error: "Enter a valid email address." };
 
   try {
@@ -30,7 +35,7 @@ export async function requestLoginLink(_prev: FormState, formData: FormData): Pr
 }
 
 export async function verifyLoginLink(formData: FormData) {
-  const user = await consumeMagicLink(String(formData.get("token") ?? ""));
+  const user = await consumeMagicLink(formField(formData, "token"));
   if (!user) redirect("/login?error=invalid");
 
   await createSession(user.id);
@@ -50,7 +55,7 @@ export async function saveProviderKey(_prev: ProviderKeyState, formData: FormDat
   const user = await requireUser();
   const which = providerSchema.safeParse(formData.get("provider"));
   if (!which.success) return { error: "Unknown provider." };
-  const key = String(formData.get("key") ?? "").trim();
+  const key = formField(formData, "key").trim();
   if (!key) return { error: "Paste a key to save." };
 
   const result = await providerKeyStore.saveProviderKey(user.id, which.data, key);
@@ -99,7 +104,11 @@ const focusVoteSchema = z.object({
  * Casts, changes or (with `null`) clears a focus vote on one of a recording's areas to improve. Called
  * by the results page's toggles, which update optimistically, so it returns rather than refreshing.
  */
-export async function setFocusVote(recordingId: string, area: string, vote: FocusVote | null): Promise<SaveFocusVoteResult> {
+export async function setFocusVote(
+  recordingId: string,
+  area: string,
+  vote: FocusVote | null,
+): Promise<SaveFocusVoteResult> {
   const user = await requireUser();
   const input = focusVoteSchema.safeParse({ recordingId, area, vote });
   if (!input.success) return { error: "Couldn't save that vote." };
