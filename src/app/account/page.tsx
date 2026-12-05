@@ -51,9 +51,7 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
 
       <form action={deleteAccount} className="card stack">
         <h2>Delete account</h2>
-        <p className="muted">
-          This deletes your account, your recordings and their files. You can&apos;t undo it.
-        </p>
+        <p className="muted">This deletes your account, your recordings and their files. You can&apos;t undo it.</p>
         <label>
           Type your email address to confirm
           <input name="confirm" autoComplete="off" required />

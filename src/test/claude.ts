@@ -15,7 +15,7 @@ export const stream = vi.fn();
 export async function anthropicMock(importOriginal: () => Promise<unknown>) {
   claudeReplies(judgementFixture());
   return {
-    ...(await importOriginal() as object),
+    ...((await importOriginal()) as object),
     default: vi.fn(function (this: { beta: unknown }) {
       this.beta = { messages: { stream } };
     }),
@@ -77,5 +77,6 @@ export function claudeFails(error: Error) {
  * the reply set by `claudeReplies`.
  */
 export function claudeRepliesInTurn(...replies: unknown[]) {
-  for (const reply of replies) inTurn.push(reply instanceof Error ? { error: reply } : { reply, stop_reason: "end_turn" });
+  for (const reply of replies)
+    inTurn.push(reply instanceof Error ? { error: reply } : { reply, stop_reason: "end_turn" });
 }

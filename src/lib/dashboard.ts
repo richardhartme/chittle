@@ -52,7 +52,8 @@ export type DimensionView = {
 };
 
 export function dimensionView(dimension: DashboardFilters["dimension"]): DimensionView {
-  if (dimension === "all") return { keys: DIMENSION_KEYS, max: MAX_TOTAL, name: "Score", value: (column) => column.total };
+  if (dimension === "all")
+    return { keys: DIMENSION_KEYS, max: MAX_TOTAL, name: "Score", value: (column) => column.total };
   const { name, max } = DIMENSIONS[dimension];
   return { keys: [dimension], max, name, value: (column) => column.scores[dimension] };
 }
@@ -70,7 +71,12 @@ export type ScoreHistory = {
  */
 export async function scoreHistory(userId: string, filters: DashboardFilters): Promise<ScoreHistory> {
   const query = db
-    .select({ recordingId: recordings.id, createdAt: recordings.createdAt, total: assessments.totalScore, scores: dimensionScoreColumns })
+    .select({
+      recordingId: recordings.id,
+      createdAt: recordings.createdAt,
+      total: assessments.totalScore,
+      scores: dimensionScoreColumns,
+    })
     .from(recordings)
     .innerJoin(assessments, eq(assessments.recordingId, recordings.id))
     .where(scoredAssessmentOf(userId))
@@ -81,7 +87,10 @@ export async function scoreHistory(userId: string, filters: DashboardFilters): P
     recordingId: row.recordingId,
     createdAt: row.createdAt,
     total: row.total ?? 0,
-    scores: Object.fromEntries(DIMENSION_KEYS.map((key) => [key, row.scores[key] ?? 0])) as Record<DimensionKey, number>,
+    scores: Object.fromEntries(DIMENSION_KEYS.map((key) => [key, row.scores[key] ?? 0])) as Record<
+      DimensionKey,
+      number
+    >,
   }));
   if (columns.length === 0) return { columns, average: null };
 

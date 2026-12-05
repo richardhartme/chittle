@@ -14,7 +14,15 @@ const TOGGLES = [
  * Thumbs up and down focus votes on one area to improve. Clicking the active vote again clears it. The
  * toggles change straight away and go back to the stored vote if saving fails.
  */
-export function FocusVoteToggles({ recordingId, area, vote }: { recordingId: string; area: string; vote: FocusVote | null }) {
+export function FocusVoteToggles({
+  recordingId,
+  area,
+  vote,
+}: {
+  recordingId: string;
+  area: string;
+  vote: FocusVote | null;
+}) {
   const [saved, setSaved] = useState(vote);
   const [shown, showVote] = useOptimistic(saved);
   const [failed, setFailed] = useState(false);

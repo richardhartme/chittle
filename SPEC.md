@@ -23,6 +23,7 @@ General self-improvers and professionals (interview, presentation and public-spe
 ## Features
 
 ### Topics
+
 - Three sources, all organised by category:
   - **Predefined** topics/questions, seeded into the database (e.g. Interview → "Tell me about yourself").
   - **AI-generated** topics, produced on demand by the Claude API (small, cheap model) using the **server's** API key.
@@ -39,15 +40,16 @@ General self-improvers and professionals (interview, presentation and public-spe
 - Asking for another topic is unlimited. Each request may call the LLM, so cost grows with use. A cap can be added later.
 - Each category has a **framework** that answers are judged against:
 
-| Category | Framework |
-| --- | --- |
-| Interview | STAR: Situation, Task, Action, Result |
-| Opinion | PREP: Point, Reason, Example, Point restated |
-| Everyday life | PREP |
-| Storytelling | Story arc: Setup, Conflict, Turning point, Resolution, Lesson |
-| Work & presentations | What / So what / Now what |
+| Category             | Framework                                                     |
+| -------------------- | ------------------------------------------------------------- |
+| Interview            | STAR: Situation, Task, Action, Result                         |
+| Opinion              | PREP: Point, Reason, Example, Point restated                  |
+| Everyday life        | PREP                                                          |
+| Storytelling         | Story arc: Setup, Conflict, Turning point, Resolution, Lesson |
+| Work & presentations | What / So what / Now what                                     |
 
 ### Recording
+
 - Two modes, chosen on the setup page: **video and audio**, or **audio only**. The setup page remembers the last choice in the browser (`localStorage`); a mode in the URL takes priority.
 - Recorded via `MediaRecorder`. Video mode shows a camera preview before and during recording; audio-only mode asks for the microphone alone and shows a live level meter.
 - There's no prep timer: preparation is however long the user waits before pressing Start recording.
@@ -56,18 +58,22 @@ General self-improvers and professionals (interview, presentation and public-spe
 - No limits on recording length or storage.
 
 ### Library
+
 - Private list of the user's recordings with topic, date, duration, an Audio or Video label and the score once assessed.
 - Audio-only recordings play in an audio player.
 - Playback and delete. Deleting removes the file from disk **and** the database rows, including the transcript and assessment.
 
 ### Provider keys
+
 - Assessment runs on the user's own **Deepgram** key (transcription) and **Anthropic** key (scoring and feedback), entered on the Account page. There's no fallback to server keys ([ADR 0002](docs/adr/0002-per-user-provider-keys.md)).
 - Keys are checked with a test call when saved, stored encrypted (AES-256-GCM under `ENCRYPTION_KEY`), shown only masked (last four characters), and can be replaced or removed.
 
 ### Assessment
+
 How a recording is assessed is described in [ADR 0001](docs/adr/0001-deepgram-transcripts-and-hybrid-scoring.md) and [ADR 0003](docs/adr/0003-assessments-run-in-after-with-stale-recovery.md).
 
 **Pipeline**
+
 1. After upload, if the user has both keys, an assessment starts in the background (`after()`).
 2. **Transcribe**: the stored file is sent to Deepgram (Nova-3, English, filler words kept, punctuation on). The transcript, with every word's timing and confidence, is stored.
 3. **Measure**: code calculates the measured dimensions and statistics from the words.
@@ -78,18 +84,19 @@ How a recording is assessed is described in [ADR 0001](docs/adr/0001-deepgram-tr
 
 **Score (out of 1000)**
 
-| Dimension | Max | Sub-scores | Source |
-| --- | --- | --- | --- |
-| Shape | 250 | Logical sequence, Transitions, Signposting, Opening quality, Closing quality (50 each) | Claude |
-| Brevity | 200 | Word choice 70, Word economy 70, Sentence length 60 | Claude |
-| Conviction | 150 | Hedging frequency 75, Assertiveness 75 | Claude |
-| Clarity | 150 | Word clarity 150 | Code (Deepgram word confidence) |
-| Fluency | 150 | Filler frequency 150 | Code |
-| Rhythm | 100 | Pause timing 50, Words per minute 50 | Code |
+| Dimension  | Max | Sub-scores                                                                             | Source                          |
+| ---------- | --- | -------------------------------------------------------------------------------------- | ------------------------------- |
+| Shape      | 250 | Logical sequence, Transitions, Signposting, Opening quality, Closing quality (50 each) | Claude                          |
+| Brevity    | 200 | Word choice 70, Word economy 70, Sentence length 60                                    | Claude                          |
+| Conviction | 150 | Hedging frequency 75, Assertiveness 75                                                 | Claude                          |
+| Clarity    | 150 | Word clarity 150                                                                       | Code (Deepgram word confidence) |
+| Fluency    | 150 | Filler frequency 150                                                                   | Code                            |
+| Rhythm     | 100 | Pause timing 50, Words per minute 50                                                   | Code                            |
 
 Shape, Brevity and Conviction are shown under "What you said", and Clarity, Fluency and Rhythm under "How you said it". Shape is judged against the category's framework. Uptalk isn't scored (it needs pitch analysis, which is a future enhancement).
 
 **Statistics shown alongside the scores**
+
 - Brevity: words, sentences, average sentence length (with a ≤20 / 21–30 / >30 band), long sentences, redundant phrases.
 - Conviction: hedge total, hedges per minute, duration, and a breakdown by hedge phrase.
 - Fluency: filler total, fillers per minute, duration, and a breakdown by filler word.
@@ -97,12 +104,14 @@ Shape, Brevity and Conviction are shown under "What you said", and Clarity, Flue
 - Rhythm: average WPM, standard deviation, range, WPM over time, and Active, Baseline and Overall WPM on banded scales. Active and Baseline bands are <140, 140–180, 180–220 (ideal), 220–260, >260. Overall bands are <100, 100–130, 130–160 (ideal), 160–190, >190. Also a pace-variation chart of each stretch of speech against the baseline, with rush and drag thresholds.
 
 **Feedback**
+
 - Each dimension has a summary paragraph, and each sub-score has its own feedback.
 - **Overview**, **strengths** and **areas to improve**. Each area to improve takes a **focus vote** (thumbs up: "I want to work on this", thumbs down: "not useful"). Votes are given to later assessments and to the progress insight.
 - **Coach insights**: a short summary of the one change that would help most, "Your order" (the answer's points in the order spoken) against a "Better order" with an explanation, "Try opening with", and "Shorter ways to say it" (original sentence, shorter version, words saved).
 - **Ideal version**: the user's answer rewritten in the category's framework, one section per framework step.
 
 ### Results page (`/library/[id]`)
+
 - Player (video uses the browser's controls; audio has the app's own: play/pause, a seek bar with the time, mute and volume, which phones leave to their own buttons), coach insights card, score composition bar (each dimension's share of 1000), six dimension cards under the headings "What you said" and "How you said it", overview, strengths, areas to improve, and the transcript as plain text.
 - Clicking a dimension card opens a drawer (native `<dialog>`) with its sub-scores, "View feedback" toggles, statistics and charts. A "Coach insights" card above the score shows the summary (or, for assessments from before it, the suggested opening) and opens a drawer with the coach insights and the ideal version.
 - A "Practise this topic again" link under the date opens setup with the same topic and mode filled in, and the timed speaking time nearest the recording's length.
@@ -110,11 +119,13 @@ Shape, Brevity and Conviction are shown under "What you said", and Clarity, Flue
 - Retry or Assess as described above. Once assessed, Re-assess sits at the foot of the page, above Delete, each in its own card.
 
 ### Landing page (signed-out home, `/`)
+
 - Says what Chittle does, the three steps (get a topic, record your answer, get your feedback), and what's scored, with each dimension's maximum and description under the two headings.
 - Phone screenshots of a sample answer's results and coach insights, taken from the demo account (`npm run db:seed-demo`) in the light theme. They sit beside their text on wide screens and scroll sideways on narrow ones.
 - Notes the dashboard and that assessment runs on the user's own Deepgram and Anthropic keys, then ends with a second "Get started with email" button.
 
 ### Dashboard (signed-in home, `/`)
+
 - Average score and a stacked bar chart of recent scores by dimension, filterable by dimension (all, or one) and range (last 7, last 30 or all practices).
 - The **progress insight**: a coaching observation across the user's last ~10 assessments, which takes their focus votes into account. It's regenerated after each assessment and stored, so the dashboard never waits on Claude.
   - It's shown in a "Coach's insight" card, with "Updated <relative time>", once the user has any recordings.
@@ -123,23 +134,28 @@ Shape, Brevity and Conviction are shown under "What you said", and Clarity, Flue
 - A prominent link to practise.
 
 ### Authentication
+
 - Passwordless **magic link** by email.
 - In development, magic links are logged to the console. In production, sent through Resend.
 - Sessions stored in the database, delivered via an HTTP-only cookie.
 
 ### Account
+
 - Provider keys (see above).
 - Deleting an account removes all of the user's data, keys and recording files.
 
 ### Navigation
+
 - Signed in, the header links to Home, Practise, Library and Account, and offers Sign out.
 - On narrow screens (720px and below) the links fold behind a menu button, which opens them in a panel under the header. The panel closes on a link, Escape, a tap outside it, or a change of page.
 
 ### Theme
+
 - A button at the right of the header, on every page and signed out too, cycles the colour theme: Light, Dark, System (follows the device). Light is the default. Its icon shows the current one. Signed in on a narrow screen, it moves into the menu, below Sign out, with the current theme's name beside the icon.
 - The choice is kept in the browser (`localStorage`), not the account, and an inline script applies it before the page paints, so there's no flash of the other theme.
 
 ## Out of scope (planned later)
+
 - Uptalk detection (pitch analysis of the audio).
 - Body language or any analysis of the video picture.
 - Sharing recordings or results with coaches/friends.
@@ -152,19 +168,19 @@ Shape, Brevity and Conviction are shown under "What you said", and Clarity, Flue
 
 ## Technical design
 
-| Concern | Choice |
-| --- | --- |
-| Framework | Next.js (App Router), TypeScript, full-stack |
-| UI | React; charts are hand-built SVG |
-| Database | Postgres from the start |
-| ORM | Drizzle ORM with SQL migrations |
-| Auth | Custom magic link + DB-backed sessions |
-| Email | Console in dev, Resend in production |
-| Topics LLM | Claude API (small model, server key) |
-| Transcription | Deepgram Nova-3 (user's key) |
-| Assessment LLM | Claude API, `claude-opus-5-5`, structured outputs (user's key) |
-| Background work | Next `after()` with stale-pending recovery |
-| File storage | Local disk behind a `Storage` interface (swap for S3/R2 later) |
+| Concern         | Choice                                                         |
+| --------------- | -------------------------------------------------------------- |
+| Framework       | Next.js (App Router), TypeScript, full-stack                   |
+| UI              | React; charts are hand-built SVG                               |
+| Database        | Postgres from the start                                        |
+| ORM             | Drizzle ORM with SQL migrations                                |
+| Auth            | Custom magic link + DB-backed sessions                         |
+| Email           | Console in dev, Resend in production                           |
+| Topics LLM      | Claude API (small model, server key)                           |
+| Transcription   | Deepgram Nova-3 (user's key)                                   |
+| Assessment LLM  | Claude API, `claude-opus-5-5`, structured outputs (user's key) |
+| Background work | Next `after()` with stale-pending recovery                     |
+| File storage    | Local disk behind a `Storage` interface (swap for S3/R2 later) |
 
 ### Data model
 
@@ -216,11 +232,13 @@ The local-disk implementation writes under a configurable directory outside the 
 3. Mark the served topic as seen for the user.
 
 ### Privacy
+
 - All recordings, transcripts and assessments are private to their owner.
 - Recordings are sent to Deepgram, and transcripts to Anthropic, under the user's own accounts with those providers.
 - Deleting a recording or account deletes the associated files from disk.
 
 ## Known limitations
+
 - MediaRecorder WebM (video or audio) from Chrome/Firefox has no duration header, so the video player can't show a total duration, and neither player can seek reliably, until recordings are transcoded/remuxed (already planned). The audio player shows the stored duration in the meantime.
 - Magic-link requests aren't rate limited yet.
 - Topic generation happens inline in the request that needs it, so the first user to exhaust a category waits on the LLM call.

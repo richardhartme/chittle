@@ -128,10 +128,7 @@ async function AssessmentPanel({
       .leftJoin(transcripts, eq(transcripts.recordingId, assessments.recordingId))
       .where(eq(assessments.recordingId, recordingId));
     const judged = row?.result?.judged;
-    const [previous, focusVotes] = await Promise.all([
-      previousAttempt(recording),
-      focusVotesOn(userId, recordingId),
-    ]);
+    const [previous, focusVotes] = await Promise.all([previousAttempt(recording), focusVotesOn(userId, recordingId)]);
     // Only a scored assessment is compared, so the cards' changes always sit beside the total's.
     const compared = judged && row.total !== null ? previous : null;
     return (

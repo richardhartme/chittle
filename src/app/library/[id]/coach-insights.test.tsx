@@ -14,7 +14,11 @@ const insights: CoachInsights = {
   orderExplanation: "Lead with what you did, so the result lands straight after it.",
   tryOpeningWith: "I led the migration that finished two weeks early.",
   shorterWays: [
-    { original: "So basically what happened was that we were kind of behind.", shorter: "We were behind.", savedWords: 8 },
+    {
+      original: "So basically what happened was that we were kind of behind.",
+      shorter: "We were behind.",
+      savedWords: 8,
+    },
   ],
   idealVersion: [
     { step: "Situation", text: "Our old billing system was slowing every release." },
@@ -27,7 +31,10 @@ const insights: CoachInsights = {
 const card = () => screen.getByRole("button", { name: "Coach insights" });
 const drawer = () => screen.getByRole("dialog", { name: "Coach insights" });
 const section = (name: string) => within(drawer()).getByRole("region", { name });
-const items = (list: HTMLElement) => within(list).getAllByRole("listitem").map((li) => li.textContent);
+const items = (list: HTMLElement) =>
+  within(list)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
 
 describe("CoachInsightsCard", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -48,7 +55,9 @@ describe("CoachInsightsCard", () => {
   it("shows the suggested opening on the card of an assessment from before the summary", () => {
     render(<CoachInsightsCard insights={{ ...insights, summary: undefined }} topic="Tell me about a project" />);
 
-    expect(card()).toHaveAccessibleDescription("Try opening with: “I led the migration that finished two weeks early.”");
+    expect(card()).toHaveAccessibleDescription(
+      "Try opening with: “I led the migration that finished two weeks early.”",
+    );
   });
 
   it("opens the drawer with the summary under its heading", async () => {
@@ -110,7 +119,9 @@ describe("CoachInsightsCard", () => {
 
     expect(section("Try opening with")).toHaveTextContent("“I led the migration that finished two weeks early.”");
     const [way] = within(section("Shorter ways to say it")).getAllByRole("listitem");
-    expect(within(way).getByRole("deletion")).toHaveTextContent("So basically what happened was that we were kind of behind.");
+    expect(within(way).getByRole("deletion")).toHaveTextContent(
+      "So basically what happened was that we were kind of behind.",
+    );
     expect(way).toHaveTextContent("We were behind.");
     expect(way).toHaveTextContent("saved 8 words");
   });
@@ -121,7 +132,12 @@ describe("CoachInsightsCard", () => {
     const ideal = section("Ideal version");
 
     const steps = within(ideal).getAllByRole("group");
-    expect(steps.map((step) => step.querySelector("summary")?.textContent)).toEqual(["Situation", "Task", "Action", "Result"]);
+    expect(steps.map((step) => step.querySelector("summary")?.textContent)).toEqual([
+      "Situation",
+      "Task",
+      "Action",
+      "Result",
+    ]);
     expect(steps[2]).toHaveTextContent("I split the work into weekly milestones.");
 
     await userEvent.click(within(steps[2]).getByText("Action"));

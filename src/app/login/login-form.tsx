@@ -8,11 +8,7 @@ export function LoginForm() {
   const [state, action, pending] = useActionState(requestLoginLink, undefined);
 
   if (state?.sent) {
-    return (
-      <p>
-        Check your email for a sign-in link. It expires in 15 minutes.
-      </p>
-    );
+    return <p>Check your email for a sign-in link. It expires in 15 minutes.</p>;
   }
 
   return (

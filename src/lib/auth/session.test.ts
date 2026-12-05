@@ -115,7 +115,12 @@ describe("destroySession", () => {
 
     await destroySession();
 
-    expect(await db.select().from(sessions).where(eq(sessions.tokenHash, hashToken(token)))).toHaveLength(0);
+    expect(
+      await db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.tokenHash, hashToken(token))),
+    ).toHaveLength(0);
     expect(cookieStore.delete).toHaveBeenCalledWith(COOKIE);
     expect(cookieJar.has(COOKIE)).toBe(false);
   });

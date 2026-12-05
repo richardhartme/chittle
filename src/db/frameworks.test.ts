@@ -16,7 +16,9 @@ const applied = new WeakMap<PGlite, number>();
 
 /** Applies the next migrations in order, up to and including `lastTag`, as drizzle's migrator would. */
 async function migrateTo(client: PGlite, lastTag: string) {
-  const journal = JSON.parse(await readFile(`${migrations}meta/_journal.json`, "utf8")) as { entries: { tag: string }[] };
+  const journal = JSON.parse(await readFile(`${migrations}meta/_journal.json`, "utf8")) as {
+    entries: { tag: string }[];
+  };
   for (const [index, { tag }] of journal.entries.entries()) {
     if (index < (applied.get(client) ?? 0)) continue;
     applied.set(client, index + 1);

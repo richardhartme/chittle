@@ -23,7 +23,8 @@ export const DIMENSIONS = {
       signposting: {
         name: "Signposting",
         max: 50,
-        rubric: "The speaker tells the listener where the answer is going, with phrases such as \"there are two reasons\" or \"finally\".",
+        rubric:
+          'The speaker tells the listener where the answer is going, with phrases such as "there are two reasons" or "finally".',
       },
       openingQuality: {
         name: "Opening quality",
@@ -51,12 +52,13 @@ export const DIMENSIONS = {
       wordEconomy: {
         name: "Word economy",
         max: 70,
-        rubric: "No padding, repetition or redundant phrases, such as \"at this moment in time\" or \"each and every\".",
+        rubric: 'No padding, repetition or redundant phrases, such as "at this moment in time" or "each and every".',
       },
       sentenceLength: {
         name: "Sentence length",
         max: 60,
-        rubric: "Sentences short enough to follow by ear. An average of 20 words or fewer is ideal, and over 30 is too long.",
+        rubric:
+          "Sentences short enough to follow by ear. An average of 20 words or fewer is ideal, and over 30 is too long.",
       },
     },
   },
@@ -69,7 +71,8 @@ export const DIMENSIONS = {
       hedgingFrequency: {
         name: "Hedging frequency",
         max: 75,
-        rubric: "Few hedges, such as \"I think\", \"sort of\", \"probably\" or \"maybe\", on claims that could stand on their own.",
+        rubric:
+          'Few hedges, such as "I think", "sort of", "probably" or "maybe", on claims that could stand on their own.',
       },
       assertiveness: {
         name: "Assertiveness",
@@ -97,7 +100,11 @@ export const DIMENSIONS = {
     max: 150,
     source: "measured",
     subScores: {
-      fillerFrequency: { name: "Filler frequency", max: 150, description: "Fillers per 100 words. Fewer fillers score higher." },
+      fillerFrequency: {
+        name: "Filler frequency",
+        max: 150,
+        description: "Fillers per 100 words. Fewer fillers score higher.",
+      },
     },
   },
   pace: {
@@ -114,7 +121,8 @@ export const DIMENSIONS = {
       wordsPerMinute: {
         name: "Words per minute",
         max: 50,
-        description: "An Active WPM of 180 to 220 gets full marks. The score falls the further you are outside that range.",
+        description:
+          "An Active WPM of 180 to 220 gets full marks. The score falls the further you are outside that range.",
       },
     },
   },

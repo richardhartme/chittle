@@ -78,7 +78,9 @@ export const topics = pgTable(
   },
   (t) => [
     // Shared topics are unique per category. Custom topics may repeat, even for the same user.
-    uniqueIndex("topics_category_text_unique").on(t.categoryId, t.text).where(sql`${t.userId} is null`),
+    uniqueIndex("topics_category_text_unique")
+      .on(t.categoryId, t.text)
+      .where(sql`${t.userId} is null`),
     index("topics_user_category_idx").on(t.userId, t.categoryId),
     // Compared as text so the migration that adds 'custom' to the enum can also add this check.
     check("topics_custom_has_owner", sql`(${t.source}::text = 'custom') = (${t.userId} is not null)`),

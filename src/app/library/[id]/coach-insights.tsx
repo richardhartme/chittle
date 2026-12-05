@@ -112,7 +112,10 @@ function Drawer({ insights, topic, onClose }: { insights: CoachInsights; topic: 
       </Section>
 
       <footer className="coach-export">
-        <button type="button" onClick={() => download(coachInsightsFileName(topic), coachInsightsMarkdown(insights, topic))}>
+        <button
+          type="button"
+          onClick={() => download(coachInsightsFileName(topic), coachInsightsMarkdown(insights, topic))}
+        >
           Export as Markdown
         </button>
       </footer>

@@ -127,7 +127,8 @@ describe("scoreJudgement", () => {
 
   describe("coach insights", () => {
     const withShorterWays = (shorterWays: Judgement["coachInsights"]["shorterWays"]) =>
-      score(judgementFixture({ coachInsights: { ...judgementFixture().coachInsights, shorterWays } })).judged.coachInsights;
+      score(judgementFixture({ coachInsights: { ...judgementFixture().coachInsights, shorterWays } })).judged
+        .coachInsights;
 
     it("works out how many words each shorter way saves", () => {
       const insights = withShorterWays([{ original: "I think we should ship it right now.", shorter: "Ship it now." }]);
@@ -153,10 +154,12 @@ describe("scoreJudgement", () => {
       const insights = withShorterWays([
         { original: "I think we should ship it right now.", shorter: "I think that we should ship it right now." },
         { original: "the plan is sort of good", shorter: "the plan is kind of good" },
-        ...["Um, I think", "I think the plan", "sort of good", "you know, and I think", "ship it right now"].map((original) => ({
-          original,
-          shorter: "Yes.",
-        })),
+        ...["Um, I think", "I think the plan", "sort of good", "you know, and I think", "ship it right now"].map(
+          (original) => ({
+            original,
+            shorter: "Yes.",
+          }),
+        ),
       ]);
 
       expect(insights?.shorterWays.map((way) => way.original)).toEqual([

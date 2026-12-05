@@ -10,23 +10,23 @@ These are [C4](https://c4model.com) diagrams of Chittle as it is built today. Ea
 
 The diagrams are Mermaid flowcharts and sequence diagrams drawn with C4 notation, so GitHub and most Markdown previews render them without any extra tooling. Each box says what kind of element it is in square brackets, such as `[Container: Next.js 16]`.
 
-| Colour | Element |
-| --- | --- |
-| Dark blue | Person |
-| Blue | Chittle's own system, containers and components |
-| Grey | External system |
+| Colour    | Element                                         |
+| --------- | ----------------------------------------------- |
+| Dark blue | Person                                          |
+| Blue      | Chittle's own system, containers and components |
+| Grey      | External system                                 |
 
 ## PNG exports
 
 [`png/`](png) holds a PNG of each diagram, rendered at twice its natural size with Mermaid 11.4.1, for use where Mermaid doesn't render, such as slides or chat. Files with two diagrams export two PNGs:
 
-| Diagram | PNG |
-| --- | --- |
-| System context | [`01-system-context.png`](png/01-system-context.png) |
-| Containers | [`02-containers.png`](png/02-containers.png) |
-| Components | [`03-components.png`](png/03-components.png), [`03-components-assessment-pipeline.png`](png/03-components-assessment-pipeline.png) |
-| Assessment flow | [`04-assessment-flow.png`](png/04-assessment-flow.png) |
-| Deployment | [`05-deployment-production.png`](png/05-deployment-production.png), [`05-deployment-local.png`](png/05-deployment-local.png) |
+| Diagram         | PNG                                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| System context  | [`01-system-context.png`](png/01-system-context.png)                                                                               |
+| Containers      | [`02-containers.png`](png/02-containers.png)                                                                                       |
+| Components      | [`03-components.png`](png/03-components.png), [`03-components-assessment-pipeline.png`](png/03-components-assessment-pipeline.png) |
+| Assessment flow | [`04-assessment-flow.png`](png/04-assessment-flow.png)                                                                             |
+| Deployment      | [`05-deployment-production.png`](png/05-deployment-production.png), [`05-deployment-local.png`](png/05-deployment-local.png)       |
 
 The Markdown is the source. After changing a diagram, export its PNG again.
 

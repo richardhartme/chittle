@@ -8,7 +8,11 @@ export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
  * Streams one structured-output request with the speaker's Anthropic key and resolves with Claude's
  * final message. There are no automatic retries: each attempt is billed to the speaker's key.
  */
-export function askClaude(request: BetaMessageStreamParams, anthropicKey: string, timeoutMs: number): Promise<BetaMessage> {
+export function askClaude(
+  request: BetaMessageStreamParams,
+  anthropicKey: string,
+  timeoutMs: number,
+): Promise<BetaMessage> {
   const client = new Anthropic({ apiKey: anthropicKey, timeout: timeoutMs, maxRetries: 0 });
   return client.beta.messages.stream(request).finalMessage();
 }

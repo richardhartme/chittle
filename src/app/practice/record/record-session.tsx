@@ -138,14 +138,7 @@ export function RecordSession({ topic, speakSeconds, mode }: Props) {
     <div className="stack">
       <div className="card stack">
         {mode === "video" && hydrated && (
-          <video
-            ref={videoRef}
-            className="preview"
-            autoPlay
-            muted
-            playsInline
-            hidden={devices !== "ready"}
-          />
+          <video ref={videoRef} className="preview" autoPlay muted playsInline hidden={devices !== "ready"} />
         )}
         {mode === "audio" && devices === "ready" && stream && <LevelMeter stream={stream} />}
         {devices === "pending" && <p className="muted">Waiting for {deviceNames} access…</p>}
@@ -196,7 +189,9 @@ export function RecordSession({ topic, speakSeconds, mode }: Props) {
               <div className="row">
                 <button
                   className="primary"
-                  onClick={() => finishedRef.current && upload(finishedRef.current.blob, finishedRef.current.durationSeconds)}
+                  onClick={() =>
+                    finishedRef.current && upload(finishedRef.current.blob, finishedRef.current.durationSeconds)
+                  }
                 >
                   Try saving again
                 </button>

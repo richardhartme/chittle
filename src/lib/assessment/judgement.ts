@@ -58,7 +58,9 @@ export const scoringSchema = z.object({
         'way. Leave out "um", "uh" and similar sounds: those are already counted.',
     ),
   redundantPhrases: z.array(z.string()).describe("Phrases from the transcript that add words without adding meaning."),
-  overview: z.string().describe("A short paragraph: the strongest point of the answer and the most useful thing to change."),
+  overview: z
+    .string()
+    .describe("A short paragraph: the strongest point of the answer and the most useful thing to change."),
   strengths: z.array(z.string()).describe("1 to 3 things the speaker did well, each a short phrase."),
   areasToImprove: z.array(z.string()).describe("2 to 4 concrete changes to make next time, each a short phrase."),
 });
@@ -68,9 +70,7 @@ export const scoringSchema = z.object({
  * request, as one schema with the scoring would compile to a grammar larger than the API accepts.
  */
 export const coachInsightsSchema = z.object({
-  summary: z
-    .string()
-    .describe("1 or 2 sentences on the one change to how the answer was said that would help most."),
+  summary: z.string().describe("1 or 2 sentences on the one change to how the answer was said that would help most."),
   howYouSaidIt: z
     .array(z.string())
     .describe("The answer's main points in the order the speaker made them, as 3 to 7 short sentences."),
@@ -92,7 +92,9 @@ export const coachInsightsSchema = z.object({
         text: z.string().describe("The speaker's content for this step, rewritten. Keep their facts; invent none."),
       }),
     )
-    .describe("The speaker's answer rewritten in the category's framework: one entry per step, in the framework's order."),
+    .describe(
+      "The speaker's answer rewritten in the category's framework: one entry per step, in the framework's order.",
+    ),
 });
 
 /** Both replies for a recording, together. */

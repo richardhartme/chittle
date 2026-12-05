@@ -69,9 +69,7 @@ describe("nextTopic", () => {
   it("serves predefined topics before generated ones", async () => {
     const user = await createUser();
     const category = await createCategory("a");
-    const generated = await Promise.all(
-      ["g1", "g2", "g3", "g4"].map((t) => createTopic(category.id, t, "generated")),
-    );
+    const generated = await Promise.all(["g1", "g2", "g3", "g4"].map((t) => createTopic(category.id, t, "generated")));
     const predefined = await Promise.all(["p1", "p2"].map((t) => createTopic(category.id, t, "predefined")));
 
     const first = await nextTopic(user.id, "a");
@@ -170,7 +168,10 @@ describe("categoryTopics", () => {
     const category = await createCategory("a");
     const other = await createCategory("b");
     const older = await createCustomTopic(user.id, category.id, "Older");
-    await db.update(topics).set({ createdAt: new Date("2026-01-01") }).where(eq(topics.id, older.id));
+    await db
+      .update(topics)
+      .set({ createdAt: new Date("2026-01-01") })
+      .where(eq(topics.id, older.id));
     const newer = await createCustomTopic(user.id, category.id, "Newer");
     await createCustomTopic(user.id, other.id, "Other category");
     await createTopic(category.id, "Shared");

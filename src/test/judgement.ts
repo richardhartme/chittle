@@ -29,7 +29,12 @@ export function judgementFixture(overrides: Partial<Judgement> = {}): Judgement 
       openingQuality: sub(40),
       closingQuality: sub(40),
     },
-    conciseness: { summary: "Conciseness summary.", wordChoice: sub(40), wordEconomy: sub(40), sentenceLength: sub(40) },
+    conciseness: {
+      summary: "Conciseness summary.",
+      wordChoice: sub(40),
+      wordEconomy: sub(40),
+      sentenceLength: sub(40),
+    },
     confidence: { summary: "Confidence summary.", hedgingFrequency: sub(40), assertiveness: sub(40) },
     pronunciation: { summary: "Pronunciation summary.", pronunciationClarity: note },
     fillerRate: { summary: "Filler rate summary.", fillerFrequency: note },
