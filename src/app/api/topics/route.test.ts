@@ -115,7 +115,11 @@ describe("POST /api/topics", () => {
     ["missing text", { category: "a" }, "Write a topic of at least 3 characters."],
     ["text that's only spaces", { category: "a", text: "     " }, "Write a topic of at least 3 characters."],
     ["text under 3 characters", { category: "a", text: " ab " }, "Write a topic of at least 3 characters."],
-    ["text over 300 characters", { category: "a", text: "x".repeat(301) }, "Keep the topic to 300 characters or fewer."],
+    [
+      "text over 300 characters",
+      { category: "a", text: "x".repeat(301) },
+      "Keep the topic to 300 characters or fewer.",
+    ],
   ])("rejects %s", async (_name, body, error) => {
     await signIn();
     await createCategory("a");

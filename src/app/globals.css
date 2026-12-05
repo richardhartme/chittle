@@ -50,7 +50,8 @@
   --pace-drag: light-dark(#1f8fb0, #22a9a0);
   --radius: 20px;
   --radius-sm: 12px;
-  --shadow: 0 1px 2px light-dark(rgb(43 11 125 / 0.05), rgb(0 0 0 / 0.3)),
+  --shadow:
+    0 1px 2px light-dark(rgb(43 11 125 / 0.05), rgb(0 0 0 / 0.3)),
     0 8px 24px -12px light-dark(rgb(43 11 125 / 0.14), rgb(0 0 0 / 0.5));
 
   color-scheme: light;
@@ -362,7 +363,9 @@ select:focus-visible,
 textarea:focus-visible {
   outline: none;
   border-color: var(--ink);
-  box-shadow: 0 0 0 3px var(--lavender-soft), 0 0 0 4.5px var(--lavender);
+  box-shadow:
+    0 0 0 3px var(--lavender-soft),
+    0 0 0 4.5px var(--lavender);
 }
 
 input,
@@ -387,7 +390,10 @@ button,
   color: var(--ink);
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 button:hover,
@@ -681,11 +687,15 @@ video {
 }
 
 .audio-range:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 3px var(--lavender-soft), 0 0 0 4.5px var(--lavender);
+  box-shadow:
+    0 0 0 3px var(--lavender-soft),
+    0 0 0 4.5px var(--lavender);
 }
 
 .audio-range:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 3px var(--lavender-soft), 0 0 0 4.5px var(--lavender);
+  box-shadow:
+    0 0 0 3px var(--lavender-soft),
+    0 0 0 4.5px var(--lavender);
 }
 
 /* Library */
@@ -702,7 +712,9 @@ video {
 .recording-list .card {
   margin: 0;
   padding: 0;
-  transition: border-color 0.15s, transform 0.15s;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
 }
 
 .recording-list .card:hover {
@@ -1850,7 +1862,10 @@ html:has(dialog.drawer[open]) {
   border-color: var(--indigo);
   color: var(--indigo);
   box-shadow: 0 4px 0 var(--indigo);
-  transition: transform 0.15s, box-shadow 0.15s, background-color 0.15s;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s,
+    background-color 0.15s;
 }
 
 .hero .button.primary::after {

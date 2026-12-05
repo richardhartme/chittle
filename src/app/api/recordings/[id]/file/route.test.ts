@@ -17,10 +17,9 @@ import { GET } from "./route";
 const temp = withTempStorage();
 
 const get = (id: string, range?: string) =>
-  GET(
-    new Request(`http://localhost/api/recordings/${id}/file`, { headers: range ? { Range: range } : {} }),
-    { params: Promise.resolve({ id }) } as never,
-  );
+  GET(new Request(`http://localhost/api/recordings/${id}/file`, { headers: range ? { Range: range } : {} }), {
+    params: Promise.resolve({ id }),
+  } as never);
 
 let topicId: string;
 

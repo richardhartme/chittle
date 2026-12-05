@@ -45,7 +45,10 @@ const measured: Measurement = {
         { start: 7.2, end: 13.9, wpm: 179.1 },
         { start: 13.9, end: 20.5, wpm: 210.7 },
       ],
-      average: 170.4, standardDeviation: 20.26, range: [130.2, 210.7] },
+      average: 170.4,
+      standardDeviation: 20.26,
+      range: [130.2, 210.7],
+    },
   },
   sentences: { words: 350, sentences: 20, averageLength: 17.5, averageBand: "Ideal", longSentences: 1 },
   scores: { pace: 89, fillerRate: 139, pronunciation: 133 },
@@ -72,7 +75,8 @@ const { judged } = scoreJudgement({
 });
 const scores = { structure: 205, conciseness: 120, confidence: 80, pronunciation: 133, fillerRate: 110, pace: 89 };
 
-const renderCards = () => render(<DimensionCards scores={scores} measured={measured} judged={judged} durationSeconds={65} />);
+const renderCards = () =>
+  render(<DimensionCards scores={scores} measured={measured} judged={judged} durationSeconds={65} />);
 const card = (name: RegExp) => screen.getByRole("button", { name });
 const drawer = () => screen.getByRole("dialog");
 /** A statistic's value in the open drawer, by its label. */
@@ -223,7 +227,9 @@ describe("DimensionCards", () => {
     expect(stat("Redundant phrases")).toHaveTextContent(/^1$/);
     expect(within(drawer()).getByText("“at this moment in time”")).toBeInTheDocument();
     expect(
-      within(drawer()).getByRole("img", { name: "Average sentence length: 17.5 words, in the Ideal band of 20 or fewer" }),
+      within(drawer()).getByRole("img", {
+        name: "Average sentence length: 17.5 words, in the Ideal band of 20 or fewer",
+      }),
     ).toBeInTheDocument();
   });
 
@@ -255,7 +261,9 @@ describe("DimensionCards", () => {
 
     expect(stat("Clarity")).toHaveTextContent(/^96%$/);
     expect(stat("Flagged words")).toHaveTextContent(/^1$/);
-    expect(within(within(drawer()).getByRole("list", { name: "Flagged words" })).getByText("quixotic")).toBeInTheDocument();
+    expect(
+      within(within(drawer()).getByRole("list", { name: "Flagged words" })).getByText("quixotic"),
+    ).toBeInTheDocument();
   });
 
   it("shows Rhythm's average WPM, standard deviation and range", async () => {
@@ -287,7 +295,14 @@ describe("DimensionCards", () => {
   });
 
   it("has only the measured dimensions, without feedback, for an assessment from before judging", async () => {
-    const measuredOnly = { structure: null, conciseness: null, confidence: null, pronunciation: 133, fillerRate: 120, pace: 89 };
+    const measuredOnly = {
+      structure: null,
+      conciseness: null,
+      confidence: null,
+      pronunciation: 133,
+      fillerRate: 120,
+      pace: 89,
+    };
     render(<DimensionCards scores={measuredOnly} measured={measured} durationSeconds={65} />);
 
     expect(screen.queryByRole("button", { name: /^Shape/ })).not.toBeInTheDocument();
@@ -300,7 +315,9 @@ describe("DimensionCards", () => {
 
     await userEvent.click(card(/^Rhythm/));
 
-    const subScores = within(within(drawer()).getByRole("list", { name: "Scoring breakdown" })).getAllByRole("listitem");
+    const subScores = within(within(drawer()).getByRole("list", { name: "Scoring breakdown" })).getAllByRole(
+      "listitem",
+    );
     expect(subScores[0]).toHaveTextContent("Pause timing50/50");
     expect(subScores[1]).toHaveTextContent("Words per minute39/50");
     expect(within(drawer()).queryByRole("button", { name: "View feedback" })).not.toBeInTheDocument();

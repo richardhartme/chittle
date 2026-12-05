@@ -67,7 +67,12 @@ describe("smoothPath", () => {
   });
 
   it("starts at the first point and passes through every point in order", () => {
-    const points: [number, number][] = [[0, 100], [10, 50], [20, 60], [30, 0]];
+    const points: [number, number][] = [
+      [0, 100],
+      [10, 50],
+      [20, 60],
+      [30, 0],
+    ];
 
     const drawn = pathPoints(smoothPath(points));
 
@@ -77,7 +82,12 @@ describe("smoothPath", () => {
   });
 
   it("never bulges past the points either side, so a flat stretch stays flat", () => {
-    const points: [number, number][] = [[0, 100], [10, 50], [20, 50], [30, 0]];
+    const points: [number, number][] = [
+      [0, 100],
+      [10, 50],
+      [20, 50],
+      [30, 0],
+    ];
 
     const drawn = pathPoints(smoothPath(points));
 

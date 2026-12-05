@@ -26,8 +26,7 @@ const userMessage = (request: Request) => {
   return message.content as string;
 };
 
-const systemPrompt = (request: Request) =>
-  (request.system as { text: string }[]).map((block) => block.text).join("\n");
+const systemPrompt = (request: Request) => (request.system as { text: string }[]).map((block) => block.text).join("\n");
 
 describe("buildScoringRequest", () => {
   it("gives Claude the topic, the category and its framework's steps in order", () => {
@@ -64,7 +63,9 @@ describe("buildScoringRequest", () => {
 
   it("keeps everything about the recording out of the system prompt, so it can be cached", () => {
     const one = buildScoringRequest(input());
-    const other = buildScoringRequest(input({ topic: "Why this role?", category: "Opinion", framework: "prep", transcript: "Other." }));
+    const other = buildScoringRequest(
+      input({ topic: "Why this role?", category: "Opinion", framework: "prep", transcript: "Other." }),
+    );
 
     expect(one.system).toEqual(other.system);
     expect(systemPrompt(one)).not.toContain("migration");
@@ -159,7 +160,14 @@ describe("buildCoachRequest", () => {
     const scoring = buildScoringRequest(input()).output_config.format.schema.properties as Record<string, unknown>;
 
     expect(Object.keys(coach)).toEqual(
-      expect.arrayContaining(["summary", "howYouSaidIt", "betterOrder", "tryOpeningWith", "shorterWays", "idealVersion"]),
+      expect.arrayContaining([
+        "summary",
+        "howYouSaidIt",
+        "betterOrder",
+        "tryOpeningWith",
+        "shorterWays",
+        "idealVersion",
+      ]),
     );
     expect(coach).not.toHaveProperty("structure");
     expect(scoring).toHaveProperty("structure");

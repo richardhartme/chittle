@@ -60,7 +60,13 @@ describe("claimAssessment", () => {
     await setRow("done", 1);
     await db
       .update(assessments)
-      .set({ completedAt: sql`now()`, scoringVersion: 2, totalScore: 640, paceScore: 90, result: { measured: {} } as never })
+      .set({
+        completedAt: sql`now()`,
+        scoringVersion: 2,
+        totalScore: 640,
+        paceScore: 90,
+        result: { measured: {} } as never,
+      })
       .where(eq(assessments.recordingId, recordingId));
 
     expect(await claimAssessment(recordingId)).toBeInstanceOf(Date);

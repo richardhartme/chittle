@@ -11,26 +11,33 @@ describe("ScoreHistoryChart", () => {
   it("has a legend entry for each dimension when they're all stacked", () => {
     render(
       <ScoreHistoryChart
-        view={{ keys: ["structure", "conciseness", "confidence", "pronunciation", "fillerRate", "pace"], max: 1000, name: "Score" }}
+        view={{
+          keys: ["structure", "conciseness", "confidence", "pronunciation", "fillerRate", "pace"],
+          max: 1000,
+          name: "Score",
+        }}
         columns={[{ ...column, value: 655 }]}
       />,
     );
 
     const legend = screen.getByRole("list", { name: "Dimensions" });
-    expect(within(legend).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual([
-      "Shape",
-      "Brevity",
-      "Conviction",
-      "Clarity",
-      "Fluency",
-      "Rhythm",
-    ]);
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent?.trim()),
+    ).toEqual(["Shape", "Brevity", "Conviction", "Clarity", "Fluency", "Rhythm"]);
   });
 
   it("has a one-entry legend when a single dimension is selected", () => {
-    render(<ScoreHistoryChart view={{ keys: ["pace"], max: 100, name: "Rhythm" }} columns={[{ ...column, value: 65 }]} />);
+    render(
+      <ScoreHistoryChart view={{ keys: ["pace"], max: 100, name: "Rhythm" }} columns={[{ ...column, value: 65 }]} />,
+    );
 
     const legend = screen.getByRole("list", { name: "Dimensions" });
-    expect(within(legend).getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Rhythm"]);
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent?.trim()),
+    ).toEqual(["Rhythm"]);
   });
 });

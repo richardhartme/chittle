@@ -23,7 +23,8 @@ export async function saveFocusVote(
     .from(recordings)
     .innerJoin(assessments, eq(assessments.recordingId, recordings.id))
     .where(and(eq(recordings.id, recordingId), eq(recordings.userId, userId), eq(assessments.status, "done")));
-  if (!row?.result?.judged?.areasToImprove.includes(area)) return { error: "That area to improve isn't in this assessment." };
+  if (!row?.result?.judged?.areasToImprove.includes(area))
+    return { error: "That area to improve isn't in this assessment." };
 
   if (vote === null) {
     await db.delete(focusVotes).where(and(eq(focusVotes.recordingId, recordingId), eq(focusVotes.area, area)));

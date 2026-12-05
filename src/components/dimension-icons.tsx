@@ -19,7 +19,14 @@ const PATHS: Record<DimensionKey, string> = {
 export function DimensionIcon({ dimension }: { dimension: DimensionKey }) {
   return (
     <svg className="dimension-icon" aria-hidden="true" viewBox="0 0 24 24" width="24" height="24">
-      <path d={PATHS[dimension]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d={PATHS[dimension]}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

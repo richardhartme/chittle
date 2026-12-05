@@ -60,7 +60,13 @@ export function DimensionCards(props: Props) {
                       <ScoreOutOf score={scores[key]} max={DIMENSIONS[key].max} as="span" />
                       <CardChange score={scores[key]} previous={previousScores?.[key] ?? null} />
                       <svg className="chevron" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
-                        <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                        <path
+                          d="m9 6 6 6-6 6"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        />
                       </svg>
                     </button>
                   </li>
@@ -90,14 +96,20 @@ function CardChange({ score, previous }: { score: number | null; previous: numbe
       {" "}
       <ScoreChange change={change}>
         {arrow && <span aria-hidden="true">{arrow} </span>}
-        {formatChange(change)}{" "}
-        <span className="sr-only">since your previous attempt</span>
+        {formatChange(change)} <span className="sr-only">since your previous attempt</span>
       </ScoreChange>
     </>
   );
 }
 
-function Drawer({ dimension, scores, measured, judged, durationSeconds, onClose }: Props & { dimension: DimensionKey; onClose: () => void }) {
+function Drawer({
+  dimension,
+  scores,
+  measured,
+  judged,
+  durationSeconds,
+  onClose,
+}: Props & { dimension: DimensionKey; onClose: () => void }) {
   const { name, description, max } = DIMENSIONS[dimension];
   const score = scores[dimension];
   return (
@@ -168,7 +180,13 @@ function FeedbackToggle({ feedback }: { feedback: string }) {
   const id = useId();
   return (
     <div>
-      <button type="button" className="link-button" aria-expanded={shown} aria-controls={id} onClick={() => setShown(!shown)}>
+      <button
+        type="button"
+        className="link-button"
+        aria-expanded={shown}
+        aria-controls={id}
+        onClick={() => setShown(!shown)}
+      >
         {shown ? "Hide feedback" : "View feedback"}
       </button>
       <p id={id} className="sub-score-feedback" hidden={!shown}>

@@ -5,7 +5,13 @@ import { useLayoutEffect } from "react";
 import { applyTheme, nextTheme, saveTheme, storedTheme, THEME_STORAGE_KEY } from "@/lib/theme";
 
 const svg = { "aria-hidden": true, viewBox: "0 0 24 24", width: 20, height: 20 } as const;
-const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const stroke = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
 
 /**
  * Cycles the colour theme: light, dark, system. It renders all three states and globals.css shows

@@ -235,7 +235,13 @@ describe("measure: segments and baseline", () => {
   });
 
   it("leaves the baseline empty, with no zones, when no segment is fluent", () => {
-    const { pace } = measure(runs([[3, 180], [6, 300, "uh"]]), 10);
+    const { pace } = measure(
+      runs([
+        [3, 180],
+        [6, 300, "uh"],
+      ]),
+      10,
+    );
 
     expect(pace.baselineWpm).toBeNull();
     expect(pace.baselineBand).toBeNull();
@@ -310,7 +316,13 @@ describe("measure: sentences", () => {
   it("counts words and sentences from punctuation, leaving out fillers, with an unfinished last sentence counted", () => {
     const { sentences } = measure(script("Um, I went home. Then I slept, uh, soundly! And woke"), 20);
 
-    expect(sentences).toMatchObject({ words: 9, sentences: 3, averageLength: 3, averageBand: "Ideal", longSentences: 0 });
+    expect(sentences).toMatchObject({
+      words: 9,
+      sentences: 3,
+      averageLength: 3,
+      averageBand: "Ideal",
+      longSentences: 0,
+    });
   });
 
   it("bands the average sentence length at 20 and 30 words", () => {
@@ -332,7 +344,11 @@ describe("measure: sentences", () => {
 
 /** Every number anywhere in a value, so a test can check none is NaN or infinite. */
 const numbersIn = (value: unknown): number[] =>
-  typeof value === "number" ? [value] : value && typeof value === "object" ? Object.values(value).flatMap(numbersIn) : [];
+  typeof value === "number"
+    ? [value]
+    : value && typeof value === "object"
+      ? Object.values(value).flatMap(numbersIn)
+      : [];
 
 describe("measure: edge cases", () => {
   it("scores nothing when nothing was said", () => {

@@ -29,7 +29,12 @@ async function Record({ searchParams }: Pick<PageProps<"/practice/record">, "sea
     <>
       <h1>Record</h1>
       {/* Keyed so a different setup starts a fresh session rather than reusing a hidden one. */}
-      <RecordSession key={`${topic.id}-${speakSeconds}-${mode}`} topic={topic} speakSeconds={speakSeconds} mode={mode} />
+      <RecordSession
+        key={`${topic.id}-${speakSeconds}-${mode}`}
+        topic={topic}
+        speakSeconds={speakSeconds}
+        mode={mode}
+      />
     </>
   );
 }

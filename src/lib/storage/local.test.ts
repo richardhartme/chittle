@@ -9,8 +9,7 @@ import { LocalStorage } from "./local";
 let root: string;
 let storage: LocalStorage;
 
-const streamOf = (text: string) =>
-  new Response(text).body as ReadableStream<Uint8Array>;
+const streamOf = (text: string) => new Response(text).body as ReadableStream<Uint8Array>;
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), "chittle-storage-"));

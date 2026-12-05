@@ -7,7 +7,8 @@ export const STALE_AFTER_MINUTES = 5;
 
 /** An assessment as the speaker sees it. `none` means the recording hasn't been assessed. */
 export type AssessmentState =
-  { status: "none" | "pending" | "done"; error: null } | { status: "failed"; error: string };
+  | { status: "none" | "pending" | "done"; error: null }
+  | { status: "failed"; error: string };
 
 export const STALE_ERROR = "The assessment stopped before it finished.";
 

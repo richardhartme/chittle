@@ -231,7 +231,9 @@ describe("POST /api/recordings", () => {
 
         const { id } = await res.json();
         expect(fetch).toHaveBeenCalledTimes(1);
-        expect(await db.select().from(assessments)).toMatchObject([{ recordingId: id, status: "done", scoringVersion: SCORING_VERSION }]);
+        expect(await db.select().from(assessments)).toMatchObject([
+          { recordingId: id, status: "done", scoringVersion: SCORING_VERSION },
+        ]);
         expect(await db.select().from(transcripts)).toMatchObject([{ recordingId: id, text: "Hello there." }]);
       });
 

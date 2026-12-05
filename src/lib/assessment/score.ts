@@ -101,7 +101,10 @@ export function scoreJudgement({
         total: fillerTotal,
         perMinute: ratio(fillerTotal * 60, durationSeconds),
         per100Words,
-        breakdown: byCount([...measured.fillers.breakdown, ...discourseFillers.map((f) => ({ word: f.phrase, count: f.count }))]),
+        breakdown: byCount([
+          ...measured.fillers.breakdown,
+          ...discourseFillers.map((f) => ({ word: f.phrase, count: f.count })),
+        ]),
       },
       redundantPhrases: judgement.redundantPhrases,
       overview: judgement.overview,
@@ -148,7 +151,11 @@ function spokenShorterWays(ways: Judgement["coachInsights"]["shorterWays"], toke
 }
 
 /** Without surrounding quotation marks, since the page adds its own. */
-const unquote = (text: string) => text.trim().replace(/^["“”'‘’]+|["“”'‘’]+$/g, "").trim();
+const unquote = (text: string) =>
+  text
+    .trim()
+    .replace(/^["“”'‘’]+|["“”'‘’]+$/g, "")
+    .trim();
 
 /** Lower-case words, with curly apostrophes straightened and other punctuation dropped. */
 const normalise = (text: string) =>
@@ -180,6 +187,7 @@ function byCount(counts: FillerCount[]): FillerCount[] {
     .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
 }
 
-const clamp = (score: number, max: number) => (Number.isFinite(score) ? Math.min(max, Math.max(0, Math.round(score))) : 0);
+const clamp = (score: number, max: number) =>
+  Number.isFinite(score) ? Math.min(max, Math.max(0, Math.round(score))) : 0;
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const ratio = (a: number, b: number) => (b > 0 ? a / b : 0);

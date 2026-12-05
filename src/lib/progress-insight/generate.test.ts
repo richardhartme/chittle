@@ -34,7 +34,8 @@ const context = {
 };
 
 const userMessage = () => buildProgressInsightRequest(context).messages[0].content as string;
-const systemPrompt = () => (buildProgressInsightRequest(context).system as { text: string }[]).map((b) => b.text).join("\n");
+const systemPrompt = () =>
+  (buildProgressInsightRequest(context).system as { text: string }[]).map((b) => b.text).join("\n");
 
 describe("buildProgressInsightRequest", () => {
   it("asks claude-opus-5-5 for a single insight string as structured output", () => {

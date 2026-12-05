@@ -54,9 +54,17 @@ export function ScoreHistoryChart({ columns, view: { keys, max, name } }: { colu
           height={PLOT.height}
           viewBox={`0 0 ${width} ${PLOT.height}`}
         >
-          <title id={`${id}-title`}>{`${name} for each of your last ${columns.length} assessed practices, out of ${max}`}</title>
+          <title
+            id={`${id}-title`}
+          >{`${name} for each of your last ${columns.length} assessed practices, out of ${max}`}</title>
           <defs>
-            <pattern id={`${id}-hatch`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <pattern
+              id={`${id}-hatch`}
+              width="8"
+              height="8"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(45)"
+            >
               <rect className="hatch-ground" width="8" height="8" />
               <rect className="hatch-line" width="4" height="8" />
             </pattern>
@@ -90,7 +98,11 @@ export function ScoreHistoryChart({ columns, view: { keys, max, name } }: { colu
                   ].join("\n")}
                 </title>
                 <rect className="hit" x={centre - band / 2} width={band} y={PLOT.top} height={PLOT.height - PLOT.top} />
-                <path className="score-background" d={roundedTop(x, y(max), barWidth, bottom - y(max), BAR.radius)} fill={`url(#${id}-hatch)`} />
+                <path
+                  className="score-background"
+                  d={roundedTop(x, y(max), barWidth, bottom - y(max), BAR.radius)}
+                  fill={`url(#${id}-hatch)`}
+                />
                 {scored.map((key, i) => {
                   const from = stacked;
                   stacked += column.scores[key];
@@ -101,9 +113,20 @@ export function ScoreHistoryChart({ columns, view: { keys, max, name } }: { colu
                   if (height <= 0) return null;
                   const segmentTop = isTop ? top : top + BAR.gap;
                   return isTop ? (
-                    <path key={key} className={`score-segment dimension-key ${key}`} d={roundedTop(x, segmentTop, barWidth, height, BAR.radius)} />
+                    <path
+                      key={key}
+                      className={`score-segment dimension-key ${key}`}
+                      d={roundedTop(x, segmentTop, barWidth, height, BAR.radius)}
+                    />
                   ) : (
-                    <rect key={key} className={`score-segment dimension-key ${key}`} x={x} y={segmentTop} width={barWidth} height={height} />
+                    <rect
+                      key={key}
+                      className={`score-segment dimension-key ${key}`}
+                      x={x}
+                      y={segmentTop}
+                      width={barWidth}
+                      height={height}
+                    />
                   );
                 })}
                 {band >= MIN_LABEL_BAND && (

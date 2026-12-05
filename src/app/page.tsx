@@ -58,7 +58,11 @@ async function Dashboard({ user, filters }: { user: User; filters: DashboardFilt
                 <span className="muted">/{history.average.max}</span>
               </p>
               <p className="muted">
-                Across your {history.columns.length === 1 ? "one assessed practice" : `last ${history.columns.length} assessed practices`}.
+                Across your{" "}
+                {history.columns.length === 1
+                  ? "one assessed practice"
+                  : `last ${history.columns.length} assessed practices`}
+                .
               </p>
             </div>
             <ScoreHistoryChart
@@ -83,7 +87,11 @@ function DashboardFilterBar({ filters }: { filters: DashboardFilters }) {
     <div className="dashboard-filters">
       <FilterGroup
         label="Range"
-        options={RANGES.map((range) => ({ label: RANGE_LABELS[range], filters: { ...filters, range }, current: range === filters.range }))}
+        options={RANGES.map((range) => ({
+          label: RANGE_LABELS[range],
+          filters: { ...filters, range },
+          current: range === filters.range,
+        }))}
       />
       <FilterGroup
         label="Dimension"
@@ -97,7 +105,13 @@ function DashboardFilterBar({ filters }: { filters: DashboardFilters }) {
   );
 }
 
-function FilterGroup({ label, options }: { label: string; options: { label: string; filters: DashboardFilters; current: boolean }[] }) {
+function FilterGroup({
+  label,
+  options,
+}: {
+  label: string;
+  options: { label: string; filters: DashboardFilters; current: boolean }[];
+}) {
   return (
     <div role="group" aria-label={label} className="filter-group">
       {options.map((option) => (

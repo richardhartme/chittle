@@ -14,7 +14,6 @@ import {
   type TopicSummary,
 } from "@/lib/practice";
 
-
 /** A setup to start from, e.g. when coming back from the record page. Every field is optional. */
 export type InitialSetup = { category?: string; topic?: TopicSummary; speakSeconds?: SpeakSeconds; mode?: Mode };
 
@@ -212,10 +211,7 @@ export function SetupForm({ categories, initial = {} }: Props) {
       </div>
 
       {writing && (
-        <form
-          className="stack"
-          onSubmit={(event) => (event.preventDefault(), saveCustomTopic())}
-        >
+        <form className="stack" onSubmit={(event) => (event.preventDefault(), saveCustomTopic())}>
           <label>
             Your topic
             <input

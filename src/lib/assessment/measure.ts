@@ -3,7 +3,16 @@ import type { TranscriptWord } from "@/db/schema";
 import { DIMENSIONS } from "./dimensions";
 
 /** Deepgram's filler tokens (with `filler_words=true`), in their plain-word form. */
-export const FILLER_TOKENS: ReadonlySet<string> = new Set(["uh", "um", "mhm", "mm-mm", "uh-uh", "uh-huh", "nuh-uh", "hmm"]);
+export const FILLER_TOKENS: ReadonlySet<string> = new Set([
+  "uh",
+  "um",
+  "mhm",
+  "mm-mm",
+  "uh-uh",
+  "uh-huh",
+  "nuh-uh",
+  "hmm",
+]);
 
 /** Fluency (out of 150) loses this many points per filler per 100 words: 1.4 per 100 words scores 139. */
 export const FILLER_POINTS_PER_RATE = 8;
@@ -112,7 +121,13 @@ export type Measurement = {
     overTime: { windows: WpmWindow[]; average: number; standardDeviation: number; range: [number, number] };
   };
   /** For Brevity, scored by the judging step. Sentence lengths leave out fillers. */
-  sentences: { words: number; sentences: number; averageLength: number; averageBand: SentenceBand; longSentences: number };
+  sentences: {
+    words: number;
+    sentences: number;
+    averageLength: number;
+    averageBand: SentenceBand;
+    longSentences: number;
+  };
   scores: { pace: number; fillerRate: number; pronunciation: number };
   subScores: { pauseTiming: number; wordsPerMinute: number };
 };
@@ -212,7 +227,9 @@ function hesitations(words: TranscriptWord[]): Pause[] {
   return words.slice(1).flatMap((w, i) => {
     const before = words[i];
     const seconds = w.start - before.end;
-    return seconds >= HESITATION_GAP_SECONDS && !endsSentence(before) ? [{ start: before.end, end: w.start, seconds }] : [];
+    return seconds >= HESITATION_GAP_SECONDS && !endsSentence(before)
+      ? [{ start: before.end, end: w.start, seconds }]
+      : [];
   });
 }
 
@@ -241,7 +258,11 @@ function sentenceStats(words: TranscriptWord[]): Measurement["sentences"] {
     sentences: lengths.length,
     averageLength,
     averageBand:
-      averageLength <= SENTENCE_LENGTH_BANDS.idealTo ? "Ideal" : averageLength <= SENTENCE_LENGTH_BANDS.longTo ? "Long" : "Too long",
+      averageLength <= SENTENCE_LENGTH_BANDS.idealTo
+        ? "Ideal"
+        : averageLength <= SENTENCE_LENGTH_BANDS.longTo
+          ? "Long"
+          : "Too long",
     longSentences: lengths.filter((n) => n > LONG_SENTENCE_WORDS).length,
   };
 }
@@ -291,7 +312,11 @@ function overTime(words: TranscriptWord[]): Measurement["pace"]["overTime"] {
   const length = span / count;
   const tally = new Array<number>(count).fill(0);
   for (const w of words) tally[Math.min(count - 1, Math.floor(ratio(w.start - from, length)))]++;
-  const windows = tally.map((n, i) => ({ start: from + i * length, end: from + (i + 1) * length, wpm: ratio(n * 60, length) }));
+  const windows = tally.map((n, i) => ({
+    start: from + i * length,
+    end: from + (i + 1) * length,
+    wpm: ratio(n * 60, length),
+  }));
   const wpms = windows.map((w) => w.wpm);
   const average = wpms.reduce((a, b) => a + b, 0) / count;
   const variance = wpms.reduce((sum, wpm) => sum + (wpm - average) ** 2, 0) / count;

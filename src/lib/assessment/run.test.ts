@@ -4,7 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { assessments, focusVotes, progressInsights, transcripts } from "@/db/schema";
 import { claudeFails, claudeReplies, claudeRepliesInTurn, stream } from "@/test/claude";
-import { createAssessedRecording, createCategory, createRecording, createTopic, createUser, db, resetDb } from "@/test/db";
+import {
+  createAssessedRecording,
+  createCategory,
+  createRecording,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 import { judgementFixture } from "@/test/judgement";
 import { streamOf, withTempStorage } from "@/test/storage";
 
@@ -141,10 +149,17 @@ describe("runAssessment", () => {
     /** The areas listed under a heading, in order. */
     const listed = (heading: string) => {
       const lines = message.split(`${heading}\n`)[1].split("\n");
-      return lines.slice(0, lines.findIndex((line) => !line.startsWith("- "))).map((line) => line.slice(2));
+      return lines
+        .slice(
+          0,
+          lines.findIndex((line) => !line.startsWith("- ")),
+        )
+        .map((line) => line.slice(2));
     };
     expect(listed("Areas I want to work on:")).toEqual([21, 19, 17, 15, 13, 11, 9, 7, 5, 3].map((i) => `Area ${i}`));
-    expect(listed("Feedback I didn't find useful:")).toEqual([20, 18, 16, 14, 12, 10, 8, 6, 4, 2].map((i) => `Area ${i}`));
+    expect(listed("Feedback I didn't find useful:")).toEqual(
+      [20, 18, 16, 14, 12, 10, 8, 6, 4, 2].map((i) => `Area ${i}`),
+    );
     expect(message).not.toContain("Someone else's area");
   });
 
@@ -186,7 +201,11 @@ describe("runAssessment", () => {
 
     await runAssessment(recordingId, claim, keys);
 
-    expect(await assessment()).toMatchObject({ status: "failed", error: "Anthropic rejected the key.", totalScore: null });
+    expect(await assessment()).toMatchObject({
+      status: "failed",
+      error: "Anthropic rejected the key.",
+      totalScore: null,
+    });
     expect(await transcript()).toBeDefined(); // kept, so Retry needn't transcribe again
   });
 
@@ -220,7 +239,10 @@ describe("runAssessment", () => {
   it("marks the assessment failed when only the coach insights fail", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     deepgramReplies(success());
-    claudeRepliesInTurn(scoringSchema.parse(judgementFixture()),new InternalServerError(500, { type: "error" }, "overloaded", new Headers()));
+    claudeRepliesInTurn(
+      scoringSchema.parse(judgementFixture()),
+      new InternalServerError(500, { type: "error" }, "overloaded", new Headers()),
+    );
 
     await runAssessment(recordingId, claim, keys);
 
@@ -235,7 +257,11 @@ describe("runAssessment", () => {
 
     await runAssessment(recordingId, claim, keys);
 
-    expect(await assessment()).toMatchObject({ status: "done", scoringVersion: SCORING_VERSION, pronunciationScore: 0 });
+    expect(await assessment()).toMatchObject({
+      status: "done",
+      scoringVersion: SCORING_VERSION,
+      pronunciationScore: 0,
+    });
   });
 
   it("falls back to the plain word when Deepgram leaves out the punctuated one", async () => {
@@ -340,9 +366,12 @@ describe("runAssessment", () => {
   });
 
   describe("progress insight", () => {
-    const insight = async () => (await db.select().from(progressInsights).where(eq(progressInsights.userId, userId)))[0];
+    const insight = async () =>
+      (await db.select().from(progressInsights).where(eq(progressInsights.userId, userId)))[0];
     const insightRequests = () =>
-      stream.mock.calls.map(([request]) => request).filter((request) => "insight" in (request.output_config.format.schema.properties ?? {}));
+      stream.mock.calls
+        .map(([request]) => request)
+        .filter((request) => "insight" in (request.output_config.format.schema.properties ?? {}));
 
     it("is refreshed with Claude, using the speaker's key, once the speaker has two assessments", async () => {
       deepgramReplies(success());
@@ -409,21 +438,24 @@ describe("runAssessment", () => {
     it.each([
       ["Claude errors", new InternalServerError(500, { type: "error" }, `overloaded ${keys.anthropic}`, new Headers())],
       ["Claude's reply doesn't match the schema", { notAnInsight: true }],
-    ])("leaves the assessment done and the previous insight in place when %s, and logs it without the key", async (_, reply) => {
-      const log = vi.spyOn(console, "error").mockImplementation(() => {});
-      deepgramReplies(success());
-      await createAssessedRecording(userId, topicId);
-      const old = new Date(Date.UTC(2026, 10, 1));
-      await db.insert(progressInsights).values({ userId, text: "An old insight.", generatedAt: old });
-      claudeRepliesInTurn(judgementFixture(), reply);
+    ])(
+      "leaves the assessment done and the previous insight in place when %s, and logs it without the key",
+      async (_, reply) => {
+        const log = vi.spyOn(console, "error").mockImplementation(() => {});
+        deepgramReplies(success());
+        await createAssessedRecording(userId, topicId);
+        const old = new Date(Date.UTC(2026, 10, 1));
+        await db.insert(progressInsights).values({ userId, text: "An old insight.", generatedAt: old });
+        claudeRepliesInTurn(judgementFixture(), reply);
 
-      await runAssessment(recordingId, claim, keys);
+        await runAssessment(recordingId, claim, keys);
 
-      expect(await assessment()).toMatchObject({ status: "done", error: null, totalScore: 550 });
-      expect(await insight()).toMatchObject({ text: "An old insight.", generatedAt: old });
-      expect(log).toHaveBeenCalled();
-      expect(JSON.stringify(log.mock.calls)).not.toContain(keys.anthropic);
-      log.mockRestore();
-    });
+        expect(await assessment()).toMatchObject({ status: "done", error: null, totalScore: 550 });
+        expect(await insight()).toMatchObject({ text: "An old insight.", generatedAt: old });
+        expect(log).toHaveBeenCalled();
+        expect(JSON.stringify(log.mock.calls)).not.toContain(keys.anthropic);
+        log.mockRestore();
+      },
+    );
   });
 });

@@ -56,7 +56,10 @@ export function DimensionStats({
           <Stat label="Per minute" value={oneDecimal(hedges.perMinute)} />
           <Stat label="Duration" value={duration} />
         </dl>
-        <Breakdown label="Hedge phrases" counts={hedges.breakdown.map(({ phrase, count }) => ({ label: phrase, count }))} />
+        <Breakdown
+          label="Hedge phrases"
+          counts={hedges.breakdown.map(({ phrase, count }) => ({ label: phrase, count }))}
+        />
       </Statistics>
     );
   }
@@ -166,7 +169,11 @@ function SentenceLengthBand({ average, band }: { average: number; band: Measurem
     >
       <div className="band-bar-track">
         {BANDS.map((b) => (
-          <span key={b.band} className={`band ${b.band === band ? "current" : ""}`} style={{ width: at(b.to - b.from) }} />
+          <span
+            key={b.band}
+            className={`band ${b.band === band ? "current" : ""}`}
+            style={{ width: at(b.to - b.from) }}
+          />
         ))}
         <span className="band-marker" style={{ left: at(average) }} />
       </div>

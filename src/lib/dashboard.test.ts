@@ -13,14 +13,20 @@ describe("parseDashboardFilters", () => {
   });
 
   it("reads a dimension and a range from the query", () => {
-    expect(parseDashboardFilters({ dimension: "fillerRate", range: "30" })).toEqual({ dimension: "fillerRate", range: "30" });
+    expect(parseDashboardFilters({ dimension: "fillerRate", range: "30" })).toEqual({
+      dimension: "fillerRate",
+      range: "30",
+    });
     expect(parseDashboardFilters({ dimension: "all", range: "all" })).toEqual({ dimension: "all", range: "all" });
   });
 
   it("falls back to the defaults for values it doesn't know", () => {
     expect(parseDashboardFilters({ dimension: "volume", range: "90" })).toEqual({ dimension: "all", range: "7" });
     expect(parseDashboardFilters({ dimension: "", range: "" })).toEqual({ dimension: "all", range: "7" });
-    expect(parseDashboardFilters({ dimension: "toString", range: "constructor" })).toEqual({ dimension: "all", range: "7" });
+    expect(parseDashboardFilters({ dimension: "toString", range: "constructor" })).toEqual({
+      dimension: "all",
+      range: "7",
+    });
   });
 
   it("falls back for each filter on its own", () => {
@@ -29,7 +35,10 @@ describe("parseDashboardFilters", () => {
   });
 
   it("ignores repeated parameters rather than picking one", () => {
-    expect(parseDashboardFilters({ dimension: ["pace", "structure"], range: ["30", "all"] })).toEqual({ dimension: "all", range: "7" });
+    expect(parseDashboardFilters({ dimension: ["pace", "structure"], range: ["30", "all"] })).toEqual({
+      dimension: "all",
+      range: "7",
+    });
   });
 });
 
@@ -53,7 +62,14 @@ beforeEach(resetDb);
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** Dimension scores totalling 655. */
-const SCORES: Record<DimensionKey, number> = { structure: 150, conciseness: 120, confidence: 110, pronunciation: 120, fillerRate: 90, pace: 65 };
+const SCORES: Record<DimensionKey, number> = {
+  structure: 150,
+  conciseness: 120,
+  confidence: 110,
+  pronunciation: 120,
+  fillerRate: 90,
+  pace: 65,
+};
 
 async function setup() {
   const user = await createUser();
@@ -97,8 +113,12 @@ describe("scoreHistory", () => {
     for (let minutes = 35; minutes > 0; minutes--) made.push(await practice(minutes));
     const ids = (columns: { recordingId: string }[]) => columns.map((column) => column.recordingId);
 
-    expect(ids((await scoreHistory(user.id, { dimension: "all", range: "7" })).columns)).toEqual(ids(made.slice(-7).map((r) => ({ recordingId: r.id }))));
-    expect(ids((await scoreHistory(user.id, { dimension: "all", range: "30" })).columns)).toEqual(ids(made.slice(-30).map((r) => ({ recordingId: r.id }))));
+    expect(ids((await scoreHistory(user.id, { dimension: "all", range: "7" })).columns)).toEqual(
+      ids(made.slice(-7).map((r) => ({ recordingId: r.id }))),
+    );
+    expect(ids((await scoreHistory(user.id, { dimension: "all", range: "30" })).columns)).toEqual(
+      ids(made.slice(-30).map((r) => ({ recordingId: r.id }))),
+    );
     expect((await scoreHistory(user.id, { dimension: "all", range: "all" })).columns).toHaveLength(35);
   });
 
@@ -106,7 +126,8 @@ describe("scoreHistory", () => {
     const { user, topic } = await setup();
     const sameMoment = minutesAgo(5);
     const made = [];
-    for (let i = 0; i < 12; i++) made.push((await createAssessedRecording(user.id, topic.id, { createdAt: sameMoment })).id);
+    for (let i = 0; i < 12; i++)
+      made.push((await createAssessedRecording(user.id, topic.id, { createdAt: sameMoment })).id);
     const byId = [...made].sort();
 
     const { columns } = await scoreHistory(user.id, { dimension: "all", range: "7" });
@@ -120,7 +141,10 @@ describe("scoreHistory", () => {
     for (let minutes = 7; minutes > 0; minutes--) await practice(minutes); // 655 each
 
     expect((await scoreHistory(user.id, { dimension: "all", range: "7" })).average).toEqual({ score: 655, max: 1000 });
-    expect((await scoreHistory(user.id, { dimension: "all", range: "all" })).average).toEqual({ score: 636, max: 1000 });
+    expect((await scoreHistory(user.id, { dimension: "all", range: "all" })).average).toEqual({
+      score: 636,
+      max: 1000,
+    });
   });
 
   it("leaves out recordings that aren't assessed, are still pending, failed or have no total", async () => {
@@ -141,13 +165,19 @@ describe("scoreHistory", () => {
     const { user, topic, practice } = await setup();
     await practice(10);
     const someoneElse = await createUser();
-    await createAssessedRecording(someoneElse.id, topic.id, { createdAt: minutesAgo(5), scores: { ...SCORES, pace: 0 } });
+    await createAssessedRecording(someoneElse.id, topic.id, {
+      createdAt: minutesAgo(5),
+      scores: { ...SCORES, pace: 0 },
+    });
 
     const history = await scoreHistory(user.id, { dimension: "all", range: "all" });
 
     expect(history.columns).toHaveLength(1);
     expect(history.average).toEqual({ score: 655, max: 1000 });
-    expect((await scoreHistory(someoneElse.id, { dimension: "all", range: "all" })).average).toEqual({ score: 590, max: 1000 });
+    expect((await scoreHistory(someoneElse.id, { dimension: "all", range: "all" })).average).toEqual({
+      score: 590,
+      max: 1000,
+    });
   });
 
   it("has no average when nothing is assessed", async () => {

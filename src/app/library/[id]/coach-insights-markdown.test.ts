@@ -11,7 +11,11 @@ const insights: CoachInsights = {
   orderExplanation: "Lead with what you did, so the result lands straight after it.",
   tryOpeningWith: "I led the migration that finished two weeks early.",
   shorterWays: [
-    { original: "So basically what happened was that we were kind of behind.", shorter: "We were behind.", savedWords: 8 },
+    {
+      original: "So basically what happened was that we were kind of behind.",
+      shorter: "We were behind.",
+      savedWords: 8,
+    },
     { original: "We did it really fast.", shorter: "We did it fast.", savedWords: 1 },
   ],
   idealVersion: [

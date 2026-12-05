@@ -21,7 +21,8 @@ import { bandScale, linearScale, smoothPath, timeTicks, wpmAxis, type Point } fr
 type Pace = Measurement["pace"];
 
 const whole = (n: number) => Math.round(n).toString();
-const count = (n: number, noun: string, plural = `${noun}s`) => (n === 0 ? `no ${plural}` : `${n} ${n === 1 ? noun : plural}`);
+const count = (n: number, noun: string, plural = `${noun}s`) =>
+  n === 0 ? `no ${plural}` : `${n} ${n === 1 ? noun : plural}`;
 const percent = (factor: number) => Math.round(Math.abs(factor - 1) * 100);
 
 /** Each band's colour on the scales (grey at the ends, amber either side of the ideal, green) and its word on the chip. */
@@ -107,7 +108,13 @@ function BandedScale({
   const barBottom = barTop + SCALE.bar;
   const pointer = x(scale.position(wpm));
   const bandIndex = scale.bands.findIndex((b) => b.label === band);
-  const bandRange = [`under ${edges[0]}`, `${edges[0]}–${edges[1]}`, `${edges[1]}–${edges[2]}`, `${edges[2]}–${edges[3]}`, `over ${edges[3]}`][bandIndex];
+  const bandRange = [
+    `under ${edges[0]}`,
+    `${edges[0]}–${edges[1]}`,
+    `${edges[1]}–${edges[2]}`,
+    `${edges[2]}–${edges[3]}`,
+    `over ${edges[3]}`,
+  ][bandIndex];
   const title = `${name}: ${whole(wpm)}, ${band}`;
   const summary = [
     `${band} is ${bandRange} WPM, and the ideal is ${edges[1]}–${edges[2]} WPM.`,
@@ -140,7 +147,11 @@ function BandedScale({
                 d={`M${x(scale.position(range[0]))},${SCALE.bracket - 4}v-5H${x(scale.position(range[1]))}v5`}
                 fill="none"
               />
-              <text x={(x(scale.position(range[0])) + x(scale.position(range[1]))) / 2} y={SCALE.bracket - 14} textAnchor="middle">
+              <text
+                x={(x(scale.position(range[0])) + x(scale.position(range[1]))) / 2}
+                y={SCALE.bracket - 14}
+                textAnchor="middle"
+              >
                 {whole(range[0])}–{whole(range[1])}
               </text>
             </g>
@@ -219,7 +230,19 @@ function plotFrame(width: number, endSeconds: number, wpmValues: number[]) {
 }
 
 /** A dashed reference line across the plot, labelled at its right-hand end. */
-function ThresholdLine({ className, y, left, right, label }: { className: string; y: number; left: number; right: number; label: string }) {
+function ThresholdLine({
+  className,
+  y,
+  left,
+  right,
+  label,
+}: {
+  className: string;
+  y: number;
+  left: number;
+  right: number;
+  label: string;
+}) {
   return (
     <g className={`threshold ${className}`}>
       <line x1={left} x2={right} y1={y} y2={y} />
@@ -238,7 +261,12 @@ function WpmOverTime({ pace }: { pace: Pace }) {
   const thresholds = [pace.rushThreshold, pace.dragThreshold].filter((t) => t !== null);
   const [ref, width] = useWidth<HTMLDivElement>();
   if (windows.length === 0) return null;
-  const plot = plotFrame(width, end, [...windows.map((w) => w.wpm), IDEAL_ACTIVE_WPM.min, IDEAL_ACTIVE_WPM.max, ...thresholds]);
+  const plot = plotFrame(width, end, [
+    ...windows.map((w) => w.wpm),
+    IDEAL_ACTIVE_WPM.min,
+    IDEAL_ACTIVE_WPM.max,
+    ...thresholds,
+  ]);
   const { x, y, right, onAxis } = plot;
   const points: Point[] = windows.map((w) => [x((w.start + w.end) / 2), y(w.wpm)]);
   const last = points[points.length - 1];
@@ -267,12 +295,23 @@ function WpmOverTime({ pace }: { pace: Pace }) {
             Ideal
           </text>
           {plot.grid}
-          {onAxis(pace.rushThreshold) && <ThresholdLine className="rush" y={y(pace.rushThreshold)} left={PLOT.left} right={right} label="Rush" />}
-          {onAxis(pace.dragThreshold) && <ThresholdLine className="drag" y={y(pace.dragThreshold)} left={PLOT.left} right={right} label="Drag" />}
+          {onAxis(pace.rushThreshold) && (
+            <ThresholdLine className="rush" y={y(pace.rushThreshold)} left={PLOT.left} right={right} label="Rush" />
+          )}
+          {onAxis(pace.dragThreshold) && (
+            <ThresholdLine className="drag" y={y(pace.dragThreshold)} left={PLOT.left} right={right} label="Drag" />
+          )}
           <path className="wpm-line" d={smoothPath(points)} />
           <circle className="end-dot" cx={last[0]} cy={last[1]} r={4} />
           {windows.map((w) => (
-            <rect key={w.start} className="hit" x={x(w.start)} width={x(w.end) - x(w.start)} y={PLOT.top} height={plot.bottom - PLOT.top}>
+            <rect
+              key={w.start}
+              className="hit"
+              x={x(w.start)}
+              width={x(w.end) - x(w.start)}
+              y={PLOT.top}
+              height={plot.bottom - PLOT.top}
+            >
               <title>{`${whole(w.start)}–${whole(w.end)}s: ${whole(w.wpm)} WPM`}</title>
             </rect>
           ))}
@@ -282,7 +321,8 @@ function WpmOverTime({ pace }: { pace: Pace }) {
         {`Your pace was between ${whole(range[0])} and ${whole(range[1])} WPM across ${count(windows.length, "window")} of about ${WINDOW_SECONDS} seconds. The average was ${whole(average)} WPM. The ideal is ${IDEAL_ACTIVE_WPM.min}–${IDEAL_ACTIVE_WPM.max} WPM.`}
       </p>
       <p className="muted chart-explanation">
-        Your words per minute every {WINDOW_SECONDS} seconds or so. The green band is the ideal {IDEAL_ACTIVE_WPM.min}–{IDEAL_ACTIVE_WPM.max} WPM.
+        Your words per minute every {WINDOW_SECONDS} seconds or so. The green band is the ideal {IDEAL_ACTIVE_WPM.min}–
+        {IDEAL_ACTIVE_WPM.max} WPM.
       </p>
     </section>
   );
@@ -299,13 +339,19 @@ function PaceVariation({ pace }: { pace: Pace }) {
   const plot = plotFrame(width, end, [...segments.map((s) => s.wpm), ...references]);
   const { x, y, right, onAxis } = plot;
   const zone = (s: Segment) =>
-    pace.rushZones.some((z) => z.start === s.start) ? "rush" : pace.dragZones.some((z) => z.start === s.start) ? "drag" : "speech";
+    pace.rushZones.some((z) => z.start === s.start)
+      ? "rush"
+      : pace.dragZones.some((z) => z.start === s.start)
+        ? "drag"
+        : "speech";
   const wpms = segments.map((s) => s.wpm);
   const summary = [
     `${count(segments.length, "stretch", "stretches")} of speech`,
     `from ${whole(Math.min(...wpms))} to ${whole(Math.max(...wpms))} WPM`,
     baselineWpm !== null ? `against a baseline of ${whole(baselineWpm)} WPM.` : "with no baseline to compare against.",
-    baselineWpm !== null ? `${count(pace.rushZones.length, "rush zone")} and ${count(pace.dragZones.length, "drag zone")}.` : "",
+    baselineWpm !== null
+      ? `${count(pace.rushZones.length, "rush zone")} and ${count(pace.dragZones.length, "drag zone")}.`
+      : "",
   ].join(" ");
   return (
     <section className="stack" aria-labelledby={`${id}-heading`}>
@@ -339,14 +385,24 @@ function PaceVariation({ pace }: { pace: Pace }) {
               </text>
             </g>
           )}
-          {onAxis(rushThreshold) && <ThresholdLine className="rush" y={y(rushThreshold)} left={PLOT.left} right={right} label="Rush" />}
-          {onAxis(dragThreshold) && <ThresholdLine className="drag" y={y(dragThreshold)} left={PLOT.left} right={right} label="Drag" />}
+          {onAxis(rushThreshold) && (
+            <ThresholdLine className="rush" y={y(rushThreshold)} left={PLOT.left} right={right} label="Rush" />
+          )}
+          {onAxis(dragThreshold) && (
+            <ThresholdLine className="drag" y={y(dragThreshold)} left={PLOT.left} right={right} label="Drag" />
+          )}
           {segments.map((s) => {
             const kind = zone(s);
             return (
               <g key={s.start} className={`segment ${kind}`}>
                 <line x1={x(s.start)} x2={x(s.end)} y1={y(s.wpm)} y2={y(s.wpm)} />
-                <rect className="hit" x={x(s.start) - 4} width={x(s.end) - x(s.start) + 8} y={y(s.wpm) - 12} height={24}>
+                <rect
+                  className="hit"
+                  x={x(s.start) - 4}
+                  width={x(s.end) - x(s.start) + 8}
+                  y={y(s.wpm) - 12}
+                  height={24}
+                >
                   <title>{`${s.start.toFixed(1)}–${s.end.toFixed(1)}s: ${whole(s.wpm)} WPM, ${s.words} words${kind === "speech" ? "" : `, ${kind} zone`}`}</title>
                 </rect>
               </g>
@@ -389,8 +445,9 @@ function PaceVariation({ pace }: { pace: Pace }) {
       </ul>
       {baselineWpm !== null && (
         <p className="muted chart-explanation">
-          Stretches of {ZONE_MIN_WORDS} or more words that run more than {percent(RUSH_FACTOR)}% faster than your baseline are rush zones,
-          and more than {percent(DRAG_FACTOR)}% slower are drag zones. Shorter stretches are too brief to judge.
+          Stretches of {ZONE_MIN_WORDS} or more words that run more than {percent(RUSH_FACTOR)}% faster than your
+          baseline are rush zones, and more than {percent(DRAG_FACTOR)}% slower are drag zones. Shorter stretches are
+          too brief to judge.
         </p>
       )}
     </section>
