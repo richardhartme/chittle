@@ -48,20 +48,24 @@ From a recording's results page, a speaker can:
 
 ## Scripts
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Start the Next.js dev server |
-| `npm run build` | Build for production |
-| `npm start` | Serve the production build |
-| `npm run db:generate` | Generate a SQL migration after editing `src/db/schema.ts` |
-| `npm run db:migrate` | Apply pending migrations |
-| `npm run db:seed` | Upsert categories and predefined topics. Safe to re-run. |
-| `npm run db:setup` | Apply migrations, then seed |
-| `npm run db:seed-demo` | Replace the local demo account (`demo@chittle.local`): two assessed attempts at one interview question, with hand-written feedback. Prints a link that signs in as it. The landing page's screenshots are of this account. Refuses to run in production. |
-| `npm test` | Run the Vitest suite once |
-| `npm run test:watch` | Re-run affected tests on change |
-| `npm run test:coverage` | Run the suite with a coverage report in `coverage/` |
-| `npm run lint` | Run ESLint |
+| Command                 | What it does                                                                                                                                                                                                                                             |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`           | Start the Next.js dev server                                                                                                                                                                                                                             |
+| `npm run build`         | Build for production                                                                                                                                                                                                                                     |
+| `npm start`             | Serve the production build                                                                                                                                                                                                                               |
+| `npm run db:generate`   | Generate a SQL migration after editing `src/db/schema.ts`                                                                                                                                                                                                |
+| `npm run db:migrate`    | Apply pending migrations                                                                                                                                                                                                                                 |
+| `npm run db:seed`       | Upsert categories and predefined topics. Safe to re-run.                                                                                                                                                                                                 |
+| `npm run db:setup`      | Apply migrations, then seed                                                                                                                                                                                                                              |
+| `npm run db:seed-demo`  | Replace the local demo account (`demo@chittle.local`): two assessed attempts at one interview question, with hand-written feedback. Prints a link that signs in as it. The landing page's screenshots are of this account. Refuses to run in production. |
+| `npm test`              | Run the Vitest suite once                                                                                                                                                                                                                                |
+| `npm run test:watch`    | Re-run affected tests on change                                                                                                                                                                                                                          |
+| `npm run test:coverage` | Run the suite with a coverage report in `coverage/`                                                                                                                                                                                                      |
+| `npm run lint`          | Run Oxlint (type-aware)                                                                                                                                                                                                                                  |
+| `npm run lint:fix`      | Run Oxlint with auto-fix                                                                                                                                                                                                                                 |
+| `npm run format`        | Format code and sort imports with Oxfmt                                                                                                                                                                                                                  |
+| `npm run format:check`  | Check formatting with Oxfmt                                                                                                                                                                                                                              |
+| `npm run typecheck`     | Run `next typegen` and TypeScript type-checking                                                                                                                                                                                                          |
 
 ## Layout
 

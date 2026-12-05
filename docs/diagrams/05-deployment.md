@@ -51,14 +51,14 @@ The app runs as a single instance. Recordings are on the container's local volum
 
 ### Configuration
 
-| Variable | Purpose |
-| --- | --- |
-| `DATABASE_URL` | Postgres connection. Required. |
-| `APP_URL` | Public base URL, used to build magic links |
-| `STORAGE_DIR` | Recording directory, `/data/recordings` in the image |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Magic-link email. Without a key, links are logged instead. |
-| `ANTHROPIC_API_KEY`, `TOPIC_MODEL` | Server key for topic generation only |
-| `ENCRYPTION_KEY` | Encrypts speakers' provider keys at rest. Changing it makes saved keys unreadable. |
+| Variable                           | Purpose                                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------- |
+| `DATABASE_URL`                     | Postgres connection. Required.                                                     |
+| `APP_URL`                          | Public base URL, used to build magic links                                         |
+| `STORAGE_DIR`                      | Recording directory, `/data/recordings` in the image                               |
+| `RESEND_API_KEY`, `EMAIL_FROM`     | Magic-link email. Without a key, links are logged instead.                         |
+| `ANTHROPIC_API_KEY`, `TOPIC_MODEL` | Server key for topic generation only                                               |
+| `ENCRYPTION_KEY`                   | Encrypts speakers' provider keys at rest. Changing it makes saved keys unreadable. |
 
 ## Local development and CI
 
@@ -77,7 +77,7 @@ flowchart LR
     end
 
     subgraph ci ["GitHub Actions [Node 24]"]
-        checks["<b>CI job</b><br/>[lint, next typegen + tsc, vitest]"]
+        checks["<b>CI job</b><br/>[oxfmt, next typegen + tsc, oxlint, vitest]"]
         pglite[("<b>PGlite</b><br/>[In-process Postgres with<br/>the real migrations]")]
     end
 

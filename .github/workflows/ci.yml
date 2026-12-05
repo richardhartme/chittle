@@ -23,12 +23,15 @@ jobs:
 
       - run: npm ci
 
-      - name: Lint
-        run: npm run lint
+      - name: Format
+        run: npm run format:check
 
       - name: Typecheck
-        # Generates the PageProps / RouteContext types that tsc needs.
-        run: npx next typegen && npx tsc --noEmit
+        # Generates the PageProps / RouteContext types that tsc and type-aware oxlint need.
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
 
       - name: Test
         run: npm test
