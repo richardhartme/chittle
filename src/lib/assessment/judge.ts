@@ -3,10 +3,12 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 
 import { askClaude, FALLBACK_BETA, replyText } from "@/lib/claude";
+import { COMPETENCY_BY_ID } from "@/lib/competencies";
 import type { CastFocusVote } from "@/lib/focus-votes";
 import { focusVotesSection } from "@/lib/focus-votes/prompt";
 import { formatDuration } from "@/lib/format";
 import { FRAMEWORKS, type FrameworkId } from "@/lib/frameworks";
+import type { RoleBrief } from "@/lib/roles/types";
 
 import { DIMENSIONS } from "./dimensions";
 import { AssessmentError } from "./errors";
@@ -26,6 +28,14 @@ const MAX_TOKENS = 64_000;
  */
 const TIMEOUT_MS = 4 * 60 * 1000;
 
+export type JudgeTargetRole = {
+  title: string;
+  company: string | null;
+  seniorityLevel: string;
+  jobDescription: string;
+  roleBrief: RoleBrief | null;
+};
+
 export type JudgeInput = {
   topic: string;
   category: string;
@@ -35,12 +45,16 @@ export type JudgeInput = {
   measured: Measurement;
   /** The speaker's recent focus votes on earlier areas to improve, newest first. */
   focusVotes: CastFocusVote[];
+  /** Optional Target Role attached to the recording, used to calibrate Substance & Role Fit and Bar Signal. */
+  targetRole?: JudgeTargetRole | null;
+  /** Optional Speaker Profile (Resume / Background) for career context. */
+  resumeText?: string | null;
 };
 
 const scoringFormat = betaZodOutputFormat(scoringSchema);
 const coachFormat = betaZodOutputFormat(coachInsightsSchema);
 
-const rubric = (["structure", "conciseness", "confidence"] as const)
+const rubric = (["substance", "structure", "conciseness", "confidence"] as const)
   .map((key) => {
     const { name, max, subScores } = DIMENSIONS[key];
     const lines = Object.values(subScores).map((s) => `- ${s.name} (0–${s.max}): ${s.rubric}`);
@@ -48,11 +62,19 @@ const rubric = (["structure", "conciseness", "confidence"] as const)
   })
   .join("\n\n");
 
-const SCORING_PROMPT = `You are a speaking coach assessing a recording of someone answering an impromptu speaking topic. You receive the transcript, the topic, its category and the framework answers in that category are judged against, and metrics measured from the transcript's word timings and recognition confidence.
+const SCORING_PROMPT = `You are an interview coach assessing a recording of someone answering an interview question. You receive the transcript, the question (topic), its category and the framework answers in that category are judged against, metrics measured from the transcript's word timings and recognition confidence, and optionally a Target Role (with its Role Brief or job description) and Speaker Profile (resume/background).
 
 Score the judged dimensions against this rubric, giving each sub-score a whole number from 0 to its maximum:
 
 ${rubric}
+
+Judge ${DIMENSIONS.substance.name}:
+- When <target_role> is provided, calibrate Specificity & ownership, Measurable impact, and Role & question fit to that role's seniority level, priority competencies and bar notes (or its job description when no Role Brief is present). Use <speaker_profile> when present to understand their background without crediting facts they did not state in the transcript.
+- When no <target_role> is provided, evaluate general interview substance: concrete personal ownership, measurable outcomes, and direct fit for the question asked.
+
+Interviewer Bar Signal (barSignal and barRationale):
+- Give a calibrated hiring-panel signal: "exceeds_bar", "meets_bar", or "below_bar", anchored to the Target Role's seniority bar when <target_role> is provided, or to a strong general interview bar when no Target Role is attached.
+- Write barRationale as 1–2 concise plain-English sentences explaining why the answer exceeds, meets, or falls below that bar, citing concrete evidence or gaps from the transcript.
 
 Judge ${DIMENSIONS.structure.name} against the category's framework: say which steps the answer covered, in what order, and which were missing. A strong answer needn't name the steps, but it should take them in order.
 
@@ -75,7 +97,7 @@ Focus votes: the speaker may have voted on areas to improve from their earlier a
 - Feedback I didn't find useful: don't repeat it, or anything like it.
 - Votes are context, not scores. Never raise or lower a score because of them.`;
 
-const COACH_PROMPT = `You are a speaking coach helping someone improve a recorded answer to an impromptu speaking topic. You receive the transcript, the topic, its category and the framework answers in that category are judged against.
+const COACH_PROMPT = `You are an interview coach helping someone improve a recorded answer to an interview question. You receive the transcript, the question (topic), its category and the framework answers in that category are judged against.
 
 Rework the speaker's own answer, so they can see a better version of it:
 - Summary: in 1 or 2 sentences, the one change to how they said it that would help most, and why. It's what they read first, so make it specific to this answer.
@@ -112,13 +134,38 @@ ${steps}
 </framework>`;
 }
 
+function targetRoleSection(role: JudgeTargetRole | null | undefined): string {
+  if (!role) return "";
+  const heading = role.company ? `${role.title} at ${role.company}` : role.title;
+  const seniority = role.roleBrief?.seniorityLevel ?? role.seniorityLevel;
+  const lines = [`Role: ${heading}`, `Seniority: ${seniority}`];
+  if (role.roleBrief) {
+    if (role.roleBrief.summary) lines.push(`Summary: ${role.roleBrief.summary}`);
+    if (role.roleBrief.competencies.length > 0) {
+      lines.push("Priority competencies:");
+      for (const item of role.roleBrief.competencies) {
+        lines.push(`- ${COMPETENCY_BY_ID[item.competencyId].label}: ${item.barNote}`);
+      }
+    }
+  } else if (role.jobDescription.trim()) {
+    lines.push(`Job description:\n${role.jobDescription.trim()}`);
+  }
+  return `<target_role>\n${lines.join("\n")}\n</target_role>\n`;
+}
+
+function speakerProfileSection(resumeText: string | null | undefined): string {
+  const trimmed = resumeText?.trim();
+  if (!trimmed) return "";
+  return `<speaker_profile>\n${trimmed}\n</speaker_profile>\n`;
+}
+
 function scoringMessage(input: JudgeInput): string {
   return `${frameworkSection(input)}
 <duration>${formatDuration(Math.round(input.durationSeconds))}</duration>
 <measured>
 ${metrics(input.measured)}
 </measured>
-${focusVotesSection(input.focusVotes)}<transcript>
+${targetRoleSection(input.targetRole)}${speakerProfileSection(input.resumeText)}${focusVotesSection(input.focusVotes)}<transcript>
 ${input.transcript}
 </transcript>`;
 }

@@ -4,7 +4,15 @@ import { describe, expect, it } from "vitest";
 
 import { ScoreHistoryChart } from "./score-history-chart";
 
-const scores = { structure: 150, conciseness: 120, confidence: 110, pronunciation: 120, fillerRate: 90, pace: 65 };
+const scores = {
+  substance: 120,
+  structure: 130,
+  conciseness: 100,
+  confidence: 70,
+  pronunciation: 90,
+  fillerRate: 80,
+  pace: 65,
+};
 const column = { recordingId: "rec-1", date: "3 Nov 2026", total: 655, scores };
 
 describe("ScoreHistoryChart", () => {
@@ -12,7 +20,7 @@ describe("ScoreHistoryChart", () => {
     render(
       <ScoreHistoryChart
         view={{
-          keys: ["structure", "conciseness", "confidence", "pronunciation", "fillerRate", "pace"],
+          keys: ["substance", "structure", "conciseness", "confidence", "pronunciation", "fillerRate", "pace"],
           max: 1000,
           name: "Score",
         }}
@@ -25,7 +33,23 @@ describe("ScoreHistoryChart", () => {
       within(legend)
         .getAllByRole("listitem")
         .map((item) => item.textContent?.trim()),
-    ).toEqual(["Shape", "Brevity", "Conviction", "Clarity", "Fluency", "Rhythm"]);
+    ).toEqual(["Substance & Role Fit", "Shape", "Brevity", "Conviction", "Clarity", "Fluency", "Rhythm"]);
+  });
+
+  it("has a one-entry legend when Substance & Role Fit is selected", () => {
+    render(
+      <ScoreHistoryChart
+        view={{ keys: ["substance"], max: 200, name: "Substance & Role Fit" }}
+        columns={[{ ...column, value: 120 }]}
+      />,
+    );
+
+    const legend = screen.getByRole("list", { name: "Dimensions" });
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent?.trim()),
+    ).toEqual(["Substance & Role Fit"]);
   });
 
   it("has a one-entry legend when a single dimension is selected", () => {

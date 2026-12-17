@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { BAR_SIGNAL_IDS } from "./bar-signal";
 import { DIMENSIONS } from "./dimensions";
 
 // Ranges and list lengths are in the descriptions, not Zod checks: structured outputs can't enforce
@@ -13,7 +14,7 @@ const judged = ({ max }: { max: number }) =>
     feedback: z.string().describe("One or two sentences on this sub-score, quoting the speaker's own words."),
   });
 
-const { structure, conciseness, confidence } = DIMENSIONS;
+const { substance, structure, conciseness, confidence } = DIMENSIONS;
 
 const measured = z.object({
   feedback: z.string().describe("One or two sentences explaining this sub-score's measured result to the speaker."),
@@ -28,6 +29,12 @@ const phraseCount = z.object({
 
 /** What Claude returns when it judges a recording: the judged scores and the feedback text. */
 export const scoringSchema = z.object({
+  substance: z.object({
+    summary,
+    specificityAndOwnership: judged(substance.subScores.specificityAndOwnership),
+    measurableImpact: judged(substance.subScores.measurableImpact),
+    roleAndQuestionFit: judged(substance.subScores.roleAndQuestionFit),
+  }),
   structure: z.object({
     summary,
     logicalSequence: judged(structure.subScores.logicalSequence),
@@ -58,6 +65,16 @@ export const scoringSchema = z.object({
         'way. Leave out "um", "uh" and similar sounds: those are already counted.',
     ),
   redundantPhrases: z.array(z.string()).describe("Phrases from the transcript that add words without adding meaning."),
+  barSignal: z
+    .enum(BAR_SIGNAL_IDS)
+    .describe(
+      'Calibrated Interviewer Bar Signal for this answer: "exceeds_bar", "meets_bar", or "below_bar", anchored to the target role\'s seniority bar (or the general interview bar when no target role is attached).',
+    ),
+  barRationale: z
+    .string()
+    .describe(
+      "One or two concise plain-English sentences explaining why this answer exceeds, meets, or falls below the bar, citing concrete evidence or gaps from the transcript.",
+    ),
   overview: z
     .string()
     .describe("A short paragraph: the strongest point of the answer and the most useful thing to change."),

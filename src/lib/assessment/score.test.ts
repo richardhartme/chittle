@@ -6,12 +6,12 @@ import type { Judgement } from "./judgement";
 import { measure } from "./measure";
 import { scoreJudgement } from "./score";
 
-// 20 words, one of them Deepgram's filler "um": 5 fillers per 100 words, which scores 110 on its own.
+// 20 words, one of them Deepgram's filler "um": 5 fillers per 100 words, which scores 85 of 125 on its own.
 const words = wordsOf("Um, I think the plan is sort of good, you know, and I think we should ship it right now.");
 const durationSeconds = 30;
 const measured = {
   ...measure(words, durationSeconds),
-  scores: { pace: 80, fillerRate: 110, pronunciation: 133 },
+  scores: { pace: 80, fillerRate: 85, pronunciation: 111 },
   subScores: { pauseTiming: 45, wordsPerMinute: 35 },
 };
 
@@ -20,23 +20,31 @@ const score = (judgement = judgementFixture()) => scoreJudgement({ judgement, me
 describe("scoreJudgement", () => {
   it("rounds judged scores and clamps them to their sub-score's range", () => {
     const judgement = judgementFixture();
-    judgement.structure.logicalSequence.score = 80; // max 50
+    judgement.substance.specificityAndOwnership.score = 99; // max 70
+    judgement.substance.measurableImpact.score = 80; // max 65
+    judgement.substance.roleAndQuestionFit.score = -2;
+    judgement.structure.logicalSequence.score = 80; // max 40
     judgement.structure.transitions.score = -5;
     judgement.structure.signposting.score = 33.6;
-    judgement.conciseness.wordEconomy.score = 100; // max 70
+    judgement.conciseness.wordEconomy.score = 100; // max 50
     judgement.confidence.assertiveness.score = Number.NaN;
 
     const { judged, scores } = score(judgement);
 
+    expect(judged.dimensions.substance.subScores).toMatchObject({
+      specificityAndOwnership: { score: 70 },
+      measurableImpact: { score: 65 },
+      roleAndQuestionFit: { score: 0 },
+    });
     expect(judged.dimensions.structure.subScores).toMatchObject({
-      logicalSequence: { score: 50 },
+      logicalSequence: { score: 40 },
       transitions: { score: 0 },
       signposting: { score: 34 },
       openingQuality: { score: 40 },
     });
-    expect(judged.dimensions.conciseness.subScores.wordEconomy.score).toBe(70);
+    expect(judged.dimensions.conciseness.subScores.wordEconomy.score).toBe(50);
     expect(judged.dimensions.confidence.subScores.assertiveness.score).toBe(0);
-    expect(scores).toMatchObject({ structure: 164, conciseness: 150, confidence: 40 });
+    expect(scores).toMatchObject({ substance: 135, structure: 154, conciseness: 130, confidence: 40 });
   });
 
   it("caps hedge counts at the times each phrase actually occurs, dropping phrases that never do", () => {
@@ -80,31 +88,45 @@ describe("scoreJudgement", () => {
         { word: "you know", count: 1 },
       ],
     });
-    expect(scores.fillerRate).toBe(70);
-    expect(judged.dimensions.fillerRate.subScores.fillerFrequency.score).toBe(70);
+    expect(scores.fillerRate).toBe(45);
+    expect(judged.dimensions.fillerRate.subScores.fillerFrequency.score).toBe(45);
   });
 
   it("takes the measured scores for Clarity and Rhythm, and sums every dimension into the total", () => {
     const judgement = judgementFixture();
-    judgement.structure.closingQuality.score = 45;
+    judgement.substance.specificityAndOwnership.score = 55;
+    judgement.structure.closingQuality.score = 35;
     judgement.conciseness.sentenceLength.score = 30;
 
     const { scores, total, judged } = score(judgement);
 
-    // Shape 40×4 + 45, Brevity 40 + 40 + 30, Conviction 40 + 40, then the measured 133, 110 and 80.
+    // Substance 55 + 40 + 40, Shape 40×4 + 35, Brevity 40 + 40 + 30, Conviction 40 + 40, then measured 111, 85 and 80.
     expect(scores).toEqual({
-      structure: 205,
+      substance: 135,
+      structure: 195,
       conciseness: 110,
       confidence: 80,
-      pronunciation: 133,
-      fillerRate: 110,
+      pronunciation: 111,
+      fillerRate: 85,
       pace: 80,
     });
-    expect(total).toBe(718);
+    expect(total).toBe(796);
     expect(judged.dimensions.pace.subScores).toEqual({
       pauseTiming: { score: 45, feedback: "Measured feedback." },
       wordsPerMinute: { score: 35, feedback: "Measured feedback." },
     });
+  });
+
+  it("keeps the Interviewer Bar Signal and trimmed rationale", () => {
+    const { judged } = score(
+      judgementFixture({
+        barSignal: "exceeds_bar",
+        barRationale: "  Strong Staff-level ownership and concrete latency numbers.  ",
+      }),
+    );
+
+    expect(judged.barSignal).toBe("exceeds_bar");
+    expect(judged.barRationale).toBe("Strong Staff-level ownership and concrete latency numbers.");
   });
 
   it("keeps the feedback text, with at most 3 strengths and 4 areas to improve", () => {

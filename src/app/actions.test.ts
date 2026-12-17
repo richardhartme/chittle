@@ -206,8 +206,14 @@ describe("assessRecording", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(stream).toHaveBeenCalledTimes(2);
     const row = await assessmentOf(recording.id);
-    expect(row).toMatchObject({ status: "done", error: null, scoringVersion: SCORING_VERSION, structureScore: 200 });
-    expect(row.pronunciationScore).toBe(150); // every word heard clearly, no longer the old 1
+    expect(row).toMatchObject({
+      status: "done",
+      error: null,
+      scoringVersion: SCORING_VERSION,
+      substanceScore: 120,
+      structureScore: 200,
+    });
+    expect(row.pronunciationScore).toBe(125); // every word heard clearly, no longer the old 1
     expect(row.result?.judged?.overview).toBe("A clear answer that could open more strongly.");
     expect(refresh).toHaveBeenCalled();
   });

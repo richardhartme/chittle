@@ -37,11 +37,12 @@ describe("progressInsightContext", () => {
     expect(assessments[0]).toMatchObject({ category: "Intro & Pitch", framework: "present_past_future" });
     expect(assessments[1]).toMatchObject({ category: "Behavioural", framework: "star" });
     expect(assessments[0].scores).toEqual({
-      structure: 200,
-      conciseness: 120,
-      confidence: 80,
-      pronunciation: 100,
-      fillerRate: 90,
+      substance: 120,
+      structure: 140,
+      conciseness: 100,
+      confidence: 70,
+      pronunciation: 80,
+      fillerRate: 80,
       pace: 60,
     });
   });

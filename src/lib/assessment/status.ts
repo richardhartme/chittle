@@ -35,6 +35,7 @@ export const assessmentStateColumns = {
 
 /** Each dimension's score column, to select as a nested `scores` object keyed like `DIMENSIONS`. */
 export const dimensionScoreColumns = {
+  substance: assessments.substanceScore,
   structure: assessments.structureScore,
   conciseness: assessments.concisenessScore,
   confidence: assessments.confidenceScore,

@@ -57,13 +57,19 @@ const measured: Measurement = {
 
 const { judged } = scoreJudgement({
   judgement: judgementFixture({
+    substance: {
+      summary: "Substance summary.",
+      specificityAndOwnership: { score: 55, feedback: "Clear personal ownership of the rollout." },
+      measurableImpact: { score: 50, feedback: "Good latency metric." },
+      roleAndQuestionFit: { score: 50, feedback: "Matches the Senior bar." },
+    },
     structure: {
       summary: "Shape summary.",
-      logicalSequence: { score: 45, feedback: "Your points built nicely." },
+      logicalSequence: { score: 38, feedback: "Your points built nicely." },
       transitions: { score: 30, feedback: "Link the second point to the first." },
-      signposting: { score: 40, feedback: "Feedback." },
-      openingQuality: { score: 50, feedback: "Feedback." },
-      closingQuality: { score: 40, feedback: "Feedback." },
+      signposting: { score: 32, feedback: "Feedback." },
+      openingQuality: { score: 40, feedback: "Feedback." },
+      closingQuality: { score: 35, feedback: "Feedback." },
     },
     hedges: [{ phrase: "I think", count: 2 }],
     discourseFillers: [{ phrase: "you know", count: 2 }],
@@ -73,7 +79,15 @@ const { judged } = scoreJudgement({
   words: wordsOf("Um, you know, I think, you know, it went well. I think at this moment in time it did."),
   durationSeconds: 60,
 });
-const scores = { structure: 205, conciseness: 120, confidence: 80, pronunciation: 133, fillerRate: 110, pace: 89 };
+const scores = {
+  substance: 155,
+  structure: 175,
+  conciseness: 120,
+  confidence: 80,
+  pronunciation: 111,
+  fillerRate: 95,
+  pace: 89,
+};
 
 const renderCards = () =>
   render(<DimensionCards scores={scores} measured={measured} judged={judged} durationSeconds={65} />);
@@ -86,11 +100,12 @@ describe("DimensionCards", () => {
   it("shows a card for each dimension with its score out of the maximum", () => {
     renderCards();
 
-    expect(card(/^Shape/)).toHaveTextContent("205/250");
-    expect(card(/^Brevity/)).toHaveTextContent("120/200");
-    expect(card(/^Conviction/)).toHaveTextContent("80/150");
-    expect(card(/^Clarity/)).toHaveTextContent("133/150");
-    expect(card(/^Fluency/)).toHaveTextContent("110/150");
+    expect(card(/^Substance & Role Fit/)).toHaveTextContent("155/200");
+    expect(card(/^Shape/)).toHaveTextContent("175/200");
+    expect(card(/^Brevity/)).toHaveTextContent("120/150");
+    expect(card(/^Conviction/)).toHaveTextContent("80/100");
+    expect(card(/^Clarity/)).toHaveTextContent("111/125");
+    expect(card(/^Fluency/)).toHaveTextContent("95/125");
     expect(card(/^Rhythm/)).toHaveTextContent("89/100");
   });
 
@@ -101,12 +116,12 @@ describe("DimensionCards", () => {
       within(screen.getByRole("region", { name: group }))
         .getAllByRole("button")
         .map((button) => button.querySelector(".dimension-card-name")?.textContent);
-    expect(names("What you said")).toEqual(["Shape", "Brevity", "Conviction"]);
+    expect(names("What you said")).toEqual(["Substance & Role Fit", "Shape", "Brevity", "Conviction"]);
     expect(names("How you said it")).toEqual(["Clarity", "Fluency", "Rhythm"]);
   });
 
   it("shows each dimension's change since the previous attempt", () => {
-    const previousScores = { ...scores, structure: 190, confidence: 92, pace: null };
+    const previousScores = { ...scores, structure: 160, confidence: 92, pace: null };
     render(
       <DimensionCards
         scores={scores}
@@ -117,9 +132,9 @@ describe("DimensionCards", () => {
       />,
     );
 
-    expect(card(/^Shape/)).toHaveAccessibleName(/205\/250 \+15 since your previous attempt$/);
-    expect(card(/^Conviction/)).toHaveAccessibleName(/80\/150 −12 since your previous attempt$/);
-    expect(card(/^Brevity/)).toHaveAccessibleName(/120\/200 ±0 since your previous attempt$/);
+    expect(card(/^Shape/)).toHaveAccessibleName(/175\/200 \+15 since your previous attempt$/);
+    expect(card(/^Conviction/)).toHaveAccessibleName(/80\/100 −12 since your previous attempt$/);
+    expect(card(/^Brevity/)).toHaveAccessibleName(/120\/150 ±0 since your previous attempt$/);
     // The previous attempt had no Rhythm score to compare with.
     expect(card(/^Rhythm/)).not.toHaveAccessibleName(/previous attempt/);
   });
@@ -137,7 +152,7 @@ describe("DimensionCards", () => {
 
     await userEvent.click(card(/^Shape/));
 
-    expect(screen.getByRole("dialog", { name: "Shape" })).toHaveTextContent(/^Shape.*205\/250/);
+    expect(screen.getByRole("dialog", { name: "Shape" })).toHaveTextContent(/^Shape.*175\/200/);
     const open = within(drawer());
     expect(open.getByText("Shape summary.")).toBeInTheDocument();
     const subScores = within(open.getByRole("list", { name: "Scoring breakdown" })).getAllByRole("listitem");
@@ -148,7 +163,28 @@ describe("DimensionCards", () => {
       "Opening quality",
       "Closing quality",
     ]);
-    expect(subScores[1]).toHaveTextContent("30/50");
+    expect(subScores[1]).toHaveTextContent("30/40");
+  });
+
+  it("opens the Substance & Role Fit drawer with its three sub-scores", async () => {
+    renderCards();
+
+    await userEvent.click(card(/^Substance & Role Fit/));
+
+    expect(screen.getByRole("dialog", { name: "Substance & Role Fit" })).toHaveTextContent(
+      /^Substance & Role Fit.*155\/200/,
+    );
+    const open = within(drawer());
+    expect(open.getByText("Substance summary.")).toBeInTheDocument();
+    const subScores = within(open.getByRole("list", { name: "Scoring breakdown" })).getAllByRole("listitem");
+    expect(subScores.map((li) => within(li).getByRole("heading").textContent)).toEqual([
+      "Specificity & ownership",
+      "Measurable impact",
+      "Role & question fit",
+    ]);
+    expect(subScores[0]).toHaveTextContent("55/70");
+    expect(subScores[1]).toHaveTextContent("50/65");
+    expect(subScores[2]).toHaveTextContent("50/65");
   });
 
   it("shows and hides each sub-score's feedback", async () => {
@@ -296,11 +332,12 @@ describe("DimensionCards", () => {
 
   it("has only the measured dimensions, without feedback, for an assessment from before judging", async () => {
     const measuredOnly = {
+      substance: null,
       structure: null,
       conciseness: null,
       confidence: null,
-      pronunciation: 133,
-      fillerRate: 120,
+      pronunciation: 111,
+      fillerRate: 100,
       pace: 89,
     };
     render(<DimensionCards scores={measuredOnly} measured={measured} durationSeconds={65} />);
@@ -308,8 +345,8 @@ describe("DimensionCards", () => {
     expect(screen.queryByRole("button", { name: /^Shape/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "What you said" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "Clarity133/150",
-      "Fluency120/150",
+      "Clarity111/125",
+      "Fluency100/125",
       "Rhythm89/100",
     ]);
 

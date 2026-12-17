@@ -57,8 +57,8 @@ describe("buildScoringRequest", () => {
 
     expect(message).toContain("Um, so I led the migration. We finished two weeks early.");
     expect(message).toContain("1:15");
-    expect(message).toMatch(/Clarity: 150\/150/);
-    expect(message).toMatch(/Fluency: \d+\/150/);
+    expect(message).toMatch(/Clarity: 125\/125/);
+    expect(message).toMatch(/Fluency: \d+\/125/);
     expect(message).toMatch(/Rhythm: \d+\/100/);
     expect(message).toMatch(/Fillers: 1 \(“um” ×1\)/);
     expect(message).toContain("Active WPM");
@@ -79,13 +79,77 @@ describe("buildScoringRequest", () => {
   it("gives Claude the rubric, with each sub-score's maximum, and the house rules", () => {
     const system = systemPrompt(buildScoringRequest(input()));
 
-    expect(system).toMatch(/Logical sequence \(0–50\)/);
-    expect(system).toMatch(/Word choice \(0–70\)/);
-    expect(system).toMatch(/Sentence length \(0–60\)/);
-    expect(system).toMatch(/Assertiveness \(0–75\)/);
+    expect(system).toMatch(/Specificity & ownership \(0–70\)/);
+    expect(system).toMatch(/Measurable impact \(0–65\)/);
+    expect(system).toMatch(/Role & question fit \(0–65\)/);
+    expect(system).toMatch(/Logical sequence \(0–40\)/);
+    expect(system).toMatch(/Word choice \(0–50\)/);
+    expect(system).toMatch(/Sentence length \(0–50\)/);
+    expect(system).toMatch(/Assertiveness \(0–50\)/);
+    expect(system).toMatch(/barSignal|Interviewer Bar Signal/i);
     expect(system).toMatch(/British English/);
     expect(system).toMatch(/accent never lowers a score/i);
     expect(system).toMatch(/quote the speaker's own words/i);
+  });
+
+  it("includes the Target Role Brief and Speaker Profile when attached", () => {
+    const message = userMessage(
+      buildScoringRequest(
+        input({
+          targetRole: {
+            title: "Staff Platform Engineer",
+            company: "Acme",
+            seniorityLevel: "Staff",
+            jobDescription: "Lead platform architecture across squads.",
+            roleBrief: {
+              seniorityLevel: "Staff",
+              summary: "Drives multi-team reliability and architecture decisions.",
+              competencies: [
+                { competencyId: "ownership", barNote: "Owns ambiguous multi-quarter outcomes end to end." },
+                { competencyId: "technical_depth", barNote: "Explains deep distributed-systems trade-offs." },
+              ],
+            },
+          },
+          resumeText: "Staff Engineer at Beta Corp; led checkout migration reducing p99 latency by 40%.",
+        }),
+      ),
+    );
+
+    expect(message).toContain("<target_role>");
+    expect(message).toContain("Staff Platform Engineer");
+    expect(message).toContain("Acme");
+    expect(message).toContain("Drives multi-team reliability and architecture decisions.");
+    expect(message).toContain("Ownership & Accountability: Owns ambiguous multi-quarter outcomes end to end.");
+    expect(message).toContain("Technical / Domain Depth: Explains deep distributed-systems trade-offs.");
+    expect(message).toContain("<speaker_profile>");
+    expect(message).toContain("led checkout migration reducing p99 latency by 40%");
+  });
+
+  it("falls back to the Target Role's job description when no Role Brief has been extracted", () => {
+    const message = userMessage(
+      buildScoringRequest(
+        input({
+          targetRole: {
+            title: "Senior Backend Engineer",
+            company: null,
+            seniorityLevel: "Senior",
+            jobDescription: "Own core billing services and mentor mid-level engineers.",
+            roleBrief: null,
+          },
+        }),
+      ),
+    );
+
+    expect(message).toContain("<target_role>");
+    expect(message).toContain("Senior Backend Engineer");
+    expect(message).toContain("Own core billing services and mentor mid-level engineers.");
+  });
+
+  it("omits target_role and speaker_profile when neither is attached", () => {
+    const message = userMessage(buildScoringRequest(input()));
+
+    expect(message).not.toContain("<target_role>");
+    expect(message).not.toContain("<speaker_profile>");
   });
 
   it("gives Claude the speaker's recent focus votes, grouped up and down, newest first", () => {
@@ -176,6 +240,9 @@ describe("buildCoachRequest", () => {
       ]),
     );
     expect(coach).not.toHaveProperty("structure");
+    expect(scoring).toHaveProperty("substance");
+    expect(scoring).toHaveProperty("barSignal");
+    expect(scoring).toHaveProperty("barRationale");
     expect(scoring).toHaveProperty("structure");
     expect(scoring).not.toHaveProperty("coachInsights");
     expect(scoring).not.toHaveProperty("idealVersion");

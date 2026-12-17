@@ -11,7 +11,15 @@ beforeEach(resetDb);
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
-const scores = { structure: 150, conciseness: 120, confidence: 110, pronunciation: 120, fillerRate: 90, pace: 65 };
+const scores = {
+  substance: 120,
+  structure: 150,
+  conciseness: 100,
+  confidence: 60,
+  pronunciation: 80,
+  fillerRate: 80,
+  pace: 65,
+};
 
 /** Gives a recording an assessment. A done one has the given total and the dimension scores above. */
 async function assess(recording: Recording, total: number, status: "done" | "pending" | "failed" = "done") {
@@ -21,8 +29,9 @@ async function assess(recording: Recording, total: number, status: "done" | "pen
     startedAt: recording.createdAt,
     ...(status === "done" && {
       completedAt: recording.createdAt,
-      scoringVersion: 3,
+      scoringVersion: 5,
       totalScore: total,
+      substanceScore: scores.substance,
       structureScore: scores.structure,
       concisenessScore: scores.conciseness,
       confidenceScore: scores.confidence,

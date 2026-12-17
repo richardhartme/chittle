@@ -14,7 +14,7 @@ export const FILLER_TOKENS: ReadonlySet<string> = new Set([
   "hmm",
 ]);
 
-/** Fluency (out of 150) loses this many points per filler per 100 words: 1.4 per 100 words scores 139. */
+/** Fluency (out of 125) loses this many points per filler per 100 words: 1.4 per 100 words scores 114. */
 export const FILLER_POINTS_PER_RATE = 8;
 
 /** Words heard with at least this confidence count as clear. */
@@ -22,8 +22,8 @@ export const CLEAR_CONFIDENCE = 0.8;
 /** Words heard with less than this confidence are flagged as unclear. */
 export const FLAGGED_CONFIDENCE = 0.6;
 /**
- * Clarity scores 150 at 100% clarity, falling in a straight line to 0 at this clarity: 96%
- * clarity scores 133. It's about how clearly words land, never about accent.
+ * Clarity scores 125 at 100% clarity, falling in a straight line to 0 at this clarity: 96%
+ * clarity scores 111. It's about how clearly words land, never about accent.
  */
 export const ZERO_PRONUNCIATION_CLARITY = 0.65;
 
@@ -202,7 +202,7 @@ export function measuredSubScores({ scores, subScores }: Measurement): Record<st
 }
 
 /**
- * The Fluency score (out of 150) for a rate of fillers per 100 words. Exported so the judging step
+ * The Fluency score (out of 125) for a rate of fillers per 100 words. Exported so the judging step
  * can rescore once it has added the discourse fillers Claude finds.
  */
 export function fillerRateScore(per100Words: number): number {

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { User } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/session";
-import { createCategory, createRecording, createTopic, createUser, resetDb } from "@/test/db";
+import { createAssessedRecording, createCategory, createRecording, createTopic, createUser, resetDb } from "@/test/db";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/server", async () => (await import("@/test/next")).serverMock);
@@ -22,8 +22,10 @@ beforeEach(async () => {
 });
 
 /** The signed-in home page as HTML, with everything it suspends on rendered. */
-async function dashboard(): Promise<string> {
-  const { prelude } = await prerender(await Home({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }));
+async function dashboard(searchParams: Record<string, string> = {}): Promise<string> {
+  const { prelude } = await prerender(
+    await Home({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) }),
+  );
   return new Response(prelude).text();
 }
 
@@ -43,5 +45,14 @@ describe("the dashboard", () => {
     expect(html).toContain("Interview progress");
     expect(html).toContain("Record your first interview answer");
     expect(html).not.toContain("Coach&#x27;s insight");
+  });
+
+  it("includes Substance & Role Fit in the dashboard dimension filter and supports filtering by it", async () => {
+    await createAssessedRecording(user.id, topicId);
+
+    const html = await dashboard({ dimension: "substance" });
+
+    expect(html).toContain('aria-current="true" href="/?dimension=substance">Substance &amp; Role Fit</a>');
+    expect(html).toContain("substance &amp; role fit 120 out of 200");
   });
 });

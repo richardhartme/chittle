@@ -11,6 +11,7 @@ const NO_RESULT = {
   error: null,
   scoringVersion: null,
   totalScore: null,
+  substanceScore: null,
   structureScore: null,
   concisenessScore: null,
   confidenceScore: null,
