@@ -2,9 +2,9 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
 import { DimensionIcon } from "@/components/dimension-icons";
+import { Bubble, Scene, Scribble, Waveform } from "@/components/illustrations";
 import { DIMENSION_GROUPS, DIMENSION_KEYS, DIMENSIONS, MAX_TOTAL } from "@/lib/assessment/dimensions";
 
-import { Bubble, Scene, Scribble, Waveform } from "./illustrations";
 import { FIRST_ATTEMPT, RETAKE, SAMPLE_QUESTION, total } from "./sample-answer";
 import "./landing.css";
 
@@ -133,7 +133,7 @@ export function Landing() {
         </div>
       </section>
 
-      <section className="landing-cta" aria-labelledby="cta-heading">
+      <section className="landing-cta panel" aria-labelledby="cta-heading">
         <Scribble kind="loops" className="cta-scribble-end" />
         <Scribble kind="wave" className="cta-scribble-start" />
         <h2 id="cta-heading">Ready for your next interview?</h2>
@@ -187,7 +187,7 @@ function MarkedUpAnswer() {
         <h2 id="sample-heading">Hear your answer the way an interviewer does.</h2>
         <p>Chittle transcribes what you said, counts your fillers and hedges, and scores seven dimensions.</p>
       </div>
-      <div className="sample-window">
+      <div className="sample-window panel">
         <div className="sample-bar">
           <span className="sample-dots" aria-hidden="true" />
           <p>{SAMPLE_QUESTION}</p>

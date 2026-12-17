@@ -3,9 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/font/google", () => ({
-  Bricolage_Grotesque: () => ({ variable: "--font-display" }),
-  Figtree: () => ({ variable: "--font-body" }),
-  Schibsted_Grotesk: () => ({ variable: "--font-landing" }),
+  Schibsted_Grotesk: () => ({ variable: "--font-grotesk" }),
 }));
 vi.mock("@/components/site-nav", () => ({ SiteNav: () => null }));
 

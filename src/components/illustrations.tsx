@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
-// The landing page's drawings. They're all decorative, so each is hidden from assistive technology.
+// Chittle's drawings. They're decorative, so each is hidden from assistive technology, except a Scene, which has a label.
 
 /** A speech bubble's outline, in a 120 by 120 box, with its tail at the bottom left. */
 const BUBBLES = {
@@ -103,7 +103,7 @@ export function Waveform({ played }: { played: number }) {
 /** A flat colour panel with a picture on it. `label` describes the picture, whose own text is then not read out. */
 export function Scene({ className, label, children }: { className: string; label: string; children: ReactNode }) {
   return (
-    <div className={`scene ${className}`} role="img" aria-label={label}>
+    <div className={`scene panel ${className}`} role="img" aria-label={label}>
       {children}
     </div>
   );

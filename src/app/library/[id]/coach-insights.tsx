@@ -26,7 +26,7 @@ export function CoachInsightsCard({ insights, topic }: { insights?: CoachInsight
       <button
         type="button"
         ref={card}
-        className="card coach-card"
+        className="card panel sun coach-card"
         aria-haspopup="dialog"
         aria-labelledby={headingId}
         aria-describedby={summaryId}

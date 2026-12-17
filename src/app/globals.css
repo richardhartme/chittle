@@ -1,36 +1,35 @@
 /* Each colour role is light-dark(light, dark). The theme is light unless the theme button has set
    data-theme on <html> to dark or system, which sets color-scheme and so which value light-dark() picks. */
 :root {
-  /* Palette */
-  --indigo: #2b0b7d;
-  --lavender: #9e82fa;
-  --amber: #f7a918;
-  --tan: #9c8666;
-  --plum: #583a47;
-  --lilac: #ac9ec7;
-
-  /* Tints derived from the palette */
-  --lavender-soft: light-dark(#ede8ff, #2e2550);
-  --amber-soft: light-dark(#fdebc6, #3a2e17);
-  --tan-soft: light-dark(#f1eadc, #332b22);
+  /* Black ink and flat colour. The pop colours are the same in both themes and always carry --pop-ink. */
+  --pop-lilac: #b8a4ff;
+  --pop-mint: #8ce0b4;
+  --pop-sun: #ffcb45;
+  --pop-coral: #ff9f92;
+  --pop-ink: #14111b;
 
   /* Roles */
-  --bg: light-dark(#fffaf1, #140f24);
-  --surface: light-dark(#ffffff, #1e1734);
-  --text: light-dark(var(--plum), #e9e3f5);
-  --heading: light-dark(var(--indigo), #d8ccff);
-  /* Brand-coloured text and borders on the page's own surfaces. */
-  --ink: light-dark(var(--indigo), #c4b3ff);
-  --muted: light-dark(#75657f, #a99cbd);
-  --border: light-dark(#e5ddf0, #3a3058);
-  --track: light-dark(#efe9f7, #2c2447);
-  --accent: light-dark(var(--indigo), var(--lavender));
-  --accent-hover: light-dark(#3d1ba3, #b39dff);
-  --accent-text: light-dark(#ffffff, var(--indigo));
+  --bg: light-dark(#ffffff, #14111b);
+  --surface: light-dark(#ffffff, #1e1a28);
+  /* A quiet fill for a box inside a card. */
+  --well: light-dark(#f4f2f8, #14111b);
+  --text: light-dark(#2f2a3a, #dcd7e6);
+  --heading: light-dark(#14111b, #faf8ff);
+  /* Text and icons in full-strength ink. */
+  --ink: light-dark(#14111b, #faf8ff);
+  /* The outline of cards and buttons: ink on white, softer on black so it doesn't glare. */
+  --line: light-dark(#14111b, #8e86a1);
+  --muted: light-dark(#5f596c, #a8a1b8);
+  --border: light-dark(#d9d6e0, #3b3548);
+  --field: light-dark(#8b8598, #7a728d);
+  --track: light-dark(#eceaf0, #2f2a3c);
+  --soft: light-dark(#efeaff, #2c2540);
+  --accent: light-dark(#14111b, #faf8ff);
+  --accent-text: light-dark(#ffffff, #14111b);
   --positive: light-dark(#1d7a4f, #4ccb92);
   --danger: light-dark(#c93b45, #ff7a84);
   --danger-soft: light-dark(#fdecee, #3d1c26);
-  --backdrop: light-dark(rgb(43 11 125 / 0.35), rgb(5 2 15 / 0.6));
+  --backdrop: light-dark(rgb(20 17 27 / 0.45), rgb(5 4 8 / 0.65));
 
   /* Dimension colours */
   --dimension-substance: light-dark(#0f8b8d, #48c9cb);
@@ -49,11 +48,10 @@
   --pace-speech: light-dark(#6a4fd6, #8b70ea);
   --pace-rush: light-dark(#d63a48, #e8505e);
   --pace-drag: light-dark(#1f8fb0, #22a9a0);
-  --radius: 20px;
-  --radius-sm: 12px;
-  --shadow:
-    0 1px 2px light-dark(rgb(43 11 125 / 0.05), rgb(0 0 0 / 0.3)),
-    0 8px 24px -12px light-dark(rgb(43 11 125 / 0.14), rgb(0 0 0 / 0.5));
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --page: 1000px;
 
   color-scheme: light;
 }
@@ -74,15 +72,15 @@ body {
   margin: 0;
   color: var(--text);
   background: var(--bg);
-  font-family: var(--font-body), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-grotesk), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 1.0625rem;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: var(--lavender);
-  color: var(--indigo);
+  background: var(--pop-lilac);
+  color: var(--pop-ink);
 }
 
 a {
@@ -92,36 +90,44 @@ a {
 }
 
 a:hover {
-  color: var(--accent-hover);
+  text-decoration-color: var(--pop-lilac);
+  text-decoration-thickness: 3px;
 }
 
 :focus-visible {
-  outline: 3px solid var(--lavender);
+  outline: 3px solid light-dark(#7a5cf0, #b8a4ff);
   outline-offset: 2px;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-display), var(--font-body), system-ui, sans-serif;
   color: var(--heading);
   line-height: 1.12;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   margin: 0 0 0.75rem;
 }
 
 h1 {
-  font-size: clamp(2rem, 4.5vw, 2.75rem);
-  font-weight: 800;
+  font-size: clamp(2.25rem, 5.5vw, 3.5rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+  text-wrap: balance;
 }
 
 h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: 1.6rem;
+  font-weight: 800;
 }
 
 p {
   margin: 0;
+}
+
+/* Browsers number lists in tabular figures, which are oddly wide in this typeface. */
+::marker {
+  font-variant-numeric: normal;
 }
 
 /* Shell */
@@ -132,8 +138,8 @@ p {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 1.5rem;
-  max-width: 880px;
+  padding: 1.25rem 1.5rem;
+  max-width: var(--page);
   margin: 0 auto;
 }
 
@@ -189,7 +195,7 @@ p {
 
 .nav-links a {
   padding: 0.4rem 0.65rem;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   color: var(--ink);
   font-weight: 600;
   font-size: 0.975rem;
@@ -197,7 +203,7 @@ p {
 }
 
 .nav-links a:hover {
-  background: var(--lavender-soft);
+  background: var(--soft);
 }
 
 /* Narrow screens: the links fold behind the menu button and open in a panel under the header. */
@@ -226,9 +232,9 @@ p {
     gap: 0.125rem;
     padding: 0.5rem;
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow);
+    border: 2px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 6px 6px 0 var(--pop-lilac);
   }
 
   .site-nav[data-open] .nav-links :is(a, button) {
@@ -253,7 +259,6 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  font-family: var(--font-display), system-ui, sans-serif;
   font-weight: 800;
   font-size: 1.4rem;
   letter-spacing: -0.03em;
@@ -270,17 +275,16 @@ p {
 }
 
 .container {
-  max-width: 880px;
+  max-width: var(--page);
   margin: 0 auto;
-  padding: 1.5rem 1.5rem 2.5rem;
+  padding: 2rem 1.5rem 3.5rem;
 }
 
 .site-footer {
-  max-width: 880px;
+  max-width: var(--page);
   margin: 0 auto;
   padding: 0 1.5rem 2.5rem;
   font-size: 0.9rem;
-  text-align: center;
 }
 
 .site-footer a {
@@ -295,11 +299,61 @@ p {
 
 .card {
   background: var(--surface);
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--line);
   border-radius: var(--radius);
   padding: 1.5rem;
   margin-bottom: 1.25rem;
-  box-shadow: var(--shadow);
+}
+
+/* A flat colour panel, or a white drawing on one. It's light in both themes, so everything on it takes the
+   light roles. They're set by hand: the build turns light-dark() into variables that resolve on <html>, so
+   color-scheme alone doesn't reach them. */
+:is(.panel, .cue-card) {
+  --surface: #ffffff;
+  --well: rgb(255 255 255 / 0.55);
+  --text: var(--pop-ink);
+  --heading: var(--pop-ink);
+  --ink: var(--pop-ink);
+  --line: var(--pop-ink);
+  --muted: #3f3a4a;
+  --border: rgb(20 17 27 / 0.25);
+  --track: #eceaf0;
+  --soft: #ffffff;
+  --accent: var(--pop-ink);
+  --accent-text: #ffffff;
+  color-scheme: light;
+  color: var(--text);
+}
+
+.panel.lilac {
+  background: var(--pop-lilac);
+}
+
+.panel.mint {
+  background: var(--pop-mint);
+}
+
+.panel.sun,
+.cue-card {
+  background: var(--pop-sun);
+}
+
+.panel.coral {
+  background: var(--pop-coral);
+}
+
+/* Chittle's speech-bubble characters, and loose pen lines. */
+.bubble {
+  display: block;
+  width: 100%;
+  color: var(--pop-ink);
+  overflow: visible;
+}
+
+.scribble {
+  position: absolute;
+  color: var(--pop-ink);
+  overflow: visible;
 }
 
 .muted {
@@ -317,6 +371,25 @@ p {
   gap: 0.9rem;
 }
 
+/* The stack's gap spaces its cards. */
+.stack > .card {
+  margin-bottom: 0;
+}
+
+/* Setup's introduction, which isn't in a stack. */
+.container > p:has(+ .card) {
+  margin-bottom: 1.25rem;
+}
+
+/* A page's own stack is roomier than one inside a card. */
+.container > .stack {
+  gap: 1.25rem;
+}
+
+.container > .stack > section.stack:not(.card) {
+  margin-top: 1.75rem;
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -326,7 +399,7 @@ p {
 
 .provider-key {
   padding-top: 1rem;
-  border-top: 1.5px solid var(--border);
+  border-top: 2px solid var(--border);
 }
 
 .provider-key h3 {
@@ -351,16 +424,16 @@ textarea {
   font: inherit;
   line-height: 1.4;
   padding: 0.65rem 0.9rem;
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--field);
   border-radius: var(--radius-sm);
   background: var(--surface);
-  color: var(--text);
+  color: var(--ink);
 }
 
 input:hover,
 select:hover,
 textarea:hover {
-  border-color: var(--lilac);
+  border-color: var(--line);
 }
 
 input:focus-visible,
@@ -368,14 +441,28 @@ select:focus-visible,
 textarea:focus-visible {
   outline: none;
   border-color: var(--ink);
-  box-shadow:
-    0 0 0 3px var(--lavender-soft),
-    0 0 0 4.5px var(--lavender);
+  box-shadow: 0 0 0 3px var(--pop-lilac);
 }
 
 input,
 select {
   min-height: 2.8rem;
+}
+
+input:is([type="checkbox"], [type="radio"]) {
+  accent-color: var(--ink);
+}
+
+select {
+  appearance: none;
+  padding-inline-end: 2.5rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(-45deg, transparent 50%, var(--ink) 50%);
+  background-position:
+    right 1.35rem center,
+    right 1rem center;
+  background-size: 0.375rem 0.375rem;
+  background-repeat: no-repeat;
 }
 
 textarea {
@@ -389,22 +476,39 @@ button,
   font-weight: 600;
   display: inline-block;
   padding: 0.6rem 1.25rem;
-  border: 1.5px solid var(--ink);
-  border-radius: 999px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
   text-decoration: none;
   transition:
     background-color 0.15s,
-    color 0.15s,
-    border-color 0.15s;
+    transform 0.15s,
+    box-shadow 0.15s;
 }
 
 button:hover,
 .button:hover {
-  background: var(--lavender-soft);
+  background: var(--soft);
   color: var(--ink);
+}
+
+/* Full-size buttons lift off the page onto a hard shadow. */
+:is(.button, button:not([class]), button.primary, button.danger):not(:disabled):hover {
+  transform: translate(-2px, -2px);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--lift, var(--pop-lilac));
+}
+
+:is(.button, button:not([class]), button.primary, button.danger):not(:disabled):active {
+  transform: none;
+  box-shadow: none;
+}
+
+/* The lilac shadow wouldn't show on a panel. */
+:is(.panel, .cue-card) {
+  --lift: #ffffff;
 }
 
 button.primary,
@@ -414,10 +518,9 @@ button.primary,
   color: var(--accent-text);
 }
 
-button.primary:hover,
-.button.primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+button.primary:not(:disabled):hover,
+.button.primary:not(:disabled):hover {
+  background: var(--accent);
   color: var(--accent-text);
 }
 
@@ -426,9 +529,10 @@ button.danger {
   border-color: var(--danger);
 }
 
-button.danger:hover {
+button.danger:not(:disabled):hover {
   background: var(--danger-soft);
   color: var(--danger);
+  --lift: var(--pop-coral);
 }
 
 button:disabled {
@@ -444,7 +548,7 @@ button:disabled {
 }
 
 .link-button:hover {
-  background: var(--tan-soft);
+  background: var(--well);
   color: var(--text);
 }
 
@@ -453,40 +557,48 @@ button:disabled {
 video {
   width: 100%;
   border-radius: var(--radius);
-  background: #1a0850;
+  border: 2px solid var(--line);
+  background: var(--pop-ink);
   aspect-ratio: 16 / 9;
 }
 
+/* The video is its own frame. */
+.card:has(> video) {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 .preview {
+  max-height: 30rem;
   transform: scaleX(-1); /* mirror the live camera preview */
 }
 
 .topic {
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: clamp(1.5rem, 3.5vw, 2rem);
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.015em;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
   color: var(--ink);
   text-wrap: balance;
 }
 
 .countdown {
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: 3.5rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: 4.5rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
 
 .rec-dot {
   display: inline-block;
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 50%;
   background: var(--danger);
-  margin-right: 0.5rem;
+  margin-right: 0.75rem;
+  vertical-align: 0.15em;
   animation: pulse 1.2s infinite;
 }
 
@@ -532,7 +644,18 @@ video {
   align-items: flex-start;
   gap: 1rem 2.5rem;
   padding-top: 1.1rem;
-  border-top: 1.5px solid var(--border);
+  border-top: 2px solid var(--border);
+}
+
+@media (max-width: 640px) {
+  .topic-pickers label {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .topic-pickers select {
+    width: 100%;
+  }
 }
 
 /* Mode choice on the setup page */
@@ -562,12 +685,13 @@ video {
 
 .speak-times button {
   padding: 0.45rem 1rem;
-  border-color: var(--border);
+  border-color: var(--field);
 }
 
 .speak-times button[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--lavender-soft);
+  border-color: var(--line);
+  background: var(--pop-lilac);
+  color: var(--pop-ink);
 }
 
 .choice {
@@ -588,16 +712,16 @@ video {
 /* Microphone level for audio-only recording */
 
 .level-meter {
-  height: 0.75rem;
-  border-radius: 999px;
-  background: var(--lavender-soft);
+  height: 1rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   overflow: hidden;
 }
 
 .level-meter-fill {
   height: 100%;
-  border-radius: inherit;
-  background: var(--ink);
+  background: var(--pop-mint);
   transition: width 0.1s linear;
 }
 
@@ -631,7 +755,6 @@ video {
   flex: none;
   color: var(--muted);
   font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .audio-seek {
@@ -692,15 +815,11 @@ video {
 }
 
 .audio-range:focus-visible::-webkit-slider-thumb {
-  box-shadow:
-    0 0 0 3px var(--lavender-soft),
-    0 0 0 4.5px var(--lavender);
+  box-shadow: 0 0 0 4px var(--pop-lilac);
 }
 
 .audio-range:focus-visible::-moz-range-thumb {
-  box-shadow:
-    0 0 0 3px var(--lavender-soft),
-    0 0 0 4.5px var(--lavender);
+  box-shadow: 0 0 0 4px var(--pop-lilac);
 }
 
 /* Library */
@@ -718,13 +837,14 @@ video {
   margin: 0;
   padding: 0;
   transition:
-    border-color 0.15s,
+    box-shadow 0.15s,
     transform 0.15s;
 }
 
-.recording-list .card:hover {
-  border-color: var(--lavender);
-  transform: translateY(-2px);
+/* Cards that open something lift like buttons do. */
+:is(.recording-list .card, .story-list .card, .dimension-card, .coach-card):hover {
+  transform: translate(-3px, -3px);
+  box-shadow: 6px 6px 0 var(--lift, var(--pop-lilac));
 }
 
 .recording-list a {
@@ -738,19 +858,21 @@ video {
 .tag {
   display: inline-block;
   margin-right: 0.5rem;
-  padding: 0 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 0.8rem;
+  padding: 0.05rem 0.5rem;
+  border: 1.5px solid var(--field);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .recording-list strong {
   display: block;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: 1.15rem;
-  font-weight: 700;
-  line-height: 1.3;
+  margin-bottom: 0.35rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
   color: var(--ink);
 }
 
@@ -784,20 +906,18 @@ video {
   --dimension: var(--dimension-pace);
 }
 
+/* The verdict, on a panel in its colour, given by one of the interview panel. */
 .bar-signal-card {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.bar-signal-body {
+  display: flex;
+  flex-direction: column;
   gap: 0.65rem;
-}
-
-.bar-signal-card.exceeds_bar {
-  border-color: color-mix(in srgb, var(--positive) 45%, var(--border));
-}
-
-.bar-signal-card.meets_bar {
-  border-color: color-mix(in srgb, var(--dimension-structure) 45%, var(--border));
-}
-
-.bar-signal-card.below_bar {
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
 }
 
 .bar-signal-header {
@@ -825,43 +945,27 @@ video {
 }
 
 .bar-signal-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.875rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 4px;
+  background: var(--pop-ink);
+  color: #fff;
+  font-weight: 800;
   white-space: nowrap;
-}
-
-.bar-signal-badge.exceeds_bar {
-  background: color-mix(in srgb, var(--positive) 16%, transparent);
-  color: var(--positive);
-}
-
-.bar-signal-badge.meets_bar {
-  background: color-mix(in srgb, var(--dimension-structure) 16%, transparent);
-  color: var(--dimension-structure);
-}
-
-.bar-signal-badge.below_bar {
-  background: var(--danger-soft);
-  color: var(--danger);
 }
 
 .score {
   margin: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 .score strong {
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-weight: 800;
+  font-weight: 900;
+  letter-spacing: -0.04em;
   color: var(--heading);
 }
 
 .score-composition .score strong {
-  font-size: 3.5rem;
+  font-size: 5rem;
+  line-height: 1;
 }
 
 .score-composition .score .muted {
@@ -872,8 +976,9 @@ video {
 /* The unscored rest of the 1000 shows through as hatching behind the segments. */
 .composition-bar {
   display: flex;
-  height: 1.5rem;
-  border-radius: 999px;
+  height: 2.75rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: repeating-linear-gradient(-45deg, var(--track) 0 5px, var(--border) 5px 10px);
 }
@@ -894,7 +999,6 @@ video {
   list-style: none;
   font-size: 0.8rem;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .composition-ticks li {
@@ -953,19 +1057,16 @@ video {
   height: 100%;
   margin: 0;
   padding: 1.1rem 1.25rem;
-  border: 1.5px solid var(--dimension);
-  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font-weight: 400;
   text-align: left;
-  transition: transform 0.15s;
+  --lift: var(--dimension);
 }
 
 .dimension-card:hover {
   background: var(--surface);
   color: var(--text);
-  transform: translateY(-2px);
 }
 
 .dimension-icon {
@@ -978,13 +1079,15 @@ video {
 
 .dimension-card .chevron {
   grid-area: chevron;
+  justify-self: end;
   color: var(--muted);
 }
 
 .dimension-card-name {
   grid-area: name;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-weight: 700;
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
   color: var(--heading);
 }
 
@@ -1005,7 +1108,6 @@ video {
 /* A score's change since the previous attempt at the topic. */
 .score-change {
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -1023,7 +1125,6 @@ video {
 
 .previous-attempt {
   margin: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 /* The dimension drawer: slides in from the right, full screen on narrow viewports. */
@@ -1034,10 +1135,10 @@ dialog.drawer {
   max-width: 100vw;
   height: 100dvh;
   max-height: 100dvh;
-  border: 1.5px solid var(--dimension);
+  border: 0;
+  border-inline-start: 2px solid var(--line);
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow);
 }
 
 dialog.drawer[open] {
@@ -1098,7 +1199,7 @@ html:has(dialog.drawer[open]) {
 
 .drawer section {
   padding-top: 1.25rem;
-  border-top: 1.5px solid var(--border);
+  border-top: 2px solid var(--border);
 }
 
 .bar {
@@ -1165,7 +1266,7 @@ html:has(dialog.drawer[open]) {
   margin-top: 0.25rem;
   padding: 0.75rem 1rem;
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--well);
 }
 
 .stats {
@@ -1178,7 +1279,7 @@ html:has(dialog.drawer[open]) {
 .stats div {
   padding: 0.75rem 1rem;
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--well);
 }
 
 .stats dt {
@@ -1191,7 +1292,6 @@ html:has(dialog.drawer[open]) {
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--heading);
-  font-variant-numeric: tabular-nums;
 }
 
 .phrases {
@@ -1206,7 +1306,7 @@ html:has(dialog.drawer[open]) {
 .phrases li {
   padding: 0.15rem 0.7rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 4px;
   font-size: 0.925rem;
 }
 
@@ -1230,7 +1330,6 @@ html:has(dialog.drawer[open]) {
 .breakdown-count {
   text-align: right;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 .band-bar-track {
@@ -1282,7 +1381,7 @@ html:has(dialog.drawer[open]) {
 
 .chip {
   padding: 0.15rem 0.7rem;
-  border-radius: 999px;
+  border-radius: 4px;
   border: 1.5px solid var(--scale-near);
   font-size: 0.9rem;
   font-weight: 700;
@@ -1318,7 +1417,6 @@ html:has(dialog.drawer[open]) {
 .banded-scale-header strong {
   font-size: 1.2rem;
   color: var(--heading);
-  font-variant-numeric: tabular-nums;
 }
 
 .chart-explanation {
@@ -1337,7 +1435,6 @@ html:has(dialog.drawer[open]) {
 }
 
 .chart .axis text {
-  font-variant-numeric: tabular-nums;
 }
 
 .scale-band.outer {
@@ -1569,7 +1666,7 @@ html:has(dialog.drawer[open]) {
 
 .focus-vote button[aria-pressed="true"].focus-vote-up {
   border-color: var(--ink);
-  background: var(--lavender-soft);
+  background: var(--soft);
 }
 
 .focus-vote button[aria-pressed="true"].focus-vote-down {
@@ -1597,26 +1694,22 @@ html:has(dialog.drawer[open]) {
   width: 100%;
   /* The bottom margin every card has, which the button reset would drop. */
   margin: 0 0 1.25rem;
-  padding: 1.1rem 1.25rem;
-  border: 1.5px solid var(--dimension);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: 1.25rem 1.5rem;
   color: var(--text);
-  font-weight: 400;
+  font-weight: 500;
   text-align: left;
-  transition: transform 0.15s;
+  --lift: var(--line);
 }
 
-.coach-card:hover {
-  background: var(--surface);
-  color: var(--text);
-  transform: translateY(-2px);
+.coach-card.sun:hover {
+  background: var(--pop-sun);
 }
 
 .coach-card-name {
   grid-area: name;
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-weight: 700;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   color: var(--heading);
 }
 
@@ -1650,9 +1743,10 @@ html:has(dialog.drawer[open]) {
   margin: 0;
   padding: 0.75rem 1rem;
   border-radius: var(--radius-sm);
-  background: var(--lavender-soft);
-  color: var(--heading);
-  font-size: 1.05rem;
+  background: var(--pop-sun);
+  color: var(--pop-ink);
+  font-size: 1.15rem;
+  font-weight: 600;
 }
 
 .coach-shorter-ways {
@@ -1668,7 +1762,7 @@ html:has(dialog.drawer[open]) {
   gap: 0.3rem;
   padding: 0.75rem 1rem;
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--well);
 }
 
 .coach-shorter-ways del {
@@ -1681,7 +1775,7 @@ html:has(dialog.drawer[open]) {
 
 .coach-ideal-step {
   padding: 0.6rem 1rem;
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius-sm);
 }
 
@@ -1697,7 +1791,7 @@ html:has(dialog.drawer[open]) {
 
 .coach-export {
   padding-top: 1.25rem;
-  border-top: 1.5px solid var(--border);
+  border-top: 2px solid var(--border);
 }
 
 @media (max-width: 640px) {
@@ -1764,6 +1858,63 @@ html:has(dialog.drawer[open]) {
   font-size: 1.1rem;
 }
 
+/* The average on a colour band across the top of the chart's card. */
+.average-card {
+  padding-top: 0;
+  overflow: hidden;
+}
+
+.average-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin: 0 -1.5rem 0.75rem;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 2px solid var(--pop-ink);
+}
+
+.average-band .bubble {
+  flex: none;
+  width: 7rem;
+}
+
+/* Nothing to show yet: a character beside the way forward. */
+.dashboard-empty {
+  position: relative;
+  padding-inline-end: 12rem;
+}
+
+.dashboard-empty > .bubble {
+  position: absolute;
+  top: 1.25rem;
+  right: 2rem;
+  width: 8rem;
+}
+
+@media (max-width: 640px) {
+  .average-band .bubble {
+    width: 5rem;
+  }
+
+  .dashboard-empty {
+    padding-inline-end: 1.5rem;
+  }
+
+  .dashboard-empty > .bubble {
+    position: static;
+    width: 6rem;
+  }
+
+  .bar-signal-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bar-signal-card > .bubble {
+    width: 4.5rem;
+  }
+}
+
 .dashboard-filters {
   display: flex;
   flex-wrap: wrap;
@@ -1779,8 +1930,8 @@ html:has(dialog.drawer[open]) {
 
 .filter-chip {
   padding: 0.3rem 0.85rem;
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
+  border: 1.5px solid var(--field);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
   font-size: 0.9rem;
@@ -1789,7 +1940,7 @@ html:has(dialog.drawer[open]) {
 }
 
 .filter-chip:hover {
-  background: var(--lavender-soft);
+  background: var(--soft);
   color: var(--ink);
 }
 
@@ -1801,12 +1952,12 @@ html:has(dialog.drawer[open]) {
 
 .dashboard-label {
   margin: 0 0 0.25rem;
-  font-size: 1rem;
-  color: var(--muted);
+  font-size: 1.1rem;
 }
 
 .dashboard-average strong {
-  font-size: 3.5rem;
+  font-size: 5rem;
+  line-height: 1;
 }
 
 .dashboard-average .muted {
@@ -1830,7 +1981,6 @@ html:has(dialog.drawer[open]) {
   fill: var(--text);
   font-size: 11px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .score-column:hover .score-segment,
@@ -1867,10 +2017,10 @@ html:has(dialog.drawer[open]) {
 }
 
 .chart-table table {
+  font-variant-numeric: tabular-nums;
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .chart-table :is(th, td) {
@@ -1928,13 +2078,8 @@ html:has(dialog.drawer[open]) {
   margin: 0;
   padding: 0;
   transition:
-    border-color 0.15s,
+    box-shadow 0.15s,
     transform 0.15s;
-}
-
-.story-list .card:hover {
-  border-color: var(--lavender);
-  transform: translateY(-1px);
 }
 
 .story-card-link {
@@ -1971,18 +2116,21 @@ html:has(dialog.drawer[open]) {
 }
 
 .story-readiness-draft {
-  background: var(--tan-soft);
+  border-color: var(--line);
+  background: var(--track);
   color: var(--text);
 }
 
 .story-readiness-practising {
-  background: var(--amber-soft);
-  color: var(--text);
+  border-color: var(--line);
+  background: var(--pop-sun);
+  color: var(--pop-ink);
 }
 
 .story-readiness-ready {
-  background: var(--lavender-soft);
-  color: var(--ink);
+  border-color: var(--line);
+  background: var(--pop-mint);
+  color: var(--pop-ink);
 }
 
 .competency-grid {
@@ -1997,14 +2145,19 @@ html:has(dialog.drawer[open]) {
   align-items: flex-start;
   gap: 0.6rem;
   padding: 0.7rem 0.85rem;
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   cursor: pointer;
 }
 
 .competency-option:hover {
-  border-color: var(--lilac);
+  border-color: var(--line);
+}
+
+.competency-option:has(:checked) {
+  border-color: var(--line);
+  background: var(--soft);
 }
 
 .competency-option input {
@@ -2070,10 +2223,7 @@ html:has(dialog.drawer[open]) {
     transition: none;
   }
 
-  .recording-list .card:hover,
-  .story-list .card:hover,
-  .dimension-card:hover,
-  .coach-card:hover {
+  :is(.recording-list .card, .story-list .card, .dimension-card, .coach-card):hover {
     transform: none;
   }
 
@@ -2088,6 +2238,15 @@ html:has(dialog.drawer[open]) {
 
   .level-meter-fill {
     transition: none;
+  }
+
+  button,
+  .button {
+    transition: none;
+  }
+
+  :is(.button, button:not([class]), button.primary, button.danger):not(:disabled):hover {
+    transform: none;
   }
 }
 
@@ -2131,15 +2290,15 @@ html:has(dialog.drawer[open]) {
 
 .competency-chip {
   cursor: pointer;
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--border);
   background: var(--surface);
   color: var(--text);
 }
 
 .competency-chip.selected {
-  background: var(--lavender-soft);
-  border-color: var(--accent);
-  color: var(--ink);
+  background: var(--pop-lilac);
+  border-color: var(--line);
+  color: var(--pop-ink);
 }
 
 .brief-edit-list {
@@ -2155,7 +2314,7 @@ html:has(dialog.drawer[open]) {
   padding: 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--well);
 }
 
 .brief-edit-item-head {
@@ -2172,7 +2331,7 @@ html:has(dialog.drawer[open]) {
   padding: 0.9rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--bg);
+  background: var(--well);
   font-family: inherit;
   font-size: 0.925rem;
   line-height: 1.5;
@@ -2246,8 +2405,7 @@ html:has(dialog.drawer[open]) {
 }
 
 .coverage-row-gap {
-  border-color: var(--amber);
-  background: color-mix(in srgb, var(--amber-soft) 45%, var(--surface));
+  border-style: dashed;
 }
 
 .coverage-row-head {
@@ -2265,15 +2423,15 @@ html:has(dialog.drawer[open]) {
 
 .coverage-gap-badge {
   margin-right: 0;
-  background: var(--amber-soft);
+  border: 1.5px dashed var(--line);
   color: var(--ink);
-  font-weight: 600;
 }
 
 .coverage-covered-badge {
   margin-right: 0;
-  background: var(--lavender-soft);
-  color: var(--ink);
+  border-color: var(--line);
+  background: var(--pop-mint);
+  color: var(--pop-ink);
 }
 
 .coverage-bar-note,
@@ -2289,6 +2447,12 @@ html:has(dialog.drawer[open]) {
   gap: 0.5rem;
   margin-top: auto;
   padding-top: 0.25rem;
+}
+
+/* Every gap offers these, so they're small. */
+.coverage-gap-actions .button {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.95rem;
 }
 
 .coverage-story-list {
@@ -2309,14 +2473,14 @@ html:has(dialog.drawer[open]) {
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--well);
   color: var(--heading);
   text-decoration: none;
   font-weight: 500;
 }
 
 .coverage-story-link:hover {
-  border-color: var(--lavender);
+  border-color: var(--line);
 }
 
 .coverage-story-meta {
@@ -2366,11 +2530,9 @@ html:has(dialog.drawer[open]) {
 }
 
 .cue-card-item dt {
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--ink);
 }
 
 .cue-card-item dd {
@@ -2405,7 +2567,7 @@ html:has(dialog.drawer[open]) {
   padding: 0.85rem 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  background: var(--well);
 }
 
 .follow-up-question {
