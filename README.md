@@ -2,11 +2,38 @@
 
 Chittle is a web app for interview practice and story rehearsal. You prepare Target Roles and a personal STAR Story Bank, pick an interview category and question (or write your own), and record your answer on video or as audio only. The app transcribes the recording and scores it out of 1000 with role-calibrated feedback, coach insights and a rewrite of your answer in the category's interview framework.
 
+![Chittle's landing page: the headline "Practise interviews and rehearse your stories", with speech-bubble characters looking in from either side](docs/screenshots/landing.png)
+
 - [SPEC.md](SPEC.md) is the product and technical spec.
 - [GLOSSARY.md](GLOSSARY.md) defines the terms the code and docs use, such as speaker, dimension and retake.
 - [docs/adr](docs/adr) records the design decisions.
+- [docs/diagrams](docs/diagrams/README.md) holds the architecture diagrams.
 
 Chittle is built with Next.js App Router, TypeScript, Postgres with Drizzle ORM, Deepgram for transcripts and the Claude API for topics and assessment.
+
+## What it looks like
+
+**Prepare.** Save the Target Roles you're interviewing for, and keep your best experiences as STAR Stories. The Story Bank shows which of a role's competencies your Stories cover and where the gaps are.
+
+![The Story Bank filtered by a Target Role: two of four competencies have a Story, and the two gaps have a dashed outline](docs/screenshots/story-bank.png)
+
+**Record.** Answer on video or with audio only. A Story's notes can stay beside you as a cue card, and the timer never stops the recording.
+
+![Recording an audio-only answer, with a microphone level, a countdown and a yellow cue card of STAR notes](docs/screenshots/record.png)
+
+**Get feedback.** Each answer gets an Interviewer Bar Signal, a score out of 1000 across seven dimensions, and the change since your previous attempt.
+
+![Results for an answer: an "Exceeds bar" verdict, the coach insights summary and a score of 873 out of 1000, up 286](docs/screenshots/results.png)
+
+**Tighten it.** Coach insights put your own points in a better order, suggest an opening and shorten your longest sentences.
+
+![The coach insights drawer, with the points of the answer in the order spoken and then a better order](docs/screenshots/coach-insights.png)
+
+**Track progress.** The dashboard charts your scores by dimension.
+
+![The dashboard, with an average score of 730 and a stacked bar for each of two practices](docs/screenshots/dashboard.png)
+
+The screenshots use the demo account (`npm run db:seed-demo`), with a Target Role and Stories added by hand.
 
 ## Getting started
 
@@ -69,10 +96,14 @@ From a recording's results page, a speaker can:
 
 ## Layout
 
-- `src/app` holds routes, server actions in `actions.ts` and API route handlers in `api/`. `src/app/library/[id]` is the results page.
-- `src/components` holds components shared across pages, such as the site navigation, theme button and progress insight card.
+- `src/app` holds routes, server actions in `actions.ts` and API route handlers in `api/`. `src/app/library/[id]` is the results page, and `src/app/_landing` is the signed-out home page.
+- `src/app/globals.css` holds the app's styles, with its colour roles at the top. SPEC.md describes the [look](SPEC.md#look).
+- `src/components` holds components shared across pages, such as the site navigation, theme button, progress insight card and illustrations.
 - `src/db` holds the Drizzle schema, client and seed data. Migrations live in `drizzle/`.
 - `src/lib/assessment` holds the assessment pipeline: claiming, Deepgram transcription, measuring, Claude judging, scoring and status.
+- `src/lib/roles` holds speaker profiles and Target Roles, and extracts Role Briefs with Claude.
+- `src/lib/stories` holds the Story Bank: Stories, their take history, competency coverage and saving a recording as a Story.
+- `src/lib/competencies.ts` defines the 10 competencies that Role Briefs and Stories share.
 - `src/lib/progress-insight` builds and stores each speaker's progress insight.
 - `src/lib/focus-votes` saves focus votes and reads the recent ones for later assessments.
 - `src/lib/dashboard.ts` reads the score history for the dashboard, which is the signed-in home page. It filters by dimension and by the last 7, the last 30 or all recordings.
