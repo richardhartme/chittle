@@ -10,6 +10,8 @@ export const MAX_STRENGTHS = 3;
 export const MAX_AREAS_TO_IMPROVE = 4;
 /** At most this many shorter ways are kept. */
 export const MAX_SHORTER_WAYS = 4;
+/** At most this many likely follow-up questions are kept. */
+export const MAX_FOLLOW_UP_QUESTIONS = 3;
 
 export type PhraseCount = { phrase: string; count: number };
 
@@ -33,6 +35,8 @@ export type JudgedResult = {
   /** From scoring version 5: calibrated hiring-panel signal and concise rationale. */
   barSignal?: BarSignal;
   barRationale?: string;
+  /** Transcript-grounded probing follow-up questions an interviewer is likely to ask next. */
+  followUpQuestions?: string[];
   overview: string;
   strengths: string[];
   areasToImprove: string[];
@@ -113,6 +117,7 @@ export function scoreJudgement({
       redundantPhrases: judgement.redundantPhrases,
       barSignal: judgement.barSignal,
       barRationale: judgement.barRationale.trim(),
+      followUpQuestions: cleanFollowUpQuestions(judgement.followUpQuestions),
       overview: judgement.overview,
       strengths: judgement.strengths.slice(0, MAX_STRENGTHS),
       areasToImprove: judgement.areasToImprove.slice(0, MAX_AREAS_TO_IMPROVE),
@@ -191,6 +196,20 @@ function byCount(counts: FillerCount[]): FillerCount[] {
   return [...merged]
     .map(([word, count]) => ({ word, count }))
     .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+}
+
+/** Trims, drops empty entries, deduplicates, and caps likely follow-up questions. */
+function cleanFollowUpQuestions(questions: string[]): string[] {
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const raw of questions) {
+    const question = raw.trim();
+    if (!question || seen.has(question)) continue;
+    seen.add(question);
+    cleaned.push(question);
+    if (cleaned.length >= MAX_FOLLOW_UP_QUESTIONS) break;
+  }
+  return cleaned;
 }
 
 const clamp = (score: number, max: number) =>

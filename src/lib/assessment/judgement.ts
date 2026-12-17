@@ -75,6 +75,11 @@ export const scoringSchema = z.object({
     .describe(
       "One or two concise plain-English sentences explaining why this answer exceeds, meets, or falls below the bar, citing concrete evidence or gaps from the transcript.",
     ),
+  followUpQuestions: z
+    .array(z.string())
+    .describe(
+      "2 to 3 probing follow-up interview questions an interviewer would likely ask next, grounded in gaps, vague claims, or interesting threads from the speaker's transcript. Keep each question concise (under 240 characters).",
+    ),
   overview: z
     .string()
     .describe("A short paragraph: the strongest point of the answer and the most useful thing to change."),

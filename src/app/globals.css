@@ -2684,3 +2684,41 @@ html:has(dialog.drawer[open]) {
   white-space: pre-line;
   color: var(--ink);
 }
+
+/* Likely follow-up questions on the recording results page */
+
+.follow-up-questions .muted {
+  margin: 0.25rem 0 0;
+}
+
+.follow-up-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.follow-up-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.follow-up-question {
+  margin: 0;
+  flex: 1 1 18rem;
+  font-weight: 500;
+  color: var(--heading);
+}
+
+.follow-up-item form {
+  flex-shrink: 0;
+}

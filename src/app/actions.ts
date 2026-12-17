@@ -6,13 +6,15 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { db } from "@/db";
-import { type FocusVote, focusVote, provider, recordings, users } from "@/db/schema";
+import { categories, type FocusVote, focusVote, provider, recordings, topics, users } from "@/db/schema";
 import { startAssessment } from "@/lib/assessment";
 import { consumeMagicLink, normaliseEmail, requestMagicLink } from "@/lib/auth/magic-link";
 import { createSession, destroySession, requireUser } from "@/lib/auth/session";
 import { saveFocusVote, type SaveFocusVoteResult } from "@/lib/focus-votes";
+import { customTopicText, practiceAgainHref } from "@/lib/practice";
 import * as providerKeyStore from "@/lib/provider-keys";
 import { getStorage } from "@/lib/storage";
+import { createCustomTopic } from "@/lib/topics/next-topic";
 
 export type FormState = { error?: string; sent?: boolean } | undefined;
 
@@ -143,4 +145,38 @@ export async function deleteAccount(formData: FormData) {
   await db.delete(users).where(eq(users.id, user.id)); // cascades to sessions, recordings, seen topics, custom topics, provider keys, focus votes, progress insight
   await destroySession();
   redirect("/");
+}
+
+/**
+ * Saves one of a recording's likely follow-up questions as a private custom topic in the same
+ * category and opens practice with the category, Target Role, attached Story (when present), and
+ * recording mode pre-filled.
+ */
+export async function practiseFollowUp(formData: FormData) {
+  const user = await requireUser();
+  const id = z.uuid().safeParse(formData.get("recordingId"));
+  const question = customTopicText.safeParse(formField(formData, "question"));
+  if (!id.success || !question.success) return;
+
+  // Scoped to the signed-in user so nobody can inspect or fork another speaker's recording.
+  const [row] = await db
+    .select({ recording: recordings, categorySlug: categories.slug })
+    .from(recordings)
+    .innerJoin(topics, eq(topics.id, recordings.topicId))
+    .innerJoin(categories, eq(categories.id, topics.categoryId))
+    .where(and(eq(recordings.id, id.data), eq(recordings.userId, user.id)));
+  if (!row) return;
+
+  const customTopic = await createCustomTopic(user.id, row.categorySlug, question.data);
+  if (!customTopic) return;
+
+  redirect(
+    practiceAgainHref({
+      topicId: customTopic.id,
+      durationSeconds: row.recording.durationSeconds,
+      mimeType: row.recording.mimeType,
+      storyId: row.recording.storyId,
+      targetRoleId: row.recording.targetRoleId,
+    }),
+  );
 }
