@@ -82,20 +82,20 @@ describe("measure: filler rate", () => {
     expect(fillers.per100Words).toBe(25);
   });
 
-  it("scores 139 of 150 at 1.4 fillers per 100 words, the reference calibration", () => {
+  it("scores 114 of 125 at 1.4 fillers per 100 words, the reference calibration", () => {
     const words = [...steady(493, 180), ...steady(7, 180, { at: 200, word: "um" })];
 
     const { fillers, scores } = measure(words, 200);
 
     expect(fillers.per100Words).toBeCloseTo(1.4);
-    expect(scores.fillerRate).toBe(139);
+    expect(scores.fillerRate).toBe(114);
   });
 
   it("scores full marks with no fillers, falling as the rate rises, and never below zero", () => {
     const fillerScore = (fillers: number) =>
       measure([...steady(100 - fillers, 180), ...steady(fillers, 180, { at: 60, word: "uh" })], 60).scores.fillerRate;
 
-    expect(fillerScore(0)).toBe(150);
+    expect(fillerScore(0)).toBe(125);
     expect(fillerScore(3)).toBeLessThan(fillerScore(1));
     expect(fillerScore(10)).toBeLessThan(fillerScore(3));
     expect(fillerScore(40)).toBe(0);
@@ -122,11 +122,11 @@ describe("measure: pronunciation", () => {
     ]);
   });
 
-  it("scores 133 of 150 at 96% clarity, the reference calibration, and 150 when every word is clear", () => {
+  it("scores 111 of 125 at 96% clarity, the reference calibration, and 125 when every word is clear", () => {
     const at96 = [...steady(96, 150), ...steady(4, 150, { at: 60, confidence: 0.7 })];
 
-    expect(measure(at96, 60).scores.pronunciation).toBe(133);
-    expect(measure(steady(100, 150), 60).scores.pronunciation).toBe(150);
+    expect(measure(at96, 60).scores.pronunciation).toBe(111);
+    expect(measure(steady(100, 150), 60).scores.pronunciation).toBe(125);
   });
 
   it("scores less as clarity falls, and nothing once most words are unclear", () => {

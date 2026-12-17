@@ -1,39 +1,64 @@
 /**
- * The six dimensions a recording is scored on, in display order, with their sub-scores and maximums
+ * The seven dimensions a recording is scored on, in display order, with their sub-scores and maximums
  * (SPEC → Assessment → Score). The maximums add up to 1000. Judged sub-scores carry the rubric Claude
  * scores them against, which is also what the speaker is shown; measured ones carry a description.
  */
 export const DIMENSIONS = {
+  substance: {
+    name: "Substance & Role Fit",
+    description: "Specificity, personal ownership, measurable impact, and fit for the role and question.",
+    max: 200,
+    source: "judged",
+    subScores: {
+      specificityAndOwnership: {
+        name: "Specificity & ownership",
+        max: 70,
+        rubric:
+          'Concrete details and clear personal ownership ("I decided…", "I built…") rather than vague generalities or hiding behind "we".',
+      },
+      measurableImpact: {
+        name: "Measurable impact",
+        max: 65,
+        rubric: "Tangible outcomes, metrics or clear before-and-after results that prove the work mattered.",
+      },
+      roleAndQuestionFit: {
+        name: "Role & question fit",
+        max: 65,
+        rubric:
+          "Directly answers the question asked at the seniority and competency bar expected for the target role (or a strong general interview bar when no role is attached).",
+      },
+    },
+  },
   structure: {
     name: "Shape",
     description: "How your answer is organised, judged against the category's framework.",
-    max: 250,
+    max: 200,
     source: "judged",
     subScores: {
       logicalSequence: {
         name: "Logical sequence",
-        max: 50,
+        max: 40,
         rubric: "Points follow the category's framework steps in order, and each builds on the last.",
       },
       transitions: {
         name: "Transitions",
-        max: 50,
+        max: 40,
         rubric: "Each point links to the next, so the listener can follow the argument.",
       },
       signposting: {
         name: "Signposting",
-        max: 50,
+        max: 40,
         rubric:
           'The speaker tells the listener where the answer is going, with phrases such as "there are two reasons" or "finally".',
       },
       openingQuality: {
         name: "Opening quality",
-        max: 50,
+        max: 40,
         rubric: "The first sentence or two answer the topic directly and make the listener want to hear more.",
       },
       closingQuality: {
         name: "Closing quality",
-        max: 50,
+        max: 40,
         rubric: "The answer ends by restating its main point instead of trailing off.",
       },
     },
@@ -41,22 +66,22 @@ export const DIMENSIONS = {
   conciseness: {
     name: "Brevity",
     description: "How few words you need to make your point.",
-    max: 200,
+    max: 150,
     source: "judged",
     subScores: {
       wordChoice: {
         name: "Word choice",
-        max: 70,
+        max: 50,
         rubric: "Precise, concrete words rather than vague or inflated ones.",
       },
       wordEconomy: {
         name: "Word economy",
-        max: 70,
+        max: 50,
         rubric: 'No padding, repetition or redundant phrases, such as "at this moment in time" or "each and every".',
       },
       sentenceLength: {
         name: "Sentence length",
-        max: 60,
+        max: 50,
         rubric:
           "Sentences short enough to follow by ear. An average of 20 words or fewer is ideal, and over 30 is too long.",
       },
@@ -65,18 +90,18 @@ export const DIMENSIONS = {
   confidence: {
     name: "Conviction",
     description: "How firmly you state your points, without hedging them.",
-    max: 150,
+    max: 100,
     source: "judged",
     subScores: {
       hedgingFrequency: {
         name: "Hedging frequency",
-        max: 75,
+        max: 50,
         rubric:
           'Few hedges, such as "I think", "sort of", "probably" or "maybe", on claims that could stand on their own.',
       },
       assertiveness: {
         name: "Assertiveness",
-        max: 75,
+        max: 50,
         rubric: "The speaker states claims plainly and owns them, without apologising for them or undercutting them.",
       },
     },
@@ -84,12 +109,12 @@ export const DIMENSIONS = {
   pronunciation: {
     name: "Clarity",
     description: "How clearly the transcription heard your words. Your accent never lowers it.",
-    max: 150,
+    max: 125,
     source: "measured",
     subScores: {
       pronunciationClarity: {
         name: "Word clarity",
-        max: 150,
+        max: 125,
         description: "The share of your words the transcription heard clearly.",
       },
     },
@@ -97,12 +122,12 @@ export const DIMENSIONS = {
   fillerRate: {
     name: "Fluency",
     description: "How often you fill pauses with words like “um” or “you know”.",
-    max: 150,
+    max: 125,
     source: "measured",
     subScores: {
       fillerFrequency: {
         name: "Filler frequency",
-        max: 150,
+        max: 125,
         description: "Fillers per 100 words. Fewer fillers score higher.",
       },
     },

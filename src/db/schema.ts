@@ -190,6 +190,7 @@ export const assessments = pgTable("assessments", {
   // scores and the total null.
   scoringVersion: integer("scoring_version"),
   totalScore: integer("total_score"),
+  substanceScore: integer("substance_score"),
   structureScore: integer("structure_score"),
   concisenessScore: integer("conciseness_score"),
   confidenceScore: integer("confidence_score"),

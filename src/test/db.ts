@@ -95,11 +95,12 @@ export async function createStory(userId: string, overrides: Partial<typeof sche
 
 /** The dimension scores `createAssessedRecording` gives by default, totalling 650. */
 export const ASSESSED_SCORES: Record<DimensionKey, number> = {
-  structure: 200,
-  conciseness: 120,
-  confidence: 80,
-  pronunciation: 100,
-  fillerRate: 90,
+  substance: 120,
+  structure: 140,
+  conciseness: 100,
+  confidence: 70,
+  pronunciation: 80,
+  fillerRate: 80,
   pace: 60,
 };
 
@@ -150,6 +151,7 @@ export async function createAssessedRecording(
     ...(judged && {
       scoringVersion: SCORING_VERSION,
       totalScore,
+      substanceScore: scores.substance,
       structureScore: scores.structure,
       concisenessScore: scores.conciseness,
       confidenceScore: scores.confidence,

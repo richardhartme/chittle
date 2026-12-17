@@ -5,6 +5,7 @@ import { assessments, categories, recordings, topics, transcripts } from "@/db/s
 import { recentFocusVotes } from "@/lib/focus-votes";
 import { redactForLogs } from "@/lib/logging";
 import { refreshProgressInsight } from "@/lib/progress-insight";
+import { getSpeakerProfile, getTargetRole } from "@/lib/roles";
 
 import { transcribe } from "./deepgram";
 import { AssessmentError } from "./errors";
@@ -51,6 +52,11 @@ export async function runAssessment(recordingId: string, claimedAt: Date, keys: 
 
     const { words, audioSeconds: durationSeconds } = transcript;
     const measured = measure(words, durationSeconds);
+    const [focusVotes, targetRole, speakerProfile] = await Promise.all([
+      recentFocusVotes(recording.userId),
+      recording.targetRoleId ? getTargetRole(recording.userId, recording.targetRoleId) : Promise.resolve(null),
+      getSpeakerProfile(recording.userId),
+    ]);
     const judgement = await judge(
       {
         topic: row.topic,
@@ -59,7 +65,9 @@ export async function runAssessment(recordingId: string, claimedAt: Date, keys: 
         transcript: transcript.text,
         durationSeconds,
         measured,
-        focusVotes: await recentFocusVotes(recording.userId),
+        focusVotes,
+        targetRole,
+        resumeText: speakerProfile?.resumeText ?? null,
       },
       keys.anthropic,
     );
@@ -69,6 +77,7 @@ export async function runAssessment(recordingId: string, claimedAt: Date, keys: 
       error: null,
       scoringVersion: SCORING_VERSION,
       totalScore: total,
+      substanceScore: scores.substance,
       structureScore: scores.structure,
       concisenessScore: scores.conciseness,
       confidenceScore: scores.confidence,

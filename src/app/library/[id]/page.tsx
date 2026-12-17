@@ -23,6 +23,7 @@ import { hasProviderKeys } from "@/lib/provider-keys";
 
 import { AssessmentPoller } from "./assessment-poller";
 import { AudioPlayer } from "./audio-player";
+import { BarSignalCard } from "./bar-signal";
 import { CoachInsightsCard } from "./coach-insights";
 import { DeleteForm } from "./delete-form";
 import { DimensionCards } from "./dimension-cards";
@@ -68,6 +69,9 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
   const assessment = toAssessmentState(row.assessment);
   const mode = recordingMode(recording.mimeType);
   const src = `/api/recordings/${recording.id}/file`;
+  const targetRole = row.targetRoleTitle
+    ? targetRoleLabel({ title: row.targetRoleTitle, company: row.targetRoleCompany })
+    : null;
 
   return (
     <div className="stack">
@@ -76,9 +80,7 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
       </p>
       <h1>{topic}</h1>
       <p className="muted">
-        {row.targetRoleTitle && (
-          <span className="tag">{targetRoleLabel({ title: row.targetRoleTitle, company: row.targetRoleCompany })}</span>
-        )}
+        {targetRole && <span className="tag">{targetRole}</span>}
         {formatDate(recording.createdAt)} · {formatDuration(recording.durationSeconds)}
         {story && (
           <>
@@ -98,7 +100,13 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
         <video controls preload="metadata" src={src} />
       )}
 
-      <AssessmentPanel recording={recording} topic={topic} assessment={assessment} canAssess={canAssess} />
+      <AssessmentPanel
+        recording={recording}
+        topic={topic}
+        targetRole={targetRole}
+        assessment={assessment}
+        canAssess={canAssess}
+      />
 
       {assessment.status === "done" && (
         <ReassessPanel recordingId={recording.id} scoringVersion={row.scoringVersion} canReassess={canAssess} />
@@ -111,11 +119,13 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
 async function AssessmentPanel({
   recording,
   topic,
+  targetRole,
   assessment,
   canAssess,
 }: {
   recording: Recording;
   topic: string;
+  targetRole: string | null;
   assessment: AssessmentState;
   canAssess: boolean;
 }) {
@@ -147,6 +157,7 @@ async function AssessmentPanel({
     const compared = judged && row.total !== null ? previous : null;
     return (
       <>
+        <BarSignalCard signal={judged?.barSignal} rationale={judged?.barRationale} targetRole={targetRole} />
         <CoachInsightsCard insights={judged?.coachInsights} topic={topic} />
         {/* Assessments from before judging was added have no total or feedback. */}
         {judged && row.total !== null && (

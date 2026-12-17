@@ -1,6 +1,9 @@
 import type { DimensionKey } from "@/lib/assessment/dimensions";
 
 const PATHS: Record<DimensionKey, string> = {
+  // Target / bullseye: substance and role fit.
+  substance:
+    "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   // Lines of decreasing length: an outline.
   structure: "M4 6h16M4 12h11M4 18h7",
   // Scissors.

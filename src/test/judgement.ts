@@ -21,6 +21,12 @@ const note = { feedback: "Measured feedback." };
 /** A complete, valid reply from Claude, with every judged sub-score at 40. */
 export function judgementFixture(overrides: Partial<Judgement> = {}): Judgement {
   return {
+    substance: {
+      summary: "Substance summary.",
+      specificityAndOwnership: sub(40),
+      measurableImpact: sub(40),
+      roleAndQuestionFit: sub(40),
+    },
     structure: {
       summary: "Structure summary.",
       logicalSequence: sub(40),
@@ -42,6 +48,8 @@ export function judgementFixture(overrides: Partial<Judgement> = {}): Judgement 
     hedges: [],
     discourseFillers: [],
     redundantPhrases: [],
+    barSignal: "meets_bar",
+    barRationale: "Clear ownership and measurable outcome meet the expected interview bar.",
     overview: "A clear answer that could open more strongly.",
     strengths: ["Clear example"],
     areasToImprove: ["Open with your point", "Cut the hedges"],

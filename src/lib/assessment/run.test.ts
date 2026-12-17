@@ -8,6 +8,8 @@ import {
   createAssessedRecording,
   createCategory,
   createRecording,
+  createSpeakerProfile,
+  createTargetRole,
   createTopic,
   createUser,
   db,
@@ -173,26 +175,74 @@ describe("runAssessment", () => {
       status: "done",
       error: null,
       scoringVersion: SCORING_VERSION,
+      substanceScore: 120, // three sub-scores of 40
       structureScore: 200, // five sub-scores of 40
       concisenessScore: 120,
       confidenceScore: 80,
-      pronunciationScore: 150, // "hello" heard clearly
+      pronunciationScore: 125, // "hello" heard clearly
       fillerRateScore: 0, // 1 filler in 2 words
       paceScore: 0, // too few words to have a pace
-      totalScore: 550,
+      totalScore: 645,
     });
     expect(row.result?.measured.fillers).toMatchObject({ total: 1, breakdown: [{ word: "um", count: 1 }] });
     expect(row.result?.judged).toMatchObject({
+      barSignal: "meets_bar",
+      barRationale: "Clear ownership and measurable outcome meet the expected interview bar.",
       overview: "A clear answer that could open more strongly.",
       strengths: ["Clear example"],
       areasToImprove: ["Open with your point", "Cut the hedges"],
-      dimensions: { structure: { summary: "Structure summary." } },
+      dimensions: {
+        substance: { summary: "Substance summary." },
+        structure: { summary: "Structure summary." },
+      },
       coachInsights: {
         summary: "Lead with your recommendation; you saved it for the end.",
         tryOpeningWith: "We should ship it now.",
         idealVersion: [{ step: "Point" }, { step: "Reason" }],
       },
     });
+  });
+
+  it("passes the attached Target Role Brief and Speaker Profile into Claude judging", async () => {
+    deepgramReplies(success());
+    const role = await createTargetRole(userId, {
+      title: "Staff Platform Engineer",
+      company: "Acme",
+      seniorityLevel: "Staff",
+      roleBrief: {
+        seniorityLevel: "Staff",
+        summary: "Leads cross-org reliability initiatives.",
+        competencies: [{ competencyId: "ownership", barNote: "Drives ambiguous initiatives end to end." }],
+      },
+    });
+    await createSpeakerProfile(userId, "Principal engineer who scaled payments to 50k RPS.");
+    const roleRecording = await createRecording(userId, topicId, {
+      mimeType: "audio/webm",
+      targetRoleId: role.id,
+    });
+    await temp.storage().put(roleRecording.storageKey, streamOf("audio-bytes"));
+    const roleClaim = (await claimAssessment(roleRecording.id))!;
+
+    await runAssessment(roleRecording.id, roleClaim, keys);
+
+    const scoringMessage: string = stream.mock.calls[0][0].messages[0].content;
+    expect(scoringMessage).toContain("<target_role>");
+    expect(scoringMessage).toContain("Staff Platform Engineer at Acme");
+    expect(scoringMessage).toContain("Ownership & Accountability: Drives ambiguous initiatives end to end.");
+    expect(scoringMessage).toContain("<speaker_profile>");
+    expect(scoringMessage).toContain("Principal engineer who scaled payments to 50k RPS.");
+  });
+
+  it("evaluates general interview substance without target_role when no Target Role is attached", async () => {
+    deepgramReplies(success());
+    const other = await createUser();
+    await createSpeakerProfile(other.id, "Someone else's secret resume.");
+
+    await runAssessment(recordingId, claim, keys);
+
+    const scoringMessage: string = stream.mock.calls[0][0].messages[0].content;
+    expect(scoringMessage).not.toContain("<target_role>");
+    expect(scoringMessage).not.toContain("Someone else's secret resume.");
   });
 
   it("marks the assessment failed when Anthropic rejects the key", async () => {
@@ -385,8 +435,8 @@ describe("runAssessment", () => {
       expect(Anthropic).toHaveBeenLastCalledWith(expect.objectContaining({ apiKey: "sk-secret-key" }));
       const [request] = insightRequests();
       expect(request.model).toBe("claude-opus-5-5");
-      // Both assessments: the earlier one, and the one just finished with its total of 550.
-      expect(request.messages[0].content).toMatch(/1\. 1 Nov 2026.*650\/1000[\s\S]*2\. .*550\/1000/);
+      // Both assessments: the earlier one, and the one just finished with its total of 645.
+      expect(request.messages[0].content).toMatch(/1\. 1 Nov 2026.*650\/1000[\s\S]*2\. .*645\/1000/);
       expect(await insight()).toMatchObject({ text: "Your Structure is up 50 points on last time." });
     });
 
@@ -450,7 +500,7 @@ describe("runAssessment", () => {
 
         await runAssessment(recordingId, claim, keys);
 
-        expect(await assessment()).toMatchObject({ status: "done", error: null, totalScore: 550 });
+        expect(await assessment()).toMatchObject({ status: "done", error: null, totalScore: 645 });
         expect(await insight()).toMatchObject({ text: "An old insight.", generatedAt: old });
         expect(log).toHaveBeenCalled();
         expect(JSON.stringify(log.mock.calls)).not.toContain(keys.anthropic);

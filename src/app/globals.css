@@ -33,6 +33,7 @@
   --backdrop: light-dark(rgb(43 11 125 / 0.35), rgb(5 2 15 / 0.6));
 
   /* Dimension colours */
+  --dimension-substance: light-dark(#0f8b8d, #48c9cb);
   --dimension-structure: light-dark(#2f6ad9, #6f9dff);
   --dimension-conciseness: light-dark(#1e9361, #4ccb92);
   --dimension-confidence: light-dark(#e2671b, #ff9a56);
@@ -755,6 +756,10 @@ video {
 
 /* Results */
 
+:is(.dimension-card, .composition-segment, .drawer, .dimension-key).substance {
+  --dimension: var(--dimension-substance);
+}
+
 :is(.dimension-card, .composition-segment, .drawer, .dimension-key).structure {
   --dimension: var(--dimension-structure);
 }
@@ -777,6 +782,71 @@ video {
 
 :is(.dimension-card, .composition-segment, .drawer, .dimension-key).pace {
   --dimension: var(--dimension-pace);
+}
+
+.bar-signal-card {
+  gap: 0.65rem;
+}
+
+.bar-signal-card.exceeds_bar {
+  border-color: color-mix(in srgb, var(--positive) 45%, var(--border));
+}
+
+.bar-signal-card.meets_bar {
+  border-color: color-mix(in srgb, var(--dimension-structure) 45%, var(--border));
+}
+
+.bar-signal-card.below_bar {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.bar-signal-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.bar-signal-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.bar-signal-heading {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.bar-signal-context {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.bar-signal-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.bar-signal-badge.exceeds_bar {
+  background: color-mix(in srgb, var(--positive) 16%, transparent);
+  color: var(--positive);
+}
+
+.bar-signal-badge.meets_bar {
+  background: color-mix(in srgb, var(--dimension-structure) 16%, transparent);
+  color: var(--dimension-structure);
+}
+
+.bar-signal-badge.below_bar {
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .score {

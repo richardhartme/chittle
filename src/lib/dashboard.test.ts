@@ -13,6 +13,10 @@ describe("parseDashboardFilters", () => {
   });
 
   it("reads a dimension and a range from the query", () => {
+    expect(parseDashboardFilters({ dimension: "substance", range: "7" })).toEqual({
+      dimension: "substance",
+      range: "7",
+    });
     expect(parseDashboardFilters({ dimension: "fillerRate", range: "30" })).toEqual({
       dimension: "fillerRate",
       range: "30",
@@ -63,11 +67,12 @@ const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** Dimension scores totalling 655. */
 const SCORES: Record<DimensionKey, number> = {
+  substance: 120,
   structure: 150,
-  conciseness: 120,
-  confidence: 110,
-  pronunciation: 120,
-  fillerRate: 90,
+  conciseness: 100,
+  confidence: 60,
+  pronunciation: 80,
+  fillerRate: 80,
   pace: 65,
 };
 
@@ -97,14 +102,17 @@ describe("scoreHistory", () => {
 
   it("averages one dimension out of its maximum when it's selected, rounded to a whole score", async () => {
     const { user, practice } = await setup();
-    await practice(30, { ...SCORES, pace: 60 });
-    await practice(20, { ...SCORES, pace: 70 });
-    await practice(10, { ...SCORES, pace: 81 });
+    await practice(30, { ...SCORES, pace: 60, substance: 110 });
+    await practice(20, { ...SCORES, pace: 70, substance: 140 });
+    await practice(10, { ...SCORES, pace: 81, substance: 170 });
 
-    const history = await scoreHistory(user.id, { dimension: "pace", range: "7" });
+    const paceHistory = await scoreHistory(user.id, { dimension: "pace", range: "7" });
+    expect(paceHistory.average).toEqual({ score: 70, max: 100 });
+    expect(paceHistory.columns).toHaveLength(3);
 
-    expect(history.average).toEqual({ score: 70, max: 100 });
-    expect(history.columns).toHaveLength(3);
+    const substanceHistory = await scoreHistory(user.id, { dimension: "substance", range: "7" });
+    expect(substanceHistory.average).toEqual({ score: 140, max: 200 });
+    expect(substanceHistory.columns).toHaveLength(3);
   });
 
   it("covers the last 7, the last 30 or all assessed recordings", async () => {

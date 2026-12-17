@@ -29,7 +29,9 @@ type Props = {
  */
 export function DimensionCards(props: Props) {
   const { scores, previousScores, judged } = props;
-  const keys = judged ? DIMENSION_KEYS : DIMENSION_KEYS.filter((key) => DIMENSIONS[key].source === "measured");
+  const keys = judged
+    ? DIMENSION_KEYS.filter((key) => key in judged.dimensions)
+    : DIMENSION_KEYS.filter((key) => DIMENSIONS[key].source === "measured");
   const cards = useRef<Partial<Record<DimensionKey, HTMLButtonElement | null>>>({});
   const drawer = useDrawer<DimensionKey>((dimension) => cards.current[dimension]?.focus());
   const open = drawer.value;
@@ -130,7 +132,7 @@ function Drawer({
         </div>
         <Bar value={score ?? 0} max={max} />
       </div>
-      {judged && <p>{judged.dimensions[dimension].summary}</p>}
+      {judged?.dimensions[dimension] && <p>{judged.dimensions[dimension].summary}</p>}
 
       <section className="stack">
         <h3 id="breakdown-title">Scoring breakdown</h3>
@@ -163,7 +165,7 @@ type SubScoreView = { key: string; name: string; description: string; max: numbe
 function subScoresOf(dimension: DimensionKey, measured: Measurement, judged?: JudgedResult): SubScoreView[] {
   const fromMeasurement: Record<string, number> = measuredSubScores(measured);
   return Object.entries(DIMENSIONS[dimension].subScores).map(([key, sub]) => {
-    const scored = judged?.dimensions[dimension].subScores[key];
+    const scored = judged?.dimensions[dimension]?.subScores[key];
     return {
       key,
       name: sub.name,

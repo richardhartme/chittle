@@ -81,34 +81,44 @@ function silentWav(seconds: number): Uint8Array<ArrayBuffer> {
 const sub = (score: number, feedback: string) => ({ score, feedback });
 
 const FIRST_JUDGEMENT: Judgement = {
+  substance: {
+    summary:
+      "The example fits the question, but stays at surface level: you say “we worked through it” and “pretty much on time” without concrete personal decisions or measurable outcomes.",
+    specificityAndOwnership: sub(
+      34,
+      "“I was sort of leading the team” and “we did a lot of meetings” hide what you personally decided and drove.",
+    ),
+    measurableImpact: sub(28, "“Pretty much on time” and “people were happy” give no measurable result."),
+    roleAndQuestionFit: sub(40, "The scenario matches the leadership prompt, though it lacks depth for a senior bar."),
+  },
   structure: {
     summary:
       "The answer touches each part of a STAR story but never settles into one. The situation is vague, your own task isn't stated, and the result is “pretty much on time” with nothing measured.",
     logicalSequence: sub(
-      30,
+      24,
       "The events come in order, but “I think we moved some features around” arrives after the result is half-told.",
     ),
     transitions: sub(
-      24,
+      20,
       "Most links are “and” or “so”, which run the points together rather than moving between them.",
     ),
-    signposting: sub(20, "Nothing tells the listener which part of the story they're in."),
-    openingQuality: sub(22, "“Um, so, I guess this was, like, last year at work” spends the opening on hesitation."),
+    signposting: sub(16, "Nothing tells the listener which part of the story they're in."),
+    openingQuality: sub(18, "“Um, so, I guess this was, like, last year at work” spends the opening on hesitation."),
     closingQuality: sub(
-      26,
+      22,
       "“I think that's an example of me leading” tells the listener what to conclude instead of showing it.",
     ),
   },
   conciseness: {
     summary: "Short, but much of it is padding: “kind of”, “basically” and “pretty much” soften every claim.",
-    wordChoice: sub(44, "“The payments people” and “a big part of it” are vaguer than the detail you have."),
-    wordEconomy: sub(38, "Qualifiers like “basically” and “pretty much” add words without meaning."),
-    sentenceLength: sub(42, "Sentence length is fine; the clauses inside them are loose."),
+    wordChoice: sub(32, "“The payments people” and “a big part of it” are vaguer than the detail you have."),
+    wordEconomy: sub(28, "Qualifiers like “basically” and “pretty much” add words without meaning."),
+    sentenceLength: sub(36, "Sentence length is fine; the clauses inside them are loose."),
   },
   confidence: {
     summary: "Frequent hedging makes your own leadership sound uncertain, which undercuts the question.",
-    hedgingFrequency: sub(34, "“I guess”, “sort of” and four uses of “I think” in under a minute."),
-    assertiveness: sub(36, "“I was sort of leading the team” plays down the role the question asks about."),
+    hedgingFrequency: sub(22, "“I guess”, “sort of” and four uses of “I think” in under a minute."),
+    assertiveness: sub(24, "“I was sort of leading the team” plays down the role the question asks about."),
   },
   pronunciation: {
     summary: "Clear throughout.",
@@ -135,6 +145,9 @@ const FIRST_JUDGEMENT: Judgement = {
     { phrase: "so yeah", count: 1 },
   ],
   redundantPhrases: ["basically", "pretty much"],
+  barSignal: "below_bar",
+  barRationale:
+    "The story is relevant, but vague “we” phrasing and no concrete metrics leave your personal leadership impact unproven.",
   overview:
     "You have a good story here, a late API change you led a team through, but it's told without the details that make it convincing. Say what you did and what it achieved.",
   strengths: ["A relevant, real example", "Calm, even delivery"],
@@ -183,47 +196,63 @@ const FIRST_JUDGEMENT: Judgement = {
 };
 
 const SECOND_JUDGEMENT: Judgement = {
+  substance: {
+    summary:
+      "Concrete personal ownership throughout — splitting work streams, negotiating scope with the product owner, and backing the outcome with an 11% conversion lift and zero weekend work.",
+    specificityAndOwnership: sub(
+      62,
+      "“I split the work into two streams” and “I cut two nice-to-have features” make your personal decisions unmistakable.",
+    ),
+    measurableImpact: sub(
+      58,
+      "“Conversion went up eleven per cent in the first month, and nobody worked a weekend” proves both business and team impact.",
+    ),
+    roleAndQuestionFit: sub(
+      56,
+      "Directly answers how you led a team through an unexpected setback with clear trade-offs and calm execution.",
+    ),
+  },
   structure: {
     summary:
       "A clear STAR answer: the situation and stakes are set quickly, your task is stated in one sentence, your actions are specific, and the result is measured. Signposting between the steps is the remaining gap.",
     logicalSequence: sub(
-      45,
+      36,
       "Each step follows from the last, from the retired API to the two work streams to the launch.",
     ),
     transitions: sub(
-      40,
+      32,
       "“Then I split the work” moves the story on well; elsewhere sentences simply follow one another.",
     ),
     signposting: sub(
-      36,
+      30,
       "“My job was to” marks the task clearly, but the action and result aren't flagged in the same way.",
     ),
     openingQuality: sub(
-      44,
+      35,
       "“Last spring I was leading a team of five developers” sets the scene and your role at once.",
     ),
     closingQuality: sub(
-      46,
+      37,
       "“People need clarity more than they need speed” ends on a lesson the listener will remember.",
     ),
   },
   conciseness: {
     summary: "Mostly tight. A couple of sentences carry a few more words than they need.",
-    wordChoice: sub(60, "Specific details like “eleven per cent” and “fifteen-minute check-in” do a lot of work."),
+    wordChoice: sub(44, "Specific details like “eleven per cent” and “fifteen-minute check-in” do a lot of work."),
     wordEconomy: sub(
-      54,
+      40,
       "“The first thing I did was get everyone in a room and” could be simply “First, I got everyone together”.",
     ),
-    sentenceLength: sub(50, "Most sentences are an easy length; the one about the launch date runs long."),
+    sentenceLength: sub(42, "Most sentences are an easy length; the one about the launch date runs long."),
   },
   confidence: {
     summary: "You own your decisions here, which is exactly what this question is listening for.",
     hedgingFrequency: sub(
-      66,
+      44,
       "Only one hedge, “I think the most important thing”, and the claim is strong enough without it.",
     ),
     assertiveness: sub(
-      64,
+      44,
       "“I cut two nice-to-have features and agreed that with the product owner” shows a decision made and owned.",
     ),
   },
@@ -243,6 +272,9 @@ const SECOND_JUDGEMENT: Judgement = {
   hedges: [{ phrase: "i think", count: 1 }],
   discourseFillers: [{ phrase: "you know", count: 1 }],
   redundantPhrases: ["the first thing I did was"],
+  barSignal: "exceeds_bar",
+  barRationale:
+    "Decisive scope negotiation, clear personal ownership, and a measured 11% conversion lift with zero burnout exceed the interview bar.",
   overview:
     "A strong, specific answer with a measured result and a memorable lesson. The biggest gain now is to lead with that result, so the listener knows from the first sentence that the story ends well.",
   strengths: ["Specific, measured result", "Clear ownership of decisions", "Memorable closing lesson"],
@@ -379,6 +411,7 @@ async function main() {
       completedAt: attempt.createdAt,
       scoringVersion: SCORING_VERSION,
       totalScore: total,
+      substanceScore: scores.substance,
       structureScore: scores.structure,
       concisenessScore: scores.conciseness,
       confidenceScore: scores.confidence,

@@ -1,5 +1,6 @@
 import type { TranscriptWord } from "@/db/schema";
 
+import type { BarSignal } from "./bar-signal";
 import { DIMENSION_KEYS, DIMENSIONS, type DimensionKey } from "./dimensions";
 import type { Judgement } from "./judgement";
 import { FILLER_TOKENS, fillerRateScore, measuredSubScores, type FillerCount, type Measurement } from "./measure";
@@ -29,6 +30,9 @@ export type JudgedResult = {
   /** The measured fillers plus the discourse fillers Claude found, which together set Fluency. */
   fillers: { total: number; perMinute: number; per100Words: number; breakdown: FillerCount[] };
   redundantPhrases: string[];
+  /** From scoring version 5: calibrated hiring-panel signal and concise rationale. */
+  barSignal?: BarSignal;
+  barRationale?: string;
   overview: string;
   strengths: string[];
   areasToImprove: string[];
@@ -107,6 +111,8 @@ export function scoreJudgement({
         ]),
       },
       redundantPhrases: judgement.redundantPhrases,
+      barSignal: judgement.barSignal,
+      barRationale: judgement.barRationale.trim(),
       overview: judgement.overview,
       strengths: judgement.strengths.slice(0, MAX_STRENGTHS),
       areasToImprove: judgement.areasToImprove.slice(0, MAX_AREAS_TO_IMPROVE),
