@@ -153,3 +153,27 @@ export async function createAssessedRecording(
   });
   return recording;
 }
+
+export async function createSpeakerProfile(userId: string, resumeText = "Staff engineer with 8 years of experience.") {
+  const [profile] = await db.insert(schema.speakerProfiles).values({ userId, resumeText }).returning();
+  return profile;
+}
+
+export async function createTargetRole(
+  userId: string,
+  overrides: Partial<typeof schema.targetRoles.$inferInsert> = {},
+) {
+  const [role] = await db
+    .insert(schema.targetRoles)
+    .values({
+      userId,
+      title: `Senior Engineer ${unique()}`,
+      company: "Acme",
+      seniorityLevel: "Senior",
+      jobDescription: "Lead cross-team technical initiatives and mentor engineers.",
+      roleBrief: null,
+      ...overrides,
+    })
+    .returning();
+  return role;
+}

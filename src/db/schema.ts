@@ -18,6 +18,7 @@ import {
 import type { AssessmentResult } from "@/lib/assessment/result";
 import type { CompetencyId } from "@/lib/competencies";
 import { FRAMEWORK_IDS } from "@/lib/frameworks";
+import type { RoleBrief } from "@/lib/roles/types";
 import { STORY_READINESS_IDS } from "@/lib/stories/constants";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -248,6 +249,34 @@ export const stories = pgTable(
   (t) => [index("stories_user_updated_idx").on(t.userId, t.updatedAt)],
 );
 
+/** One reusable pasted-text / Markdown Resume / Background per speaker, private to their account. */
+export const speakerProfiles = pgTable("speaker_profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  resumeText: text("resume_text").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A specific job a speaker is preparing for, with an editable structured Role Brief. */
+export const targetRoles = pgTable(
+  "target_roles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    company: text("company"),
+    seniorityLevel: text("seniority_level").notNull(),
+    jobDescription: text("job_description").notNull(),
+    roleBrief: jsonb("role_brief").$type<RoleBrief>(),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("target_roles_user_created_idx").on(t.userId, t.createdAt)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Topic = typeof topics.$inferSelect;
@@ -257,4 +286,6 @@ export type Transcript = typeof transcripts.$inferSelect;
 export type Assessment = typeof assessments.$inferSelect;
 export type AssessmentStatus = (typeof assessmentStatus.enumValues)[number];
 export type FocusVote = (typeof focusVote.enumValues)[number];
+export type SpeakerProfile = typeof speakerProfiles.$inferSelect;
+export type TargetRole = typeof targetRoles.$inferSelect;
 export type Story = typeof stories.$inferSelect;
