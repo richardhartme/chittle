@@ -67,11 +67,13 @@ export async function rehearseStoryAction(formData: FormData) {
   const topic = await findOrCreateRehearsalTopic(user.id, story);
   if (!topic) redirect(`/practice?story=${story.id}`);
 
+  const mode = formData.get("mode") === "audio" ? "audio" : "video";
+
   redirect(
     setupHref("/practice/record", {
       topicId: topic.id,
       speakSeconds: DEFAULT_SPEAK_SECONDS,
-      mode: "video",
+      mode,
       storyId: story.id,
     }),
   );

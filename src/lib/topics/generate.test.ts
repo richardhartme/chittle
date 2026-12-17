@@ -65,7 +65,7 @@ describe("generateTopics", () => {
     expect(rows.every((r) => r.source === "generated" && r.categoryId === category.id)).toBe(true);
   });
 
-  it("calls the configured model with the category name", async () => {
+  it("calls the configured model with the category name and an interview-question prompt", async () => {
     const category = await createCategory("a", "Category A");
     create.mockResolvedValue(reply('["Describe your best day."]'));
 
@@ -74,6 +74,9 @@ describe("generateTopics", () => {
     expect(Anthropic).toHaveBeenCalledWith({ apiKey: "sk-test" });
     const request = create.mock.calls[0][0];
     expect(request.model).toBe("test-model");
+    expect(request.system).toMatch(/interview questions/i);
+    expect(request.system).toMatch(/British English/i);
+    expect(request.system).not.toMatch(/impromptu speaking/i);
     expect(request.messages[0].content).toContain("Category: Category A");
   });
 
@@ -178,18 +181,19 @@ describe("generateTopics", () => {
 });
 
 describe("generateRoleTopics", () => {
-  it("does nothing without an API key", async () => {
-    vi.stubEnv("ANTHROPIC_API_KEY", "");
+  it("does nothing without a speaker API key, never falling back to the server key", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-server-must-not-be-used");
     const user = await createUser();
     const category = await createCategory("behavioural", "Behavioural", "star");
     const role = await createTargetRole(user.id);
 
-    expect(await generateRoleTopics(user.id, category, role, null)).toBe(0);
+    expect(await generateRoleTopics(user.id, category, role, null, "")).toBe(0);
     expect(Anthropic).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
 
-  it("incorporates the Role Brief and optional Resume and stores private user-owned topics", async () => {
+  it("incorporates the Role Brief and optional Resume using the speaker's key and stores private user-owned topics", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "sk-server-must-not-be-used");
     const user = await createUser();
     const category = await createCategory("behavioural", "Behavioural", "star");
     const role = await createTargetRole(user.id, {
@@ -212,7 +216,8 @@ describe("generateRoleTopics", () => {
       ),
     );
 
-    expect(await generateRoleTopics(user.id, category, role, profile)).toBe(2);
+    expect(await generateRoleTopics(user.id, category, role, profile, "sk-ant-user-byok")).toBe(2);
+    expect(Anthropic).toHaveBeenCalledWith({ apiKey: "sk-ant-user-byok" });
 
     const request = create.mock.calls[0][0];
     const prompt = request.messages[0].content;
@@ -243,7 +248,7 @@ describe("generateRoleTopics", () => {
     });
     create.mockResolvedValue(reply('["Tell me about an accessibility challenge you solved."]'));
 
-    expect(await generateRoleTopics(user.id, category, role, null)).toBe(1);
+    expect(await generateRoleTopics(user.id, category, role, null, "sk-ant-user-byok")).toBe(1);
 
     const prompt = create.mock.calls[0][0].messages[0].content;
     expect(prompt).toContain("Own design system accessibility and React performance.");
@@ -259,7 +264,7 @@ describe("generateRoleTopics", () => {
     await createCustomTopic(alice.id, category.id, "Alice's existing question");
     create.mockResolvedValue(reply('["A tailored question for Alice."]'));
 
-    await generateRoleTopics(alice.id, category, aliceRole, null);
+    await generateRoleTopics(alice.id, category, aliceRole, null, "sk-ant-alice-byok");
 
     const prompt = create.mock.calls[0][0].messages[0].content;
     expect(prompt).toContain("Alice's existing question");
@@ -272,7 +277,7 @@ describe("generateRoleTopics", () => {
     const role = await createTargetRole(user.id);
     create.mockResolvedValue(reply('["Role-specific question."]'));
 
-    await generateRoleTopics(user.id, category, role, null);
+    await generateRoleTopics(user.id, category, role, null, "sk-ant-user-byok");
     await db.delete(targetRoles).where(eq(targetRoles.id, role.id));
 
     const [row] = await db.select().from(topics);

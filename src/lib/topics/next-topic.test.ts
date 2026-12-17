@@ -12,6 +12,7 @@ import {
   db,
   resetDb,
 } from "@/test/db";
+import { saveTestKeys } from "@/test/keys";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("./generate", () => ({
@@ -356,13 +357,13 @@ describe("findTopic", () => {
 });
 
 describe("nextTopic with a Target Role", () => {
-  it("generates and serves a private role-tailored topic when generation is available, even if shared topics exist", async () => {
+  it("generates and serves a private role-tailored topic using the speaker's Anthropic key, even if shared topics exist", async () => {
     const user = await createUser();
+    await saveTestKeys(user.id, { anthropic: "sk-ant-user-byok" });
     const category = await createCategory("behavioural", "Behavioural", "star");
     await createTopic(category.id, "Generic predefined question");
     const role = await createTargetRole(user.id);
     const profile = await createSpeakerProfile(user.id, "Backend engineer");
-    vi.mocked(canGenerateTopics).mockReturnValue(true);
     vi.mocked(generateRoleTopics).mockImplementation(async (uid, cat, targetRole) => {
       await db.insert(topics).values({
         categoryId: cat.id,
@@ -379,12 +380,13 @@ describe("nextTopic with a Target Role", () => {
     expect(result?.text).toBe("Tailored for this role");
     expect(result?.userId).toBe(user.id);
     expect(result?.targetRoleId).toBe(role.id);
-    expect(generateRoleTopics).toHaveBeenCalledWith(user.id, category, role, profile);
+    expect(generateRoleTopics).toHaveBeenCalledWith(user.id, category, role, profile, "sk-ant-user-byok");
     expect(await seenBy()).toEqual([result!.id]);
   });
 
   it("reuses unseen private topics already generated for that role before generating again", async () => {
     const user = await createUser();
+    await saveTestKeys(user.id, { anthropic: "sk-ant-user-byok" });
     const category = await createCategory("behavioural", "Behavioural", "star");
     const roleA = await createTargetRole(user.id, { title: "Role A" });
     const roleB = await createTargetRole(user.id, { title: "Role B" });
@@ -398,7 +400,6 @@ describe("nextTopic with a Target Role", () => {
         targetRoleId: roleA.id,
       })
       .returning();
-    vi.mocked(canGenerateTopics).mockReturnValue(true);
     vi.mocked(generateRoleTopics).mockResolvedValue(0);
 
     const forA = await nextTopic(user.id, "behavioural", roleA);
@@ -411,11 +412,12 @@ describe("nextTopic with a Target Role", () => {
     expect(generateRoleTopics).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to shared unseen topics when generation is unavailable", async () => {
+  it("falls back to shared unseen topics when the speaker has no Anthropic key (even if the server key is set)", async () => {
     const user = await createUser();
     const category = await createCategory("behavioural", "Behavioural", "star");
     const shared = await createTopic(category.id, "Shared question");
     const role = await createTargetRole(user.id);
+    vi.mocked(canGenerateTopics).mockReturnValue(true);
 
     const result = await nextTopic(user.id, "behavioural", role);
 

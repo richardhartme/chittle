@@ -1,4 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
+import { z } from "zod";
 
 import { db } from "@/db";
 import { type SpeakerProfile, speakerProfiles, type TargetRole, targetRoles } from "@/db/schema";
@@ -71,8 +72,10 @@ export async function listTargetRoles(userId: string): Promise<TargetRole[]> {
     .orderBy(desc(targetRoles.updatedAt), desc(targetRoles.createdAt));
 }
 
-/** Loads a single Target Role owned by the speaker, or null if missing or owned by someone else. */
+/** Loads a single Target Role owned by the speaker, or null if missing, invalid ID, or owned by someone else. */
 export async function getTargetRole(userId: string, roleId: string): Promise<TargetRole | null> {
+  if (!z.uuid().safeParse(roleId).success) return null;
+
   const [role] = await db
     .select()
     .from(targetRoles)
@@ -130,6 +133,8 @@ export async function updateTargetRole(
   input: TargetRoleInput,
   options: { roleBrief?: RoleBrief | null; reextract?: boolean } = {},
 ): Promise<SaveTargetRoleResult | null> {
+  if (!z.uuid().safeParse(roleId).success) return null;
+
   const existing = await getTargetRole(userId, roleId);
   if (!existing) return null;
 
@@ -171,6 +176,8 @@ export async function updateTargetRole(
  * Returns null if the role doesn't exist or belongs to another speaker.
  */
 export async function reextractTargetRoleBrief(userId: string, roleId: string): Promise<SaveTargetRoleResult | null> {
+  if (!z.uuid().safeParse(roleId).success) return null;
+
   const existing = await getTargetRole(userId, roleId);
   if (!existing) return null;
 
@@ -208,6 +215,8 @@ export async function reextractTargetRoleBrief(userId: string, roleId: string): 
 
 /** Deletes a speaker-owned Target Role. Returns true if a row was deleted. */
 export async function deleteTargetRole(userId: string, roleId: string): Promise<boolean> {
+  if (!z.uuid().safeParse(roleId).success) return false;
+
   const deleted = await db
     .delete(targetRoles)
     .where(and(eq(targetRoles.id, roleId), eq(targetRoles.userId, userId)))

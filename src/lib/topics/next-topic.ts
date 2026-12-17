@@ -3,6 +3,7 @@ import { and, asc, desc, eq, isNull, notExists, or, type SQL, sql } from "drizzl
 import { db } from "@/db";
 import { categories, topics, userSeenTopics, type TargetRole, type Topic } from "@/db/schema";
 import type { TopicSummary } from "@/lib/practice";
+import { getProviderKeys } from "@/lib/provider-keys";
 import { getSpeakerProfile } from "@/lib/roles";
 
 import { canGenerateTopics, generateRoleTopics, generateTopics } from "./generate";
@@ -58,9 +59,10 @@ async function pickUnseenForRole(userId: string, categoryId: string, targetRoleI
 
 /**
  * Returns a topic in the category that the user hasn't seen yet and marks it as seen.
- * When a Target Role is supplied and generation is available, serves (or generates) a private
- * role-tailored topic for that speaker; otherwise falls back to unseen shared topics (predefined
- * first, generating more shared topics once they run out).
+ * When a Target Role is supplied and the speaker has saved their own Anthropic provider key
+ * (ADR 0002), serves (or generates) a private role-tailored topic for that speaker; otherwise
+ * falls back to unseen shared topics (predefined first, generating more shared topics once they
+ * run out).
  */
 export async function nextTopic(userId: string, categorySlug: string, targetRole?: TargetRole): Promise<Topic | null> {
   const [category] = await db.select().from(categories).where(eq(categories.slug, categorySlug));
@@ -69,14 +71,17 @@ export async function nextTopic(userId: string, categorySlug: string, targetRole
   let topic: Topic | undefined;
   if (targetRole) {
     topic = await pickUnseenForRole(userId, category.id, targetRole.id);
-    if (!topic && canGenerateTopics()) {
-      const profile = await getSpeakerProfile(userId);
-      if ((await generateRoleTopics(userId, category, targetRole, profile)) > 0) {
-        topic = await pickUnseenForRole(userId, category.id, targetRole.id);
+    if (!topic) {
+      // Strictly BYOK (ADR 0002): private Role Brief / Resume context is only sent under the speaker's own Anthropic key.
+      const { anthropic: anthropicKey } = await getProviderKeys(userId);
+      if (anthropicKey) {
+        const profile = await getSpeakerProfile(userId);
+        if ((await generateRoleTopics(userId, category, targetRole, profile, anthropicKey)) > 0) {
+          topic = await pickUnseenForRole(userId, category.id, targetRole.id);
+        }
+      } else {
+        topic = await pickUnseen(userId, category.id);
       }
-    }
-    if (!topic && !canGenerateTopics()) {
-      topic = await pickUnseen(userId, category.id);
     }
   } else {
     topic = await pickUnseen(userId, category.id);

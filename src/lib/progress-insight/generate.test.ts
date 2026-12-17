@@ -64,7 +64,9 @@ describe("buildProgressInsightRequest", () => {
     expect(first).toBeGreaterThanOrEqual(0);
     expect(second).toBeGreaterThan(first);
     expect(message).toMatch(/3 Nov 2026.*Behavioural \(STAR\).*640\/1000/);
-    expect(message).toMatch(/5 Nov 2026.*Project \/ Technical Walkthrough \(Context–Trade-offs–Outcome\).*712\/1000/);
+    expect(message).toMatch(
+      /5 Nov 2026.*Project \/ Technical Walkthrough \(Context \/ Trade-offs \/ Execution \/ Outcome\).*712\/1000/,
+    );
     expect(message).toContain("Substance & Role Fit 120/200");
     expect(message).toContain("Shape 130/200");
     expect(message).toContain("Shape 180/200");

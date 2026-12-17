@@ -307,6 +307,9 @@ describe("rehearseStoryAction", () => {
     const expected = `/practice/record?topic=${createdTopics[0].id}&speak=120&mode=video&story=${story.id}`;
     expect(firstTarget).toBe(expected);
     expect(secondTarget).toBe(expected);
+
+    const audioTarget = await redirectedTo(() => rehearseStoryAction(form({ storyId: story.id, mode: "audio" })));
+    expect(audioTarget).toBe(`/practice/record?topic=${createdTopics[0].id}&speak=120&mode=audio&story=${story.id}`);
   });
 
   it("rejects another user's story or invalid storyId without creating a topic", async () => {

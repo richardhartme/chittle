@@ -3,7 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { User } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
-import { createStory, createTargetRole, createUser, resetDb } from "@/test/db";
+import {
+  createAssessedRecording,
+  createCategory,
+  createStory,
+  createTargetRole,
+  createTopic,
+  createUser,
+  resetDb,
+} from "@/test/db";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: vi.fn() }));
@@ -81,11 +89,16 @@ describe("StoriesPage", () => {
       },
     });
 
-    await createStory(user.id, {
+    const billingStory = await createStory(user.id, {
       title: "Leading the billing rewrite",
       competencies: ["ownership"],
       readiness: "ready",
     });
+
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about an ambitious technical migration.");
+    await createAssessedRecording(user.id, topic.id, { storyId: billingStory.id, totalScore: 760 });
+    await createAssessedRecording(user.id, topic.id, { storyId: billingStory.id, totalScore: 835 });
 
     const html = await renderStoriesPage({ role: role.id });
 
@@ -93,6 +106,8 @@ describe("StoriesPage", () => {
     expect(html).toContain("Owns multi-quarter cross-team delivery.");
     expect(html).toContain("Resolves principal-level architecture trade-offs.");
     expect(html).toContain("Leading the billing rewrite");
+    expect(html).toContain("2 takes");
+    expect(html).toContain("Best 835/1000");
     expect(html).toContain("Gap");
     expect(html).toContain("/stories/new?competency=conflict");
     expect(html).toContain(`/practice?role=${role.id}`);

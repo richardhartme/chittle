@@ -1,4 +1,5 @@
 import type { TranscriptWord } from "@/db/schema";
+import { CUSTOM_TOPIC_LENGTH } from "@/lib/practice";
 
 import type { BarSignal } from "./bar-signal";
 import { DIMENSION_KEYS, DIMENSIONS, type DimensionKey } from "./dimensions";
@@ -198,13 +199,13 @@ function byCount(counts: FillerCount[]): FillerCount[] {
     .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
 }
 
-/** Trims, drops empty entries, deduplicates, and caps likely follow-up questions. */
+/** Trims, enforces custom-topic length bounds, deduplicates, and caps likely follow-up questions. */
 function cleanFollowUpQuestions(questions: string[]): string[] {
   const seen = new Set<string>();
   const cleaned: string[] = [];
   for (const raw of questions) {
-    const question = raw.trim();
-    if (!question || seen.has(question)) continue;
+    const question = raw.trim().slice(0, CUSTOM_TOPIC_LENGTH.max).trim();
+    if (question.length < CUSTOM_TOPIC_LENGTH.min || seen.has(question)) continue;
     seen.add(question);
     cleaned.push(question);
     if (cleaned.length >= MAX_FOLLOW_UP_QUESTIONS) break;
