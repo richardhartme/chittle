@@ -129,6 +129,27 @@ describe("scoreJudgement", () => {
     expect(judged.barRationale).toBe("Strong Staff-level ownership and concrete latency numbers.");
   });
 
+  it("keeps up to 3 trimmed, non-empty, deduplicated follow-up questions", () => {
+    const { judged } = score(
+      judgementFixture({
+        followUpQuestions: [
+          "  What specific latency metric improved after shipping?  ",
+          "   ",
+          "What specific latency metric improved after shipping?",
+          "How did you handle pushback from stakeholders?",
+          "What trade-offs did you reject?",
+          "A fourth question that should be trimmed out?",
+        ],
+      }),
+    );
+
+    expect(judged.followUpQuestions).toEqual([
+      "What specific latency metric improved after shipping?",
+      "How did you handle pushback from stakeholders?",
+      "What trade-offs did you reject?",
+    ]);
+  });
+
   it("keeps the feedback text, with at most 3 strengths and 4 areas to improve", () => {
     const { judged } = score(
       judgementFixture({

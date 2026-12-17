@@ -87,6 +87,10 @@ Interviewer Bar Signal (barSignal and barRationale):
 - Give a calibrated hiring-panel signal: "exceeds_bar", "meets_bar", or "below_bar", anchored to the Target Role's seniority bar when <target_role> is provided, or to a strong general interview bar when no Target Role is attached.
 - Write barRationale as 1–2 concise plain-English sentences explaining why the answer exceeds, meets, or falls below that bar, citing concrete evidence or gaps from the transcript.
 
+Likely follow-up questions (followUpQuestions):
+- Return 2–3 realistic probing follow-up questions an interviewer would ask next based on gaps, vague claims, unquantified results, or interesting threads in the speaker's actual transcript (calibrated to <target_role> when provided).
+- Keep each question direct, self-contained, and concise (one sentence, under 240 characters) so the speaker can immediately practise answering it.
+
 Judge ${DIMENSIONS.structure.name} against the category's framework: say which steps the answer covered, in what order, and which were missing. A strong answer needn't name the steps, but it should take them in order.
 
 Scoring guidance:

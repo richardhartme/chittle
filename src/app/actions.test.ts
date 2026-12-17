@@ -26,7 +26,17 @@ import { focusVotesOn } from "@/lib/focus-votes";
 import { getProviderKeys } from "@/lib/provider-keys";
 import { signIn } from "@/test/auth";
 import { claudeReplies, stream } from "@/test/claude";
-import { createCategory, createCustomTopic, createRecording, createTopic, createUser, db, resetDb } from "@/test/db";
+import {
+  createCategory,
+  createCustomTopic,
+  createRecording,
+  createStory,
+  createTargetRole,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 import { judgementFixture, wordsOf } from "@/test/judgement";
 import { saveTestKeys } from "@/test/keys";
 import { after, afterSettled, cookieJar, redirectedTo, refresh, resetNextMocks } from "@/test/next";
@@ -37,6 +47,7 @@ import {
   deleteAccount,
   deleteRecording,
   logout,
+  practiseFollowUp,
   removeProviderKey,
   requestLoginLink,
   saveProviderKey,
@@ -583,5 +594,118 @@ describe("removeProviderKey", () => {
 
   it("requires sign-in", async () => {
     expect(await redirectedTo(() => removeProviderKey(form({ provider: "deepgram" })))).toBe("/login");
+  });
+});
+
+describe("practiseFollowUp", () => {
+  it("creates a private custom topic in the recording's category and redirects to practice with context pre-filled", async () => {
+    const user = await signIn();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a time you resolved a conflict.");
+    const role = await createTargetRole(user.id, { title: "Staff Engineer", company: "Acme" });
+    const story = await createStory(user.id, { title: "Payments migration" });
+    const recording = await createRecording(user.id, topic.id, {
+      mimeType: "audio/webm",
+      durationSeconds: 280,
+      targetRoleId: role.id,
+      storyId: story.id,
+    });
+
+    const destination = await redirectedTo(() =>
+      practiseFollowUp(
+        form({
+          recordingId: recording.id,
+          question: "  What specific metric proved the conflict resolution worked?  ",
+        }),
+      ),
+    );
+
+    const created = await db.select().from(topics).where(eq(topics.source, "custom"));
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      categoryId: category.id,
+      userId: user.id,
+      source: "custom",
+      text: "What specific metric proved the conflict resolution worked?",
+    });
+
+    expect(destination).not.toBeNull();
+    const url = new URL(destination!, "http://localhost");
+    expect(url.pathname).toBe("/practice");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      topic: created[0].id,
+      speak: "300",
+      mode: "audio",
+      story: story.id,
+      role: role.id,
+    });
+  });
+
+  it("omits story and role params when the recording has neither attached, and carries video mode", async () => {
+    const user = await signIn();
+    const category = await createCategory("opinion", "Opinion / Case", "prep");
+    const topic = await createTopic(category.id, "Should teams adopt monorepos?");
+    const recording = await createRecording(user.id, topic.id, {
+      mimeType: "video/webm",
+      durationSeconds: 110,
+    });
+
+    const destination = await redirectedTo(() =>
+      practiseFollowUp(
+        form({
+          recordingId: recording.id,
+          question: "How would your answer change for a 10-person startup?",
+        }),
+      ),
+    );
+
+    const created = await db.select().from(topics).where(eq(topics.source, "custom"));
+    expect(created).toHaveLength(1);
+    expect(destination).not.toBeNull();
+    const url = new URL(destination!, "http://localhost");
+    expect(url.pathname).toBe("/practice");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      topic: created[0].id,
+      speak: "120",
+      mode: "video",
+    });
+  });
+
+  it("ignores another user's recording without creating a topic", async () => {
+    const other = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a mistake.");
+    const recording = await createRecording(other.id, topic.id);
+
+    await signIn();
+    await practiseFollowUp(
+      form({
+        recordingId: recording.id,
+        question: "What guardrails did you add afterwards?",
+      }),
+    );
+
+    expect(await db.select().from(topics).where(eq(topics.source, "custom"))).toHaveLength(0);
+  });
+
+  it("ignores invalid recording IDs or invalid follow-up question text", async () => {
+    const user = await signIn();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a project.");
+    const recording = await createRecording(user.id, topic.id);
+
+    await practiseFollowUp(form({ recordingId: "not-a-uuid", question: "Valid follow-up question?" }));
+    await practiseFollowUp(form({ recordingId: recording.id, question: "  " }));
+    await practiseFollowUp(form({ recordingId: recording.id, question: "a".repeat(301) }));
+
+    expect(await db.select().from(topics).where(eq(topics.source, "custom"))).toHaveLength(0);
+  });
+
+  it("requires sign-in", async () => {
+    expect(
+      await redirectedTo(() =>
+        practiseFollowUp(form({ recordingId: "00000000-0000-0000-0000-000000000000", question: "Why?" })),
+      ),
+    ).toBe("/login");
   });
 });

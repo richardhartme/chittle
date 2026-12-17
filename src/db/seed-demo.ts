@@ -148,6 +148,10 @@ const FIRST_JUDGEMENT: Judgement = {
   barSignal: "below_bar",
   barRationale:
     "The story is relevant, but vague “we” phrasing and no concrete metrics leave your personal leadership impact unproven.",
+  followUpQuestions: [
+    "Which specific features did you cut, and how did you get stakeholders to agree?",
+    "What concrete business or delivery metric showed the checkout launch succeeded?",
+  ],
   overview:
     "You have a good story here, a late API change you led a team through, but it's told without the details that make it convincing. Say what you did and what it achieved.",
   strengths: ["A relevant, real example", "Calm, even delivery"],
@@ -275,6 +279,11 @@ const SECOND_JUDGEMENT: Judgement = {
   barSignal: "exceeds_bar",
   barRationale:
     "Decisive scope negotiation, clear personal ownership, and a measured 11% conversion lift with zero burnout exceed the interview bar.",
+  followUpQuestions: [
+    "How did you decide which two features to cut when negotiating with the product owner?",
+    "What would you have done if the product owner had refused to drop scope?",
+    "How did you isolate that the 11% conversion lift came from the redesign rather than seasonal traffic?",
+  ],
   overview:
     "A strong, specific answer with a measured result and a memorable lesson. The biggest gain now is to lead with that result, so the listener knows from the first sentence that the story ends well.",
   strengths: ["Specific, measured result", "Clear ownership of decisions", "Memorable closing lesson"],

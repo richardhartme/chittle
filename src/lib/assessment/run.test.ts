@@ -189,6 +189,10 @@ describe("runAssessment", () => {
     expect(row.result?.judged).toMatchObject({
       barSignal: "meets_bar",
       barRationale: "Clear ownership and measurable outcome meet the expected interview bar.",
+      followUpQuestions: [
+        "What measurable outcome proved the migration succeeded?",
+        "Which trade-offs did you reject when designing the rollout?",
+      ],
       overview: "A clear answer that could open more strongly.",
       strengths: ["Clear example"],
       areasToImprove: ["Open with your point", "Cut the hedges"],

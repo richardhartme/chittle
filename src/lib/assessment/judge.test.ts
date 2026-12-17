@@ -87,6 +87,7 @@ describe("buildScoringRequest", () => {
     expect(system).toMatch(/Sentence length \(0–50\)/);
     expect(system).toMatch(/Assertiveness \(0–50\)/);
     expect(system).toMatch(/barSignal|Interviewer Bar Signal/i);
+    expect(system).toMatch(/followUpQuestions|follow-up questions/i);
     expect(system).toMatch(/British English/);
     expect(system).toMatch(/accent never lowers a score/i);
     expect(system).toMatch(/quote the speaker's own words/i);

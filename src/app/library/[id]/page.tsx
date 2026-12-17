@@ -27,6 +27,7 @@ import { BarSignalCard } from "./bar-signal";
 import { CoachInsightsCard } from "./coach-insights";
 import { DeleteForm } from "./delete-form";
 import { DimensionCards } from "./dimension-cards";
+import { FollowUpQuestionsCard } from "./follow-up-questions";
 import { OverallResult } from "./overall-result";
 import { ReassessPanel } from "./reassess-panel";
 import { ScoreComposition } from "./score-composition";
@@ -183,6 +184,7 @@ async function AssessmentPanel({
             focusVotes={focusVotes}
           />
         )}
+        <FollowUpQuestionsCard recordingId={recordingId} questions={judged?.followUpQuestions} />
         <section className="card stack">
           <h2>Transcript</h2>
           <p>{row?.transcript ?? "This recording has no transcript."}</p>
