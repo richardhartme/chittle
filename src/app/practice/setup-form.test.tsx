@@ -13,10 +13,10 @@ const categories = [
   { slug: "a", name: "Category A" },
   { slug: "b", name: "Category B" },
 ];
-const topicOne = { id: "t1", text: "Describe your best day." };
-const topicTwo = { id: "t2", text: "Why do people travel?" };
-const customOne = { id: "c1", text: "Describe a time you changed your mind." };
-const customTwo = { id: "c2", text: "What would you teach a room of strangers?" };
+const topicOne = { id: "t1", text: "Tell me about a time you disagreed with a technical decision." };
+const topicTwo = { id: "t2", text: "Walk me through a project you led end to end." };
+const customOne = { id: "c1", text: "Tell me about a time you pushed back on a stakeholder." };
+const customTwo = { id: "c2", text: "How would you handle an ambiguous product roadmap?" };
 
 type FetchHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 let handlers: { topics: FetchHandler; next: FetchHandler; create: FetchHandler };
@@ -62,7 +62,7 @@ const continueButton = () => screen.getByRole("button", { name: "Continue" });
 const speakTime = (name: string) => screen.getByRole("button", { name });
 
 async function getTopic(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "Get a random topic" }));
+  await user.click(screen.getByRole("button", { name: "Get an interview question" }));
   await screen.findByText(topicOne.text, { selector: "p" });
 }
 
@@ -139,9 +139,9 @@ describe("choosing a speaking time", () => {
 });
 
 describe("choosing a topic", () => {
-  it("starts with Continue disabled and a prompt to pick a topic", () => {
+  it("starts with Continue disabled and a prompt to pick an interview question", () => {
     render(<SetupForm categories={categories} />);
-    expect(screen.getByText(/Choose a topic from the list, or get a random one/)).toBeInTheDocument();
+    expect(screen.getByText(/Choose an interview question from the list, or get one at random/)).toBeInTheDocument();
     expect(continueButton()).toBeDisabled();
   });
 
@@ -149,14 +149,14 @@ describe("choosing a topic", () => {
     const user = userEvent.setup();
     render(<SetupForm categories={categories} />);
 
-    await user.click(screen.getByRole("button", { name: "Get a random topic" }));
+    await user.click(screen.getByRole("button", { name: "Get an interview question" }));
 
     expect(await screen.findByText(topicOne.text, { selector: "p" })).toBeInTheDocument();
     const [, init] = nextCall();
     expect(init?.method).toBe("POST");
     expect(parseBody(init)).toEqual({ category: "a" });
     expect(continueButton()).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Get another topic" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get another question" })).toBeInTheDocument();
   });
 
   it("re-rolls to a different topic", async () => {
@@ -165,7 +165,7 @@ describe("choosing a topic", () => {
     await getTopic(user);
     handlers.next = () => json({ topic: topicTwo });
 
-    await user.click(screen.getByRole("button", { name: "Get another topic" }));
+    await user.click(screen.getByRole("button", { name: "Get another question" }));
 
     expect(await screen.findByText(topicTwo.text, { selector: "p" })).toBeInTheDocument();
     expect(screen.queryByText(topicOne.text, { selector: "p" })).not.toBeInTheDocument();
@@ -174,9 +174,9 @@ describe("choosing a topic", () => {
   it("lists the category's existing topics and lets the user pick one", async () => {
     const user = userEvent.setup();
     render(<SetupForm categories={categories} />);
-    const picker = await screen.findByLabelText("Topic");
+    const picker = await screen.findByLabelText("Question");
     expect(Array.from((picker as HTMLSelectElement).options).map((o) => o.text)).toEqual([
-      "Choose a topic…",
+      "Choose a question…",
       topicOne.text,
       topicTwo.text,
     ]);
@@ -193,13 +193,13 @@ describe("choosing a topic", () => {
     handlers.topics = () => json({ topics: [] });
     const { unmount } = render(<SetupForm categories={categories} />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(screen.queryByLabelText("Topic")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Question")).not.toBeInTheDocument();
     unmount();
 
     handlers.topics = () => json({ error: "boom" }, 500);
     render(<SetupForm categories={categories} />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(screen.queryByLabelText("Topic")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Question")).not.toBeInTheDocument();
   });
 
   it("reloads the topic list after a roll, since new topics may have been generated", async () => {
@@ -207,7 +207,7 @@ describe("choosing a topic", () => {
     render(<SetupForm categories={categories} />);
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => u === "/api/topics?category=a")).toHaveLength(1));
 
-    await user.click(screen.getByRole("button", { name: "Get a random topic" }));
+    await user.click(screen.getByRole("button", { name: "Get an interview question" }));
 
     await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => u === "/api/topics?category=a")).toHaveLength(2));
   });
@@ -217,7 +217,7 @@ describe("choosing a topic", () => {
     const user = userEvent.setup();
     render(<SetupForm categories={categories} />);
 
-    await user.click(screen.getByRole("button", { name: "Get a random topic" }));
+    await user.click(screen.getByRole("button", { name: "Get an interview question" }));
 
     expect(await screen.findByText("You've seen every topic in this category.")).toBeInTheDocument();
     expect(continueButton()).toBeDisabled();
@@ -230,7 +230,7 @@ describe("choosing a topic", () => {
     const user = userEvent.setup();
     render(<SetupForm categories={categories} />);
 
-    await user.click(screen.getByRole("button", { name: "Get a random topic" }));
+    await user.click(screen.getByRole("button", { name: "Get an interview question" }));
 
     expect(await screen.findByText(/Check your connection and try again/)).toBeInTheDocument();
   });
@@ -249,18 +249,18 @@ describe("choosing a topic", () => {
 });
 
 describe("your own topics in the list", () => {
-  it("groups the user's custom topics first under 'Your topics', then the rest under 'All topics'", async () => {
+  it("groups the user's custom topics first under 'Your questions', then the rest under 'All questions'", async () => {
     handlers.topics = () => json({ topics: [topicOne], customTopics: [customTwo, customOne] });
     render(<SetupForm categories={categories} />);
 
-    const picker = (await screen.findByLabelText("Topic")) as HTMLSelectElement;
+    const picker = (await screen.findByLabelText("Question")) as HTMLSelectElement;
     const groups = Array.from(picker.querySelectorAll("optgroup")).map((g) => ({
       label: g.label,
       options: Array.from(g.querySelectorAll("option")).map((o) => o.text),
     }));
     expect(groups).toEqual([
-      { label: "Your topics", options: [customTwo.text, customOne.text] },
-      { label: "All topics", options: [topicOne.text] },
+      { label: "Your questions", options: [customTwo.text, customOne.text] },
+      { label: "All questions", options: [topicOne.text] },
     ]);
   });
 
@@ -268,8 +268,8 @@ describe("your own topics in the list", () => {
     handlers.topics = () => json({ topics: [], customTopics: [customOne] });
     render(<SetupForm categories={categories} />);
 
-    const picker = (await screen.findByLabelText("Topic")) as HTMLSelectElement;
-    expect(Array.from(picker.querySelectorAll("optgroup")).map((g) => g.label)).toEqual(["Your topics"]);
+    const picker = (await screen.findByLabelText("Question")) as HTMLSelectElement;
+    expect(Array.from(picker.querySelectorAll("optgroup")).map((g) => g.label)).toEqual(["Your questions"]);
   });
 
   it("chooses a custom topic from the list like any other", async () => {
@@ -278,7 +278,7 @@ describe("your own topics in the list", () => {
     const user = userEvent.setup();
     render(<SetupForm categories={categories} />);
 
-    await user.selectOptions(await screen.findByLabelText("Topic"), customOne.id);
+    await user.selectOptions(await screen.findByLabelText("Question"), customOne.id);
 
     expect(await screen.findByText(customOne.text, { selector: "p" })).toBeInTheDocument();
     expect(parseBody(nextCall()[1])).toEqual({ category: "a", topicId: customOne.id });
@@ -286,20 +286,20 @@ describe("your own topics in the list", () => {
 });
 
 describe("writing your own topic", () => {
-  const writeButton = () => screen.getByRole("button", { name: "Write your own topic" });
-  const useButton = () => screen.getByRole("button", { name: "Use this topic" });
-  const field = () => screen.getByLabelText("Your topic");
+  const writeButton = () => screen.getByRole("button", { name: "Write your own question" });
+  const useButton = () => screen.getByRole("button", { name: "Use this question" });
+  const field = () => screen.getByLabelText("Your question");
 
   it("opens a field for the topic when asked", async () => {
     const user = userEvent.setup();
     render(<SetupForm categories={categories} />);
-    expect(screen.queryByLabelText("Your topic")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Your question")).not.toBeInTheDocument();
 
     await user.click(writeButton());
 
     expect(field()).toHaveFocus();
     expect(field()).toHaveAttribute("maxLength", "300");
-    expect(screen.queryByRole("button", { name: "Write your own topic" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Write your own question" })).not.toBeInTheDocument();
   });
 
   it("saves the topic in the chosen category and uses it", async () => {
@@ -313,14 +313,14 @@ describe("writing your own topic", () => {
 
     expect(await screen.findByText(customOne.text, { selector: "p" })).toBeInTheDocument();
     expect(parseBody(createCall()[1])).toEqual({ category: "b", text: customOne.text });
-    expect(screen.queryByLabelText("Your topic")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Your question")).not.toBeInTheDocument();
     expect(continueButton()).toBeEnabled();
 
     await user.click(continueButton());
     expect(push).toHaveBeenCalledWith("/practice/record?topic=c1&speak=120&mode=video");
   });
 
-  it("adds the saved topic to 'Your topics' and selects it there", async () => {
+  it("adds the saved topic to 'Your questions' and selects it there", async () => {
     const user = userEvent.setup();
     render(<SetupForm categories={categories} />);
     await user.click(writeButton());
@@ -328,9 +328,9 @@ describe("writing your own topic", () => {
     await user.type(field(), customOne.text);
     await user.click(useButton());
 
-    const picker = (await screen.findByLabelText("Topic")) as HTMLSelectElement;
+    const picker = (await screen.findByLabelText("Question")) as HTMLSelectElement;
     await waitFor(() => expect(picker).toHaveValue(customOne.id));
-    expect(picker.querySelector('optgroup[label="Your topics"]')?.textContent).toBe(customOne.text);
+    expect(picker.querySelector('optgroup[label="Your questions"]')?.textContent).toBe(customOne.text);
   });
 
   it("submits with Enter", async () => {
@@ -343,7 +343,7 @@ describe("writing your own topic", () => {
     expect(await screen.findByText(customOne.text, { selector: "p" })).toBeInTheDocument();
   });
 
-  it("keeps Use this topic disabled until there are at least 3 characters besides spaces", async () => {
+  it("keeps Use this question disabled until there are at least 3 characters besides spaces", async () => {
     const user = userEvent.setup();
     render(<SetupForm categories={categories} />);
     await user.click(writeButton());
@@ -380,7 +380,7 @@ describe("writing your own topic", () => {
     await user.type(field(), "Something");
     await user.click(useButton());
 
-    expect(await screen.findByText(/Couldn't save your topic. Check your connection/)).toBeInTheDocument();
+    expect(await screen.findByText(/Couldn't save your question. Check your connection/)).toBeInTheDocument();
   });
 
   it("closes and clears the field on Cancel, keeping the chosen topic", async () => {
@@ -392,7 +392,7 @@ describe("writing your own topic", () => {
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.queryByLabelText("Your topic")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Your question")).not.toBeInTheDocument();
     expect(screen.getByText(topicOne.text, { selector: "p" })).toBeInTheDocument();
     await user.click(writeButton());
     expect(field()).toHaveValue("");
@@ -457,7 +457,7 @@ describe("coming back from the record page", () => {
     expect(screen.getByText(topicTwo.text, { selector: "p" })).toBeInTheDocument();
     expect(speakTime("5 min")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("radio", { name: "Audio only" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Get another topic" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get another question" })).toBeInTheDocument();
   });
 
   it("continues with the prefilled setup without fetching a topic", async () => {

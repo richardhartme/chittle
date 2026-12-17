@@ -38,7 +38,7 @@ async function Dashboard({ user, filters }: { user: User; filters: DashboardFilt
   return (
     <>
       <div className="dashboard-header">
-        <h1>Your progress</h1>
+        <h1>Interview progress</h1>
         <Link href="/practice" className="button primary practise-button">
           Practise
         </Link>
@@ -147,11 +147,11 @@ async function NothingAssessed({ userId }: { userId: string }) {
   if (recordingCount === 0) {
     return (
       <section className="card stack dashboard-empty">
-        <h2>Record your first practice</h2>
-        <p className="muted">Your scores over time will appear here.</p>
+        <h2>Record your first interview answer</h2>
+        <p className="muted">Choose an interview question, record your answer, and track your scores over time here.</p>
         <div>
           <Link href="/practice" className="button primary">
-            Record your first practice
+            Record your first answer
           </Link>
         </div>
       </section>
@@ -163,15 +163,16 @@ async function NothingAssessed({ userId }: { userId: string }) {
         <section className="card stack dashboard-empty">
           <h2>No results yet</h2>
           <p className="muted">
-            Your scores appear here once Chittle has assessed your recordings. You can check their progress in your{" "}
-            <Link href="/library">library</Link>.
+            Your interview scores appear here once Chittle has assessed your recordings. You can check their progress in
+            your <Link href="/library">library</Link>.
           </p>
         </section>
       ) : (
         <section className="card stack dashboard-empty">
           <h2>Your recordings aren&apos;t assessed yet</h2>
           <p className="muted">
-            Assessment uses your own Deepgram and Anthropic keys. Add them, and Chittle can score your recordings.
+            Assessment uses your own Deepgram and Anthropic keys. Add them on Account so Chittle can score your
+            interview answers.
           </p>
           <div>
             <Link href="/account" className="button">

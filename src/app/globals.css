@@ -138,8 +138,12 @@ p {
 
 .nav-links {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.15rem;
   align-items: center;
+}
+
+.nav-links :is(a, button) {
+  white-space: nowrap;
 }
 
 /* The menu's theme button, which shows only in the narrow-screen menu. */
@@ -183,7 +187,7 @@ p {
 }
 
 .nav-links a {
-  padding: 0.4rem 0.9rem;
+  padding: 0.4rem 0.65rem;
   border-radius: 999px;
   color: var(--ink);
   font-weight: 600;

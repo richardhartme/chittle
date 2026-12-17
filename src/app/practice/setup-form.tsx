@@ -108,13 +108,13 @@ export function SetupForm({ categories, initial = {} }: Props) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setTopicError(data.error ?? "Couldn't get a topic.");
+        setTopicError(data.error ?? "Couldn't get a question.");
         return;
       }
       setTopic(data.topic);
       if (!topicId) setTopicsRefresh((n) => n + 1);
     } catch {
-      setTopicError("Couldn't get a topic. Check your connection and try again.");
+      setTopicError("Couldn't get a question. Check your connection and try again.");
     } finally {
       setLoadingTopic(false);
     }
@@ -132,14 +132,14 @@ export function SetupForm({ categories, initial = {} }: Props) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setTopicError(data.error ?? "Couldn't save your topic.");
+        setTopicError(data.error ?? "Couldn't save your question.");
         return;
       }
       setTopic(data.topic);
       setCustomTopics((current) => [data.topic, ...current]);
       closeWriter();
     } catch {
-      setTopicError("Couldn't save your topic. Check your connection and try again.");
+      setTopicError("Couldn't save your question. Check your connection and try again.");
     } finally {
       setSavingTopic(false);
     }
@@ -177,20 +177,22 @@ export function SetupForm({ categories, initial = {} }: Props) {
         </label>
         {(categoryTopics.length > 0 || customTopics.length > 0) && (
           <label className="topic-picker">
-            Topic
+            Question
             <select
               value={topic?.id ?? ""}
               disabled={busy}
               onChange={(event) => event.target.value && fetchTopic(event.target.value)}
             >
               <option value="" disabled>
-                Choose a topic…
+                Choose a question…
               </option>
               {/* The user's own topics come first, grouped, once they have any in this category. */}
               {customTopics.length > 0 ? (
                 <>
-                  <optgroup label="Your topics">{topicOptions(customTopics)}</optgroup>
-                  {categoryTopics.length > 0 && <optgroup label="All topics">{topicOptions(categoryTopics)}</optgroup>}
+                  <optgroup label="Your questions">{topicOptions(customTopics)}</optgroup>
+                  {categoryTopics.length > 0 && (
+                    <optgroup label="All questions">{topicOptions(categoryTopics)}</optgroup>
+                  )}
                 </>
               ) : (
                 topicOptions(categoryTopics)
@@ -201,11 +203,11 @@ export function SetupForm({ categories, initial = {} }: Props) {
       </div>
       <div className="row">
         <button onClick={() => fetchTopic()} disabled={busy || !category}>
-          {loadingTopic ? "Finding a topic…" : topic ? "Get another topic" : "Get a random topic"}
+          {loadingTopic ? "Finding a question…" : topic ? "Get another question" : "Get an interview question"}
         </button>
         {!writing && (
           <button onClick={() => (setWriting(true), setTopicError(null))} disabled={busy || !category}>
-            Write your own topic
+            Write your own question
           </button>
         )}
       </div>
@@ -213,19 +215,19 @@ export function SetupForm({ categories, initial = {} }: Props) {
       {writing && (
         <form className="stack" onSubmit={(event) => (event.preventDefault(), saveCustomTopic())}>
           <label>
-            Your topic
+            Your question
             <input
               type="text"
               value={customText}
               maxLength={CUSTOM_TOPIC_LENGTH.max}
-              placeholder="Describe a time you changed your mind"
+              placeholder="Tell me about a time you disagreed with a technical or product decision"
               autoFocus
               onChange={(event) => setCustomText(event.target.value)}
             />
           </label>
           <div className="row">
             <button type="submit" disabled={busy || customText.trim().length < CUSTOM_TOPIC_LENGTH.min}>
-              {savingTopic ? "Saving…" : "Use this topic"}
+              {savingTopic ? "Saving…" : "Use this question"}
             </button>
             <button type="button" className="link-button" onClick={closeWriter}>
               Cancel
@@ -237,7 +239,7 @@ export function SetupForm({ categories, initial = {} }: Props) {
       {topic ? (
         <p className="topic">{topic.text}</p>
       ) : (
-        <p className="muted">Choose a topic from the list, or get a random one.</p>
+        <p className="muted">Choose an interview question from the list, or get one at random.</p>
       )}
       {topicError && <p className="error">{topicError}</p>}
 

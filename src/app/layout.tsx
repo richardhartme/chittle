@@ -13,9 +13,9 @@ const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-disp
 const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
-  title: "Practise speaking with Chittle",
+  title: "Chittle — Interview practice and story rehearsal",
   description:
-    "Answer a random topic on camera or with audio only. Chittle scores your answer out of 1000 and tells you what to change next time.",
+    "Prepare Target Roles and a STAR Story Bank, record answers to interview questions on camera or with audio only, and get role-calibrated feedback out of 1000.",
 };
 
 // Every page here depends on the signed-in user, so the shell (header and

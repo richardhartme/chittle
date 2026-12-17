@@ -1,6 +1,6 @@
 # Chittle
 
-Chittle is a web app for practising impromptu speaking. You pick a topic category, get a random topic or write your own, and record your answer on video or as audio only. The app transcribes the recording and scores it out of 1000 across six dimensions, with feedback and a rewrite of your answer.
+Chittle is a web app for interview practice and story rehearsal. You prepare Target Roles and a personal STAR Story Bank, pick an interview category and question (or write your own), and record your answer on video or as audio only. The app transcribes the recording and scores it out of 1000 with role-calibrated feedback, coach insights and a rewrite of your answer in the category's interview framework.
 
 - [SPEC.md](SPEC.md) is the product and technical spec.
 - [GLOSSARY.md](GLOSSARY.md) defines the terms the code and docs use, such as speaker, dimension and retake.
@@ -23,7 +23,7 @@ Sign-in is by magic link. Without `RESEND_API_KEY`, the dev server prints links 
 
 Without `ANTHROPIC_API_KEY`, the app serves only the predefined topics. Once a speaker has seen them all in a category, the app tells them no new topics are available. With a key set, the app generates new topics and stores them for everyone.
 
-Assessment runs on each speaker's own Deepgram and Anthropic keys, which they save on the Account page. The app checks each key with a test call and encrypts it at rest under `ENCRYPTION_KEY`, so set `ENCRYPTION_KEY` before saving any. Changing it later makes saved keys unreadable, and speakers would have to enter them again. There is no fallback to a server key ([ADR 0002](docs/adr/0002-per-user-provider-keys.md)).
+Assessment and Role Brief extraction run on each speaker's own Deepgram and Anthropic keys, which they save on the Account page. The app checks each key with a test call and encrypts it at rest under `ENCRYPTION_KEY`, so set `ENCRYPTION_KEY` before saving any. Changing it later makes saved keys unreadable, and speakers would have to enter them again. There is no fallback to a server key ([ADR 0002](docs/adr/0002-per-user-provider-keys.md)).
 
 Recording needs camera and microphone access, which browsers only grant on `localhost` or HTTPS.
 
@@ -33,7 +33,7 @@ The app starts an assessment when a recording is uploaded, or when the speaker c
 
 1. Deepgram transcribes the recording and keeps filler words, with each word's timing and confidence. The app stores the transcript.
 2. Code measures Rhythm, Fluency and Clarity, the "How you said it" dimensions, from the transcript's words and timings.
-3. Claude scores Shape, Brevity and Conviction, the "What you said" dimensions, against the category's framework, such as STAR for Interview or PREP for Opinion. It also writes the overview, strengths and areas to improve. The speaker's 20 most recent focus votes go into this request.
+3. Claude scores the "What you said" dimensions against the category's interview framework — STAR for Behavioural, Present / Past / Future for Intro & Pitch, PREP for Opinion / Case, and Context / Trade-offs / Execution / Outcome for Project / Technical Walkthrough. It also writes the overview, strengths and areas to improve. The speaker's 20 most recent focus votes go into this request.
 4. A second Claude request, sent at the same time, writes the coach insights. These include a better order for the answer, shorter ways to say long sentences and the ideal version.
 5. Once the assessment is stored, Claude rewrites the speaker's progress insight from their recent assessments. The dashboard shows it after two scored assessments.
 
