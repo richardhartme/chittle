@@ -68,7 +68,7 @@ describe("interview frameworks and clean-slate pivot", () => {
     }
 
     const behavioural = seedCategories.find((c) => c.slug === "behavioural");
-    expect(behavioural?.topics).toContain("Tell me about a time you led a team through a difficult situation.");
+    expect(behavioural?.topics).toContain("Leading a team through a difficult situation");
   });
 
   it("backfills legacy categories in 0005, then wipes legacy data and swaps the framework enum in 0009", async () => {

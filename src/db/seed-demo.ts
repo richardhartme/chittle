@@ -13,7 +13,7 @@ import type { Judgement } from "@/lib/assessment/judgement";
 import type { TranscriptWord } from "./schema";
 
 const DEMO_EMAIL = "demo@chittle.local";
-const TOPIC = "Tell me about a time you led a team through a difficult situation.";
+const TOPIC = "Leading a team through a difficult situation";
 
 const FIRST_TRANSCRIPT = `Um, so, I guess this was, like, last year at work. We had, um, a project, it was a checkout redesign, and kind of a lot went wrong with it. The payments people changed their API, uh, quite late, and we basically had to redo a big part of it. I was sort of leading the team at the time, so I, um, tried to keep everyone calm. We did a lot of meetings and, you know, we worked through it. I think we moved some features around. In the end it launched, um, pretty much on time, and I think people were happy with it. Uh, so yeah, I think that's an example of me leading through something difficult.`;
 
