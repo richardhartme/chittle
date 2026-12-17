@@ -2116,14 +2116,153 @@ html:has(dialog.drawer[open]) {
   white-space: nowrap;
 }
 
+/* Story Bank */
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.page-header h1 {
+  margin-bottom: 0.25rem;
+}
+
+.page-header .muted {
+  margin: 0;
+}
+
+.story-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.story-list .card {
+  margin: 0;
+  padding: 0;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+
+.story-list .card:hover {
+  border-color: var(--lavender);
+  transform: translateY(-1px);
+}
+
+.story-card-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.25rem 1.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.story-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.story-card-header strong {
+  font-size: 1.05rem;
+  color: var(--heading);
+}
+
+.story-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.story-tags .tag,
+.story-readiness.tag {
+  margin-right: 0;
+}
+
+.story-readiness-draft {
+  background: var(--tan-soft);
+  color: var(--text);
+}
+
+.story-readiness-practising {
+  background: var(--amber-soft);
+  color: var(--text);
+}
+
+.story-readiness-ready {
+  background: var(--lavender-soft);
+  color: var(--ink);
+}
+
+.competency-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.65rem;
+}
+
+.competency-option {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.7rem 0.85rem;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.competency-option:hover {
+  border-color: var(--lilac);
+}
+
+.competency-option input {
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+  margin-top: 0.2rem;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.competency-option > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.competency-option .muted {
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.story-saved {
+  color: var(--positive);
+  font-weight: 600;
+  margin: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .recording-list .card,
+  .story-list .card,
   .dimension-card,
   .coach-card {
     transition: none;
   }
 
   .recording-list .card:hover,
+  .story-list .card:hover,
   .dimension-card:hover,
   .coach-card:hover {
     transform: none;

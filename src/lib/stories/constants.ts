@@ -1,0 +1,93 @@
+import { z } from "zod";
+
+import { competencyIdSchema, type CompetencyId } from "@/lib/competencies";
+
+export const STORY_READINESS_IDS = ["draft", "practising", "ready"] as const;
+
+export type StoryReadiness = (typeof STORY_READINESS_IDS)[number];
+
+export const STORY_READINESS_LABELS: Record<StoryReadiness, string> = {
+  draft: "Draft",
+  practising: "Practising",
+  ready: "Interview-ready",
+};
+
+export const STORY_LIMITS = {
+  title: 160,
+  note: 4000,
+} as const;
+
+export const storyReadinessSchema = z.enum(STORY_READINESS_IDS);
+
+export const storyInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Give your story a title.")
+    .max(STORY_LIMITS.title, `Keep the title under ${STORY_LIMITS.title} characters.`),
+  situation: z
+    .string()
+    .trim()
+    .max(STORY_LIMITS.note, `Keep the Situation notes under ${STORY_LIMITS.note} characters.`)
+    .default(""),
+  task: z
+    .string()
+    .trim()
+    .max(STORY_LIMITS.note, `Keep the Task notes under ${STORY_LIMITS.note} characters.`)
+    .default(""),
+  action: z
+    .string()
+    .trim()
+    .max(STORY_LIMITS.note, `Keep the Action notes under ${STORY_LIMITS.note} characters.`)
+    .default(""),
+  result: z
+    .string()
+    .trim()
+    .max(STORY_LIMITS.note, `Keep the Result notes under ${STORY_LIMITS.note} characters.`)
+    .default(""),
+  competencies: z
+    .array(competencyIdSchema, { error: "Select valid competencies." })
+    .default([])
+    .transform((ids): CompetencyId[] => [...new Set(ids)]),
+  readiness: storyReadinessSchema.default("draft"),
+});
+
+export type StoryInput = z.infer<typeof storyInputSchema>;
+
+function formString(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+export function parseStoryFormData(
+  formData: FormData,
+): { success: true; data: StoryInput } | { success: false; error: string } {
+  const rawReadiness = formData.get("readiness");
+  const readiness = rawReadiness === null ? undefined : typeof rawReadiness === "string" ? rawReadiness : "";
+
+  const rawCompetencies = formData.getAll("competencies");
+  const competencies: unknown[] = rawCompetencies.map((value) => (typeof value === "string" ? value : ""));
+
+  const parsed = storyInputSchema.safeParse({
+    title: formString(formData, "title"),
+    situation: formString(formData, "situation"),
+    task: formString(formData, "task"),
+    action: formString(formData, "action"),
+    result: formString(formData, "result"),
+    competencies,
+    readiness,
+  });
+
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    if (issue?.path[0] === "competencies") {
+      return { success: false, error: "Choose competencies from the list." };
+    }
+    if (issue?.path[0] === "readiness") {
+      return { success: false, error: "Choose a valid readiness status." };
+    }
+    return { success: false, error: issue?.message ?? "Check your story details and try again." };
+  }
+
+  return { success: true, data: parsed.data };
+}

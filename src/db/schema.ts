@@ -16,7 +16,9 @@ import {
 } from "drizzle-orm/pg-core";
 
 import type { AssessmentResult } from "@/lib/assessment/result";
+import type { CompetencyId } from "@/lib/competencies";
 import { FRAMEWORK_IDS } from "@/lib/frameworks";
+import { STORY_READINESS_IDS } from "@/lib/stories/constants";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -217,6 +219,35 @@ export const progressInsights = pgTable("progress_insights", {
   generatedAt: timestamp("generated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const storyReadiness = pgEnum("story_readiness", STORY_READINESS_IDS);
+
+/**
+ * A reusable STAR story in a speaker's private Story Bank: one lightweight set of core S/T/A/R
+ * bullet notes, shared-taxonomy competency tags, and a readiness status.
+ */
+export const stories = pgTable(
+  "stories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    situation: text("situation").notNull().default(""),
+    task: text("task").notNull().default(""),
+    action: text("action").notNull().default(""),
+    result: text("result").notNull().default(""),
+    competencies: jsonb("competencies")
+      .$type<CompetencyId[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    readiness: storyReadiness("readiness").notNull().default("draft"),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("stories_user_updated_idx").on(t.userId, t.updatedAt)],
+);
+
 export type User = typeof users.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Topic = typeof topics.$inferSelect;
@@ -226,3 +257,4 @@ export type Transcript = typeof transcripts.$inferSelect;
 export type Assessment = typeof assessments.$inferSelect;
 export type AssessmentStatus = (typeof assessmentStatus.enumValues)[number];
 export type FocusVote = (typeof focusVote.enumValues)[number];
+export type Story = typeof stories.$inferSelect;

@@ -75,6 +75,24 @@ export async function createRecording(
   return recording;
 }
 
+export async function createStory(userId: string, overrides: Partial<typeof schema.stories.$inferInsert> = {}) {
+  const [story] = await db
+    .insert(schema.stories)
+    .values({
+      userId,
+      title: `Story ${unique()}`,
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+      ...overrides,
+    })
+    .returning();
+  return story;
+}
+
 /** The dimension scores `createAssessedRecording` gives by default, totalling 650. */
 export const ASSESSED_SCORES: Record<DimensionKey, number> = {
   structure: 200,
