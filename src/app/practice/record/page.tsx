@@ -36,7 +36,16 @@ async function Record({ searchParams }: Pick<PageProps<"/practice/record">, "sea
   ]);
   if (!found) redirect("/practice");
   const topic = { id: found.id, text: found.text };
-  const story = foundStory ? { id: foundStory.id, title: foundStory.title } : null;
+  const story = foundStory
+    ? {
+        id: foundStory.id,
+        title: foundStory.title,
+        situation: foundStory.situation,
+        task: foundStory.task,
+        action: foundStory.action,
+        result: foundStory.result,
+      }
+    : null;
   const targetRole = role ? { id: role.id, title: role.title, company: role.company } : null;
 
   return (
