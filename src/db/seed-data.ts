@@ -1,3 +1,4 @@
+import { and, eq, notExists, notInArray } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import type { FrameworkId } from "@/lib/frameworks";
@@ -10,16 +11,16 @@ export const seedCategories: { slug: string; name: string; framework: FrameworkI
     name: "Behavioural",
     framework: "star",
     topics: [
-      "Tell me about a time you led a team through a difficult situation.",
-      "Describe a time you took ownership of a problem outside your remit.",
-      "Tell me about a time you disagreed with a colleague or manager and how you resolved it.",
-      "Describe a significant mistake or failure and what you changed as a result.",
-      "Tell me about a time you had to make a decision with incomplete or ambiguous information.",
-      "Describe a time you delivered a critical piece of work under a tight deadline.",
-      "Tell me about a time you influenced another team to change direction without formal authority.",
-      "Describe a time you gave difficult feedback or mentored someone through a tough challenge.",
-      "Tell me about a time you drove a measurable improvement for users or the business.",
-      "Describe a time you had to push back on scope or reprioritise competing demands.",
+      "Leading a team through a difficult situation",
+      "Taking ownership of a problem outside your remit",
+      "Resolving a disagreement with a colleague or manager",
+      "A significant mistake or failure and what you changed as a result",
+      "Making a decision with incomplete or ambiguous information",
+      "Delivering a critical piece of work under a tight deadline",
+      "Influencing another team to change direction without formal authority",
+      "Giving difficult feedback or mentoring someone through a tough challenge",
+      "Driving a measurable improvement for users or the business",
+      "Pushing back on scope or reprioritising competing demands",
     ],
   },
   {
@@ -27,14 +28,14 @@ export const seedCategories: { slug: string; name: string; framework: FrameworkI
     name: "Intro & Pitch",
     framework: "present_past_future",
     topics: [
-      "Tell me about yourself.",
-      "Walk me through your background and what led you to apply for this role.",
-      "Why are you looking to leave your current role, and what are you hoping to find next?",
+      "Introduce yourself and your current focus",
+      "Your background and what led you to apply for this role",
+      "Why you are looking to leave your current role and what you want next",
       "Why this company, and why now?",
-      "Give a two-minute pitch for why you are a strong fit for this role.",
-      "What kind of team environment and problems bring out your best work?",
-      "Where do you want to grow over the next two to three years?",
-      "What is the thread that connects the different roles on your CV?",
+      "A two-minute pitch for why you are a strong fit for this role",
+      "The team environment and problems that bring out your best work",
+      "Where you want to grow over the next two to three years",
+      "The thread connecting the different roles on your CV",
     ],
   },
   {
@@ -57,19 +58,22 @@ export const seedCategories: { slug: string; name: string; framework: FrameworkI
     name: "Project / Technical Walkthrough",
     framework: "context_tradeoffs_outcome",
     topics: [
-      "Walk me through the most complex project or system you have owned end to end.",
-      "Describe an architectural or design decision where you had to weigh difficult trade-offs.",
-      "Walk me through a performance, reliability or scaling problem you diagnosed and fixed.",
-      "Tell me about a migration or rewrite you led and how you managed risk during rollout.",
-      "Walk me through a project whose requirements changed mid-flight and how you adapted the design.",
-      "Describe a system or workflow you built that is still running today — what would you design differently now?",
-      "Walk me through a cross-team technical or product initiative where alignment was the hardest part.",
-      "Describe a deep investigation you carried out when the root cause was not obvious.",
+      "The most complex project or system you have owned end to end",
+      "An architectural or design decision with difficult trade-offs",
+      "A performance, reliability or scaling problem you diagnosed and fixed",
+      "A migration or rewrite you led and how you managed rollout risk",
+      "A project whose requirements changed mid-flight and how you adapted",
+      "A system or workflow you built that is still running — and what you would change now",
+      "A cross-team technical or product initiative where alignment was the hardest part",
+      "A deep investigation where the root cause was not obvious",
     ],
   },
 ];
 
-/** Idempotently upserts the four interview categories and their curated predefined questions. */
+/**
+ * Idempotently upserts the four interview categories and their curated predefined questions,
+ * pruning obsolete predefined questions that have no recordings attached.
+ */
 export async function seedCategoriesAndTopics<T extends PgQueryResultHKT>(
   db: PgDatabase<T, typeof schema>,
 ): Promise<void> {
@@ -79,6 +83,22 @@ export async function seedCategoriesAndTopics<T extends PgQueryResultHKT>(
       .values({ slug, name, framework })
       .onConflictDoUpdate({ target: schema.categories.slug, set: { name, framework } })
       .returning();
+
+    await db
+      .delete(schema.topics)
+      .where(
+        and(
+          eq(schema.topics.categoryId, category.id),
+          eq(schema.topics.source, "predefined"),
+          notInArray(schema.topics.text, texts),
+          notExists(
+            db
+              .select({ id: schema.recordings.id })
+              .from(schema.recordings)
+              .where(eq(schema.recordings.topicId, schema.topics.id)),
+          ),
+        ),
+      );
 
     await db
       .insert(schema.topics)
