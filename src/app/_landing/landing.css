@@ -1,52 +1,11 @@
-/* The landing page's look: black ink, flat colour panels and outlined "paper" drawings. It's the first page
-   to have it, so the page re-points the app's colour roles and fonts here instead of changing them in :root.
-   :has() lets the shared header and footer follow. */
+/* The landing page's own layout. Its colours, type, buttons and panels are the app's, from globals.css. */
 body:has(.landing) {
-  --font-display: var(--font-landing);
-  --font-body: var(--font-landing);
-
-  --bg: light-dark(#ffffff, #14111b);
-  --surface: light-dark(#ffffff, #14111b);
-  --text: light-dark(#2f2a3a, #dcd7e6);
-  --heading: light-dark(#14111b, #faf8ff);
-  --ink: light-dark(#14111b, #faf8ff);
-  --muted: light-dark(#5f596c, #a8a1b8);
-  --border: light-dark(#d9d6e0, #3b3548);
-  --accent: var(--ink);
-  --accent-hover: light-dark(#14111b, #faf8ff);
-  --accent-text: light-dark(#ffffff, #14111b);
-  --lavender-soft: light-dark(#efeaff, #2c2540);
-
-  /* The panels keep their colours in both themes. */
-  --pop-lilac: #b8a4ff;
-  --pop-mint: #8ce0b4;
-  --pop-sun: #ffcb45;
-  --pop-coral: #ff9f92;
-  --pop-ink: #14111b;
-
   --page: 1180px;
-}
-
-/* Shell */
-
-body:has(.landing) .site-header {
-  max-width: var(--page);
-  padding-block: 1.25rem;
 }
 
 body:has(.landing) .container {
   max-width: none;
   padding: 0;
-}
-
-body:has(.landing) .site-footer {
-  max-width: var(--page);
-  padding-block: 2rem 2.5rem;
-  text-align: start;
-}
-
-body:has(.landing) .nav-links a {
-  border-radius: 6px;
 }
 
 .landing {
@@ -114,30 +73,6 @@ body:has(.landing) .nav-links a {
 
 /* Buttons */
 
-.landing .button {
-  padding: 0.8rem 1.4rem;
-  border-width: 2px;
-  border-radius: 6px;
-  transition:
-    transform 0.15s,
-    box-shadow 0.15s;
-}
-
-.landing .button:hover {
-  transform: translate(-2px, -2px);
-  background: var(--surface);
-  box-shadow: 4px 4px 0 var(--pop-lilac);
-}
-
-.landing .button.primary:hover {
-  background: var(--accent);
-}
-
-.landing .button:active {
-  transform: none;
-  box-shadow: none;
-}
-
 .landing .button.primary::after {
   content: "→";
   margin-inline-start: 0.6rem;
@@ -145,21 +80,7 @@ body:has(.landing) .nav-links a {
 
 /* Drawings */
 
-.bubble {
-  display: block;
-  width: 100%;
-  color: var(--pop-ink);
-  overflow: visible;
-}
-
-.scribble {
-  position: absolute;
-  color: var(--pop-ink);
-  overflow: visible;
-}
-
 .scene {
-  color-scheme: light;
   position: relative;
   display: grid;
   place-items: center;
@@ -167,7 +88,6 @@ body:has(.landing) .nav-links a {
   padding: 2rem;
   border-radius: 10px;
   overflow: hidden;
-  color: var(--pop-ink);
   font-size: 0.95rem;
   line-height: 1.35;
 }
@@ -320,7 +240,6 @@ body:has(.landing) .nav-links a {
 }
 
 .sample-window {
-  color-scheme: light;
   width: 100%;
   max-width: 1000px;
   border: 2px solid var(--pop-ink);
@@ -959,8 +878,6 @@ body:has(.landing) .nav-links a {
   color: var(--pop-ink);
   text-align: center;
   overflow: hidden;
-  /* The panel is light in both themes, so its heading and button are too. */
-  color-scheme: light;
 }
 
 .landing-cta h2 {
@@ -1121,13 +1038,5 @@ body:has(.landing) .nav-links a {
 @media (prefers-reduced-motion: reduce) {
   .hero-panel .bubble {
     animation: none;
-  }
-
-  .landing .button {
-    transition: none;
-  }
-
-  .landing .button:hover {
-    transform: none;
   }
 }

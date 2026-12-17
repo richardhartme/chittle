@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Bubble } from "@/components/illustrations";
 import { ProgressInsightCard } from "@/components/progress-insight-card";
 import { db } from "@/db";
 import { recordings, type User } from "@/db/schema";
@@ -48,22 +49,25 @@ async function Dashboard({ user, filters }: { user: User; filters: DashboardFilt
       ) : (
         <>
           <DashboardFilterBar filters={filters} />
-          <section className="card stack" aria-labelledby="average-heading">
-            <div>
-              <h2 id="average-heading" className="dashboard-label">
-                Average {view.name.toLowerCase()}
-              </h2>
-              <p className="score dashboard-average">
-                <strong>{history.average.score}</strong>
-                <span className="muted">/{history.average.max}</span>
-              </p>
-              <p className="muted">
-                Across your{" "}
-                {history.columns.length === 1
-                  ? "one assessed practice"
-                  : `last ${history.columns.length} assessed practices`}
-                .
-              </p>
+          <section className="card stack average-card" aria-labelledby="average-heading">
+            <div className="average-band panel lilac">
+              <div>
+                <h2 id="average-heading" className="dashboard-label">
+                  Average {view.name.toLowerCase()}
+                </h2>
+                <p className="score dashboard-average">
+                  <strong>{history.average.score}</strong>
+                  <span className="muted">/{history.average.max}</span>
+                </p>
+                <p className="muted">
+                  Across your{" "}
+                  {history.columns.length === 1
+                    ? "one assessed practice"
+                    : `last ${history.columns.length} assessed practices`}
+                  .
+                </p>
+              </div>
+              <Bubble shape="square" mouth="smile" fill="var(--pop-sun)" look="left" flip glasses />
             </div>
             <ScoreHistoryChart
               view={view}
@@ -147,6 +151,7 @@ async function NothingAssessed({ userId }: { userId: string }) {
   if (recordingCount === 0) {
     return (
       <section className="card stack dashboard-empty">
+        <Bubble shape="square" mouth="talking" fill="var(--pop-lilac)" look="left" flip />
         <h2>Record your first interview answer</h2>
         <p className="muted">Choose an interview question, record your answer, and track your scores over time here.</p>
         <div>
@@ -161,6 +166,7 @@ async function NothingAssessed({ userId }: { userId: string }) {
     <>
       {(await hasProviderKeys(userId)) ? (
         <section className="card stack dashboard-empty">
+          <Bubble shape="wide" mouth="flat" fill="var(--pop-sun)" look="left" flip />
           <h2>No results yet</h2>
           <p className="muted">
             Your interview scores appear here once Chittle has assessed your recordings. You can check their progress in
@@ -169,6 +175,7 @@ async function NothingAssessed({ userId }: { userId: string }) {
         </section>
       ) : (
         <section className="card stack dashboard-empty">
+          <Bubble shape="round" mouth="open" fill="var(--pop-coral)" look="left" flip raisedBrow />
           <h2>Your recordings aren&apos;t assessed yet</h2>
           <p className="muted">
             Assessment uses your own Deepgram and Anthropic keys. Add them on Account so Chittle can score your

@@ -191,7 +191,7 @@ Substance & Role Fit, Shape, Brevity and Conviction (650 points) are shown under
 
 - Focused entirely on interview preparation and story rehearsal: explains what Chittle does, the interview workflow (set your Target Role & Story Bank, record your answer with optional cue cards, get role-calibrated feedback and follow-up probes), and what's scored across the seven dimensions under "What you said" and "How you said it".
 - Follows one sample answer from first attempt to retake: its transcript marked up beside its seven scores, then four steps (Prepare, Record, Tighten, Retake), each beside an illustration. The illustrations are drawn in code, not screenshots, and labelled as a sample. The words and judged scores are the demo account's (`npm run db:seed-demo`); the measured scores are illustrative.
-- Has its own look, the first step of a redesign of the whole app: a heavy grotesque, black ink, flat colour panels, outlined drawings and speech-bubble characters taken from Chittle's mark. It follows the colour theme, though the panels keep their colours in both. Its styles are in `src/app/_landing/landing.css`, which also restyles the header and footer while the page is showing.
+- Has its own layout, in `src/app/_landing/landing.css`, on the app's shared look (see Look).
 - Answers common questions, including that assessment and Role Brief extraction run on the speaker's own Deepgram and Anthropic keys, mentions the dashboard, then ends with a second "Get started with email" button.
 
 ### Dashboard (signed-in home, `/`)
@@ -219,6 +219,13 @@ Substance & Role Fit, Shape, Brevity and Conviction (650 points) are shown under
 - Signed out, the header links to the landing page's **How it works**, **Scoring** and **Questions** sections and to **Sign in**.
 - Signed in, the header links to **Home**, **Practise**, **Stories**, **Roles**, **Library** and **Account**, and offers **Sign out**.
 - On narrow screens (720px and below) the links fold behind a menu button, which opens them in a panel under the header. The panel closes on a link, Escape, a tap outside it, or a change of page.
+
+### Look
+
+- One typeface (Schibsted Grotesk), black ink on white, 2px outlines and flat colour panels in lilac, mint, yellow and coral. Anything that opens or acts lifts onto a hard shadow on hover.
+- Speech-bubble characters, taken from Chittle's mark, stand for the interview panel: around the landing page's headline, on the dashboard, and giving the Interviewer Bar Signal. They're decorative (`src/components/illustrations.tsx`).
+- Colour carries meaning on the results and Story Bank pages: mint for exceeding the bar, covered competencies and ready Stories; lilac for meeting the bar; coral for below it; yellow for coach insights, cue cards and Stories being practised. Competency gaps have a dashed outline. The words always say it too.
+- The colour roles are at the top of `src/app/globals.css`. Panels keep their colours in the dark theme.
 
 ### Theme
 
