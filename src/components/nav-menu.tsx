@@ -7,7 +7,7 @@ const svg = { "aria-hidden": true, viewBox: "0 0 24 24", width: 22, height: 22 }
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" } as const;
 
 /**
- * The signed-in links. On narrow screens globals.css hides them behind a menu button, which opens
+ * The header's links. On narrow screens globals.css hides them behind a menu button, which opens
  * them in a panel under the header. The panel closes on a link, Escape, a tap outside it, or a
  * change of page.
  */

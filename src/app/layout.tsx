@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Figtree } from "next/font/google";
+import { Bricolage_Grotesque, Figtree, Schibsted_Grotesk } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -11,6 +11,8 @@ import "./globals.css";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display" });
 const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
+// The landing page's typeface (see _landing/landing.css). It loads here because the header and footer use it there too.
+const landing = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-landing" });
 
 export const metadata: Metadata = {
   title: "Chittle — Interview practice and story rehearsal",
@@ -23,7 +25,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // The theme script sets data-theme on <html> before React hydrates, so React keeps it.
-    <html lang="en" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${body.variable} ${landing.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

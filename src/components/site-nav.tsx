@@ -6,9 +6,22 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { NavMenu } from "./nav-menu";
 import { ThemeToggle } from "./theme-toggle";
 
-/** Signed-in navigation. Reads the session cookie, so render it inside <Suspense>. */
+/**
+ * The header's links: the app's pages when signed in, or the landing page's sections and the way to
+ * sign in when signed out. Reads the session cookie, so render it inside <Suspense>.
+ */
 export async function SiteNav() {
-  if (!(await getCurrentUser())) return null;
+  if (!(await getCurrentUser())) {
+    return (
+      <NavMenu>
+        <Link href="/#how-it-works">How it works</Link>
+        <Link href="/#scoring">Scoring</Link>
+        <Link href="/#questions">Questions</Link>
+        <Link href="/login">Sign in</Link>
+        <ThemeToggle labelled />
+      </NavMenu>
+    );
+  }
 
   return (
     <NavMenu>
