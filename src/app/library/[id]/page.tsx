@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { assessRecording } from "@/app/actions";
 import { db } from "@/db";
-import { assessments, type Recording, recordings, stories, topics, transcripts } from "@/db/schema";
+import { assessments, type Recording, recordings, stories, targetRoles, topics, transcripts } from "@/db/schema";
 import { DIMENSION_KEYS, type DimensionKey } from "@/lib/assessment/dimensions";
 import { previousAttempt } from "@/lib/assessment/previous-attempt";
 import {
@@ -18,7 +18,7 @@ import {
 import { requireUser } from "@/lib/auth/session";
 import { focusVotesOn } from "@/lib/focus-votes";
 import { formatDate, formatDuration } from "@/lib/format";
-import { practiceAgainHref, recordingMode } from "@/lib/practice";
+import { practiceAgainHref, recordingMode, targetRoleLabel } from "@/lib/practice";
 import { hasProviderKeys } from "@/lib/provider-keys";
 
 import { AssessmentPoller } from "./assessment-poller";
@@ -49,12 +49,15 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
         recording: recordings,
         topic: topics.text,
         story: { id: stories.id, title: stories.title },
+        targetRoleTitle: targetRoles.title,
+        targetRoleCompany: targetRoles.company,
         assessment: assessmentStateColumns,
         scoringVersion: assessments.scoringVersion,
       })
       .from(recordings)
       .innerJoin(topics, eq(topics.id, recordings.topicId))
       .leftJoin(stories, and(eq(stories.id, recordings.storyId), eq(stories.userId, user.id)))
+      .leftJoin(targetRoles, eq(targetRoles.id, recordings.targetRoleId))
       .leftJoin(assessments, eq(assessments.recordingId, recordings.id))
       .where(and(eq(recordings.id, id), eq(recordings.userId, user.id))),
     hasProviderKeys(user.id),
@@ -73,6 +76,9 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
       </p>
       <h1>{topic}</h1>
       <p className="muted">
+        {row.targetRoleTitle && (
+          <span className="tag">{targetRoleLabel({ title: row.targetRoleTitle, company: row.targetRoleCompany })}</span>
+        )}
         {formatDate(recording.createdAt)} · {formatDuration(recording.durationSeconds)}
         {story && (
           <>

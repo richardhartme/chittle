@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSetup, practiceAgainHref, recordingMode, setupHref } from "./practice";
+import { parseSetup, practiceAgainHref, recordingMode, setupHref, targetRoleLabel } from "./practice";
 
 const topicId = "6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f";
 const storyId = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+const roleId = "2d4f6a8c-1b3e-4f5a-8c7d-9e0f1a2b3c4d";
 
 describe("parseSetup", () => {
-  it("reads the topic, speaking time, mode and optional story from the query", () => {
-    expect(parseSetup({ topic: topicId, speak: "300", mode: "audio" })).toEqual({
+  it("reads the topic, speaking time, mode, optional story and target role from the query", () => {
+    expect(parseSetup({ topic: topicId, speak: "300", mode: "audio", role: roleId })).toEqual({
       topicId,
       speakSeconds: 300,
       mode: "audio",
+      targetRoleId: roleId,
     });
     expect(parseSetup({ topic: topicId, speak: "300", mode: "audio", story: storyId })).toEqual({
       topicId,
@@ -50,6 +52,8 @@ describe("parseSetup", () => {
     ["a mode in the wrong case", { mode: "Audio" }],
     ["a non-uuid story", { story: "nope" }],
     ["a repeated story", { story: [storyId, storyId] }],
+    ["a non-uuid role", { role: "nope" }],
+    ["a repeated role", { role: [roleId, roleId] }],
   ])("leaves out %s", (_name, query) => {
     expect(parseSetup(query)).toEqual({});
   });
@@ -78,6 +82,19 @@ describe("setupHref", () => {
     expect(href).toBe(`/practice/record?topic=${topicId}&speak=300&mode=audio&story=${storyId}`);
     const url = new URL(href, "http://localhost");
     expect(parseSetup(Object.fromEntries(url.searchParams))).toEqual({ ...setup, storyId });
+  });
+
+  it("includes role when targetRoleId is set and round-trips through parseSetup", () => {
+    const href = setupHref("/practice/record", { ...setup, targetRoleId: roleId });
+    expect(href).toBe(`/practice/record?topic=${topicId}&speak=300&mode=audio&role=${roleId}`);
+    const url = new URL(href, "http://localhost");
+    expect(parseSetup(Object.fromEntries(url.searchParams))).toEqual({ ...setup, targetRoleId: roleId });
+  });
+
+  it("omits role when targetRoleId is null", () => {
+    expect(setupHref("/practice/record", { ...setup, targetRoleId: null })).toBe(
+      `/practice/record?topic=${topicId}&speak=300&mode=audio`,
+    );
   });
 });
 
@@ -121,5 +138,21 @@ describe("practiceAgainHref", () => {
       `/practice?topic=${topicId}&speak=300&mode=audio&story=${storyId}`,
     );
     expect(practiceAgainHref({ ...recording, storyId: null })).toBe(`/practice?topic=${topicId}&speak=300&mode=audio`);
+  });
+
+  it("carries the recording's targetRoleId when attached", () => {
+    const href = practiceAgainHref({ ...recording, targetRoleId: roleId });
+    expect(href).toBe(`/practice?topic=${topicId}&speak=300&mode=audio&role=${roleId}`);
+  });
+});
+
+describe("targetRoleLabel", () => {
+  it("formats title and company when company is present", () => {
+    expect(targetRoleLabel({ title: "Staff Engineer", company: "Acme" })).toBe("Staff Engineer · Acme");
+  });
+
+  it("returns just the title when company is null or blank", () => {
+    expect(targetRoleLabel({ title: "Staff Engineer", company: null })).toBe("Staff Engineer");
+    expect(targetRoleLabel({ title: "Staff Engineer", company: "   " })).toBe("Staff Engineer");
   });
 });

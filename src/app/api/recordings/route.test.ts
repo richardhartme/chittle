@@ -1,12 +1,22 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { assessments, recordings, topics, transcripts } from "@/db/schema";
+import { assessments, recordings, targetRoles, topics, transcripts } from "@/db/schema";
 import { SCORING_VERSION } from "@/lib/assessment/version";
 import { signIn } from "@/test/auth";
-import { createCategory, createCustomTopic, createStory, createTopic, createUser, db, resetDb } from "@/test/db";
+import {
+  createCategory,
+  createCustomTopic,
+  createStory,
+  createTargetRole,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 import { saveTestKeys } from "@/test/keys";
 import { afterSettled, resetNextMocks } from "@/test/next";
 import { withTempStorage } from "@/test/storage";
@@ -127,6 +137,7 @@ describe("POST /api/recordings", () => {
       ["a non-uuid topicId", { topicId: "nope" }],
       ["a negative duration", { durationSeconds: "-1" }],
       ["a fractional duration", { durationSeconds: "1.5" }],
+      ["a non-uuid targetRoleId", { targetRoleId: "nope" }],
     ])("rejects %s", async (_name, query) => {
       await signIn();
       const res = await upload("x", { query });
@@ -242,6 +253,44 @@ describe("POST /api/recordings", () => {
       expect(await res.json()).toEqual({ error: "That story doesn't exist." });
       expect(await filesStored()).toHaveLength(0);
       expect(await db.select().from(recordings)).toHaveLength(0);
+    });
+
+    it("attaches an owned targetRoleId and detaches cleanly when the Target Role is deleted", async () => {
+      const user = await signIn();
+      const role = await createTargetRole(user.id, { title: "Staff Engineer", company: "Acme" });
+
+      const res = await upload("video-bytes", { query: { targetRoleId: role.id } });
+
+      expect(res.status).toBe(201);
+      const { id } = await res.json();
+      expect((await db.select().from(recordings))[0]).toMatchObject({ id, targetRoleId: role.id });
+
+      await db.delete(targetRoles).where(eq(targetRoles.id, role.id));
+
+      const [afterDelete] = await db.select().from(recordings);
+      expect(afterDelete.id).toBe(id);
+      expect(afterDelete.targetRoleId).toBeNull();
+    });
+
+    it("rejects an unknown targetRoleId before storing anything", async () => {
+      await signIn();
+
+      const res = await upload("x", { query: { targetRoleId: "00000000-0000-4000-8000-000000000000" } });
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "That target role doesn't exist." });
+      expect(await filesStored()).toHaveLength(0);
+    });
+
+    it("rejects another user's targetRoleId as unknown, before storing anything", async () => {
+      await signIn();
+      const theirs = await createTargetRole((await createUser()).id);
+
+      const res = await upload("x", { query: { targetRoleId: theirs.id } });
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "That target role doesn't exist." });
+      expect(await filesStored()).toHaveLength(0);
     });
 
     it("removes the stored file if saving the row fails", async () => {

@@ -507,3 +507,26 @@ describe("recording with an attached story", () => {
     expect(uploadQuery()).toEqual({ topicId: topic.id, durationSeconds: "0", storyId: story.id });
   });
 });
+
+describe("attached Target Role", () => {
+  const role = { id: "2d4f6a8c-1b3e-4f5a-8c7d-9e0f1a2b3c4d", title: "Staff Engineer", company: "Acme" };
+
+  it("displays the Target Role, carries it in Change setup, and sends targetRoleId on upload", async () => {
+    const user = userEvent.setup();
+    render(<RecordSession topic={topic} speakSeconds={120} mode="video" targetRole={role} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+
+    expect(screen.getByText("Staff Engineer · Acme")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Change setup" })).toHaveAttribute(
+      "href",
+      `/practice?topic=${topic.id}&speak=120&mode=video&role=${role.id}`,
+    );
+
+    await user.click(startButton());
+    await user.click(screen.getByRole("button", { name: "Stop and save" }));
+
+    await waitFor(() => expect(uploadCalls()).toHaveLength(1));
+    const url = new URL(toUrl(uploadCalls()[0][0]), "http://localhost");
+    expect(url.searchParams.get("targetRoleId")).toBe(role.id);
+  });
+});

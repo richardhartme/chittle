@@ -18,8 +18,8 @@ const client = await PGlite.create();
 
 const applied = new WeakMap<PGlite, number>();
 
-/** Applies the next migrations in order, up to and including `lastTag`, as drizzle's migrator would. */
-async function migrateTo(client: PGlite, lastTag: string) {
+/** Applies the next migrations in order, up to and including `lastTag` (or all remaining if omitted). */
+async function migrateTo(client: PGlite, lastTag?: string) {
   const journal = JSON.parse(await readFile(`${migrations}meta/_journal.json`, "utf8")) as {
     entries: { tag: string }[];
   };
@@ -32,7 +32,7 @@ async function migrateTo(client: PGlite, lastTag: string) {
     }
     if (tag === lastTag) return;
   }
-  throw new Error(`No migration tagged ${lastTag}`);
+  if (lastTag) throw new Error(`No migration tagged ${lastTag}`);
 }
 
 describe("interview frameworks and clean-slate pivot", () => {
@@ -168,6 +168,9 @@ describe("interview frameworks and clean-slate pivot", () => {
     await expect(
       client.query("insert into categories (slug, name, framework) values ('old2', 'Old2', 'what_so_what_now_what')"),
     ).rejects.toThrow();
+
+    // Advance to the latest migration before running the current schema's seed helper.
+    await migrateTo(client);
 
     // Seeding populates the four interview categories and curated predefined topics, idempotently.
     const db = drizzle(client, { schema });

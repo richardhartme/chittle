@@ -1,10 +1,20 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { topics } from "@/db/schema";
-import { createCategory, createCustomTopic, createTopic, createUser, db, resetDb } from "@/test/db";
+import { targetRoles, topics } from "@/db/schema";
+import {
+  createCategory,
+  createCustomTopic,
+  createSpeakerProfile,
+  createTargetRole,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 
-import { canGenerateTopics, generateTopics } from "./generate";
+import { canGenerateTopics, generateRoleTopics, generateTopics } from "./generate";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 
@@ -145,5 +155,128 @@ describe("generateTopics", () => {
     create.mockRejectedValue(new Error("overloaded"));
 
     await expect(generateTopics(category)).rejects.toThrow("overloaded");
+  });
+
+  it("never shows the model anyone's private role-tailored topics", async () => {
+    const user = await createUser();
+    const category = await createCategory("a");
+    const role = await createTargetRole(user.id);
+    await db.insert(topics).values({
+      categoryId: category.id,
+      text: "Secret role question about Acme",
+      source: "generated",
+      userId: user.id,
+      targetRoleId: role.id,
+    });
+    create.mockResolvedValue(reply('["A shared interview question."]'));
+
+    await generateTopics(category);
+
+    const prompt = create.mock.calls[0][0].messages[0].content;
+    expect(prompt).not.toContain("Secret role question about Acme");
+  });
+});
+
+describe("generateRoleTopics", () => {
+  it("does nothing without an API key", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id);
+
+    expect(await generateRoleTopics(user.id, category, role, null)).toBe(0);
+    expect(Anthropic).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("incorporates the Role Brief and optional Resume and stores private user-owned topics", async () => {
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id, {
+      title: "Staff Backend Engineer",
+      company: "Monzo",
+      seniorityLevel: "Staff",
+      roleBrief: {
+        seniorityLevel: "Staff",
+        summary: "Leads multi-team payments reliability architecture.",
+        competencies: [
+          { competencyId: "ownership", barNote: "Owns cross-org incidents end to end." },
+          { competencyId: "ambiguity", barNote: "Sets technical direction with incomplete requirements." },
+        ],
+      },
+    });
+    const profile = await createSpeakerProfile(user.id, "Built high-throughput ledger systems in Go and Postgres.");
+    create.mockResolvedValue(
+      reply(
+        '["Tell me about a cross-org payments incident you owned.", "Describe a time you set direction on a ledger rewrite."]',
+      ),
+    );
+
+    expect(await generateRoleTopics(user.id, category, role, profile)).toBe(2);
+
+    const request = create.mock.calls[0][0];
+    const prompt = request.messages[0].content;
+    expect(prompt).toContain("Category: Behavioural");
+    expect(prompt).toContain("Staff Backend Engineer");
+    expect(prompt).toContain("Monzo");
+    expect(prompt).toContain("Leads multi-team payments reliability architecture.");
+    expect(prompt).toContain("Ownership & Accountability");
+    expect(prompt).toContain("Owns cross-org incidents end to end.");
+    expect(prompt).toContain("Built high-throughput ledger systems in Go and Postgres.");
+
+    const rows = await db.select().from(topics);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.source === "generated" && r.userId === user.id && r.targetRoleId === role.id)).toBe(
+      true,
+    );
+  });
+
+  it("falls back to the job description when the Target Role has no Role Brief", async () => {
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id, {
+      title: "Senior Frontend Engineer",
+      company: null,
+      seniorityLevel: "Senior",
+      jobDescription: "Own design system accessibility and React performance.",
+      roleBrief: null,
+    });
+    create.mockResolvedValue(reply('["Tell me about an accessibility challenge you solved."]'));
+
+    expect(await generateRoleTopics(user.id, category, role, null)).toBe(1);
+
+    const prompt = create.mock.calls[0][0].messages[0].content;
+    expect(prompt).toContain("Own design system accessibility and React performance.");
+    expect(prompt).not.toContain("<speaker_background>");
+  });
+
+  it("never shows another user's private topics in the prompt", async () => {
+    const alice = await createUser();
+    const bob = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const aliceRole = await createTargetRole(alice.id);
+    await createCustomTopic(bob.id, category.id, "Bob's private question");
+    await createCustomTopic(alice.id, category.id, "Alice's existing question");
+    create.mockResolvedValue(reply('["A tailored question for Alice."]'));
+
+    await generateRoleTopics(alice.id, category, aliceRole, null);
+
+    const prompt = create.mock.calls[0][0].messages[0].content;
+    expect(prompt).toContain("Alice's existing question");
+    expect(prompt).not.toContain("Bob's private question");
+  });
+
+  it("detaches targetRoleId on private generated topics when the Target Role is deleted", async () => {
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id);
+    create.mockResolvedValue(reply('["Role-specific question."]'));
+
+    await generateRoleTopics(user.id, category, role, null);
+    await db.delete(targetRoles).where(eq(targetRoles.id, role.id));
+
+    const [row] = await db.select().from(topics);
+    expect(row.userId).toBe(user.id);
+    expect(row.targetRoleId).toBeNull();
   });
 });
