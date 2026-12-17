@@ -14,8 +14,8 @@ let storyTopic: string;
 beforeEach(async () => {
   await resetDb();
   userId = (await createUser()).id;
-  interviewTopic = (await createTopic((await createCategory("interview", "Interview", "star")).id)).id;
-  storyTopic = (await createTopic((await createCategory("storytelling", "Storytelling", "story_arc")).id)).id;
+  interviewTopic = (await createTopic((await createCategory("behavioural", "Behavioural", "star")).id)).id;
+  storyTopic = (await createTopic((await createCategory("intro-pitch", "Intro & Pitch", "present_past_future")).id)).id;
 });
 
 const day = (d: number) => new Date(Date.UTC(2026, 10, d, 9));
@@ -34,8 +34,8 @@ describe("progressInsightContext", () => {
 
     expect(assessments.map((a) => a.date)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(day));
     expect(assessments.map((a) => a.total)).toEqual([503, 504, 505, 506, 507, 508, 509, 510, 511, 512]);
-    expect(assessments[0]).toMatchObject({ category: "Storytelling", framework: "story_arc" });
-    expect(assessments[1]).toMatchObject({ category: "Interview", framework: "star" });
+    expect(assessments[0]).toMatchObject({ category: "Intro & Pitch", framework: "present_past_future" });
+    expect(assessments[1]).toMatchObject({ category: "Behavioural", framework: "star" });
     expect(assessments[0].scores).toEqual({
       structure: 200,
       conciseness: 120,
