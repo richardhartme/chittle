@@ -487,14 +487,33 @@ describe("cleanup", () => {
 });
 
 describe("recording with an attached story", () => {
-  const story = { id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", title: "Zero-downtime billing migration" };
+  const story = {
+    id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+    title: "Zero-downtime billing migration",
+    situation: "Legacy monolith dropped 2% of renewal jobs.",
+    task: "Move billing without pausing charges.",
+    action: "Built shadow ledger with automated parity checks.",
+    result: "Zero missed invoices and 95% fewer pages.",
+  };
 
-  it("shows the attached story title, preserves it in Change setup, and sends storyId on upload", async () => {
+  it("renders no cue card panel when no story is attached", async () => {
+    await renderReady();
+    expect(screen.queryByRole("region", { name: "Story cue card" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /notes/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the attached story title, S/T/A/R cue card, preserves storyId in Change setup, and sends storyId on upload", async () => {
     const user = userEvent.setup();
     render(<RecordSession topic={topic} speakSeconds={120} mode="video" story={story} />);
     await waitFor(() => expect(startButton()).toBeEnabled());
 
-    expect(screen.getByText(/Zero-downtime billing migration/)).toBeInTheDocument();
+    const cueCard = screen.getByRole("region", { name: "Story cue card" });
+    expect(cueCard).toHaveTextContent("Zero-downtime billing migration");
+    expect(cueCard).toHaveTextContent("Legacy monolith dropped 2% of renewal jobs.");
+    expect(cueCard).toHaveTextContent("Move billing without pausing charges.");
+    expect(cueCard).toHaveTextContent("Built shadow ledger with automated parity checks.");
+    expect(cueCard).toHaveTextContent("Zero missed invoices and 95% fewer pages.");
+
     expect(screen.getByRole("link", { name: "Change setup" })).toHaveAttribute(
       "href",
       `/practice?topic=${topic.id}&speak=120&mode=video&story=${story.id}`,
@@ -505,6 +524,71 @@ describe("recording with an attached story", () => {
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/library/rec-9"));
     expect(uploadQuery()).toEqual({ topicId: topic.id, durationSeconds: "0", storyId: story.id });
+  });
+
+  it("toggles Show / Hide notes during prep and while recording without interrupting media capture", async () => {
+    const advance = useFakeClock();
+    const user = userEvent.setup();
+    render(<RecordSession topic={topic} speakSeconds={60} mode="video" story={story} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+
+    // Starts visible during prep; hiding collapses the S/T/A/R bullets.
+    const hideBtn = screen.getByRole("button", { name: "Hide notes" });
+    expect(hideBtn).toHaveAttribute("aria-expanded", "true");
+    await user.click(hideBtn);
+
+    const showBtn = screen.getByRole("button", { name: "Show notes" });
+    expect(showBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText(/Legacy monolith dropped 2%/)).not.toBeInTheDocument();
+
+    // Start recording with notes hidden, then show and hide them mid-recording.
+    await user.click(startButton());
+    const recorder = FakeMediaRecorder.instances[0];
+    expect(recorder.state).toBe("recording");
+    await advance(5000);
+    expect(screen.getByRole("timer")).toHaveTextContent("0:55");
+
+    await user.click(screen.getByRole("button", { name: "Show notes" }));
+    expect(screen.getByText(/Legacy monolith dropped 2%/)).toBeInTheDocument();
+    expect(recorder.state).toBe("recording");
+    expect(recorder.stop).not.toHaveBeenCalled();
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+
+    await advance(5000);
+    expect(screen.getByRole("timer")).toHaveTextContent("0:50");
+
+    await user.click(screen.getByRole("button", { name: "Hide notes" }));
+    expect(screen.queryByText(/Legacy monolith dropped 2%/)).not.toBeInTheDocument();
+    expect(recorder.state).toBe("recording");
+    expect(recorder.stop).not.toHaveBeenCalled();
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+
+    await user.click(stopButton());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/library/rec-9"));
+    expect(uploadQuery()).toEqual({ topicId: topic.id, durationSeconds: "10", storyId: story.id });
+  });
+
+  it("omits empty S/T/A/R sections and shows a fallback when no notes are saved yet", async () => {
+    const partial = {
+      id: story.id,
+      title: "Caching redesign",
+      situation: "Checkout p99 spiked.",
+      task: "   ",
+      action: "",
+      result: "Dropped p99 by 62%.",
+    };
+    const { rerender } = render(<RecordSession topic={topic} speakSeconds={120} mode="video" story={partial} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+
+    const cueCard = screen.getByRole("region", { name: "Story cue card" });
+    expect(cueCard).toHaveTextContent("Situation");
+    expect(cueCard).toHaveTextContent("Result");
+    expect(cueCard).not.toHaveTextContent("Task");
+    expect(cueCard).not.toHaveTextContent("Action");
+
+    const empty = { id: story.id, title: "Draft story", situation: "", task: "", action: "", result: "" };
+    rerender(<RecordSession topic={topic} speakSeconds={120} mode="video" story={empty} />);
+    expect(screen.getByText(/No S\/T\/A\/R notes saved/i)).toBeInTheDocument();
   });
 });
 

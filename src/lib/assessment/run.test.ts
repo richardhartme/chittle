@@ -9,6 +9,7 @@ import {
   createCategory,
   createRecording,
   createSpeakerProfile,
+  createStory,
   createTargetRole,
   createTopic,
   createUser,
@@ -243,6 +244,61 @@ describe("runAssessment", () => {
     const scoringMessage: string = stream.mock.calls[0][0].messages[0].content;
     expect(scoringMessage).not.toContain("<target_role>");
     expect(scoringMessage).not.toContain("Someone else's secret resume.");
+  });
+
+  it("passes the attached owned Story's title and S/T/A/R notes into Claude judging alongside the question", async () => {
+    deepgramReplies(success());
+    const story = await createStory(userId, {
+      title: "Zero-downtime billing migration",
+      situation: "Monolith billing dropped 2% of renewal jobs.",
+      task: "Move billing to a dedicated service without pausing charges.",
+      action: "Built shadow ledger and automated diffing across 3 sprints.",
+      result: "Zero missed invoices and 95% fewer on-call pages.",
+    });
+    const storyRecording = await createRecording(userId, topicId, {
+      mimeType: "audio/webm",
+      storyId: story.id,
+    });
+    await temp.storage().put(storyRecording.storageKey, streamOf("audio-bytes"));
+    const storyClaim = (await claimAssessment(storyRecording.id))!;
+
+    await runAssessment(storyRecording.id, storyClaim, keys);
+
+    const scoringMessage: string = stream.mock.calls[0][0].messages[0].content;
+    const coachMessage: string = stream.mock.calls[1][0].messages[0].content;
+    expect(scoringMessage).toContain("Tell me about a project you are proud of.");
+    expect(scoringMessage).toContain("<story>");
+    expect(scoringMessage).toContain("Title: Zero-downtime billing migration");
+    expect(scoringMessage).toContain("Situation: Monolith billing dropped 2% of renewal jobs.");
+    expect(scoringMessage).toContain("Task: Move billing to a dedicated service without pausing charges.");
+    expect(scoringMessage).toContain("Action: Built shadow ledger and automated diffing across 3 sprints.");
+    expect(scoringMessage).toContain("Result: Zero missed invoices and 95% fewer on-call pages.");
+    expect(coachMessage).toContain("<story>");
+    expect(coachMessage).toContain("Title: Zero-downtime billing migration");
+  });
+
+  it("does not pass a Story when unlinked or when storyId belongs to another user", async () => {
+    deepgramReplies(success());
+    const other = await createUser();
+    const otherStory = await createStory(other.id, {
+      title: "Other user's confidential story",
+      result: "Confidential metric 42%.",
+    });
+    const crossUserRecording = await createRecording(userId, topicId, {
+      mimeType: "audio/webm",
+      storyId: otherStory.id,
+    });
+    await temp.storage().put(crossUserRecording.storageKey, streamOf("audio-bytes"));
+    const crossClaim = (await claimAssessment(crossUserRecording.id))!;
+
+    await runAssessment(crossUserRecording.id, crossClaim, keys);
+
+    const scoringMessage: string = stream.mock.calls[0][0].messages[0].content;
+    const coachMessage: string = stream.mock.calls[1][0].messages[0].content;
+    expect(scoringMessage).not.toContain("<story>");
+    expect(scoringMessage).not.toContain("Other user's confidential story");
+    expect(scoringMessage).not.toContain("Confidential metric 42%");
+    expect(coachMessage).not.toContain("<story>");
   });
 
   it("marks the assessment failed when Anthropic rejects the key", async () => {

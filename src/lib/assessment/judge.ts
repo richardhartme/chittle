@@ -36,6 +36,14 @@ export type JudgeTargetRole = {
   roleBrief: RoleBrief | null;
 };
 
+export type JudgeStory = {
+  title: string;
+  situation: string;
+  task: string;
+  action: string;
+  result: string;
+};
+
 export type JudgeInput = {
   topic: string;
   category: string;
@@ -49,6 +57,8 @@ export type JudgeInput = {
   targetRole?: JudgeTargetRole | null;
   /** Optional Speaker Profile (Resume / Background) for career context. */
   resumeText?: string | null;
+  /** Optional Story Bank entry attached to the recording, used to judge question-framing adaptation. */
+  story?: JudgeStory | null;
 };
 
 const scoringFormat = betaZodOutputFormat(scoringSchema);
@@ -62,7 +72,7 @@ const rubric = (["substance", "structure", "conciseness", "confidence"] as const
   })
   .join("\n\n");
 
-const SCORING_PROMPT = `You are an interview coach assessing a recording of someone answering an interview question. You receive the transcript, the question (topic), its category and the framework answers in that category are judged against, metrics measured from the transcript's word timings and recognition confidence, and optionally a Target Role (with its Role Brief or job description) and Speaker Profile (resume/background).
+const SCORING_PROMPT = `You are an interview coach assessing a recording of someone answering an interview question. You receive the transcript, the question (topic), its category and the framework answers in that category are judged against, metrics measured from the transcript's word timings and recognition confidence, and optionally a Target Role (with its Role Brief or job description), Speaker Profile (resume/background), and attached Story (title and core S/T/A/R notes).
 
 Score the judged dimensions against this rubric, giving each sub-score a whole number from 0 to its maximum:
 
@@ -71,6 +81,7 @@ ${rubric}
 Judge ${DIMENSIONS.substance.name}:
 - When <target_role> is provided, calibrate Specificity & ownership, Measurable impact, and Role & question fit to that role's seniority level, priority competencies and bar notes (or its job description when no Role Brief is present). Use <speaker_profile> when present to understand their background without crediting facts they did not state in the transcript.
 - When no <target_role> is provided, evaluate general interview substance: concrete personal ownership, measurable outcomes, and direct fit for the question asked.
+- When <story> is provided, evaluate how well the speaker framed and adapted that Story to answer the specific question in <topic>. Reflect this in Role & question fit and your written feedback: flag canned or off-angle recitation, or key metrics and details from their Story notes that they left out. Never credit facts from <story> that the speaker did not actually state in the transcript.
 
 Interviewer Bar Signal (barSignal and barRationale):
 - Give a calibrated hiring-panel signal: "exceeds_bar", "meets_bar", or "below_bar", anchored to the Target Role's seniority bar when <target_role> is provided, or to a strong general interview bar when no Target Role is attached.
@@ -159,13 +170,23 @@ function speakerProfileSection(resumeText: string | null | undefined): string {
   return `<speaker_profile>\n${trimmed}\n</speaker_profile>\n`;
 }
 
+function storySection(story: JudgeStory | null | undefined): string {
+  if (!story) return "";
+  const lines = [`Title: ${story.title}`];
+  if (story.situation.trim()) lines.push(`Situation: ${story.situation.trim()}`);
+  if (story.task.trim()) lines.push(`Task: ${story.task.trim()}`);
+  if (story.action.trim()) lines.push(`Action: ${story.action.trim()}`);
+  if (story.result.trim()) lines.push(`Result: ${story.result.trim()}`);
+  return `<story>\n${lines.join("\n")}\n</story>\n`;
+}
+
 function scoringMessage(input: JudgeInput): string {
   return `${frameworkSection(input)}
 <duration>${formatDuration(Math.round(input.durationSeconds))}</duration>
 <measured>
 ${metrics(input.measured)}
 </measured>
-${targetRoleSection(input.targetRole)}${speakerProfileSection(input.resumeText)}${focusVotesSection(input.focusVotes)}<transcript>
+${targetRoleSection(input.targetRole)}${speakerProfileSection(input.resumeText)}${storySection(input.story)}${focusVotesSection(input.focusVotes)}<transcript>
 ${input.transcript}
 </transcript>`;
 }
@@ -173,7 +194,7 @@ ${input.transcript}
 function coachMessage(input: JudgeInput): string {
   const framework = FRAMEWORKS[input.framework];
   return `${frameworkSection(input)}
-<transcript>
+${storySection(input.story)}<transcript>
 ${input.transcript}
 </transcript>
 Write the ideal version in ${framework.name}, with one entry for each step, in this order: ${framework.steps.map((step) => step.label).join(", ")}.`;

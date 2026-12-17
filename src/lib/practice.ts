@@ -19,6 +19,14 @@ export type TopicSummary = { id: string; text: string };
 /** The part of a story the practice pages show and pass around. */
 export type StorySummary = { id: string; title: string };
 
+/** An attached Story with its core S/T/A/R bullets for the record screen's cue card. */
+export type StoryCueCard = StorySummary & {
+  situation: string;
+  task: string;
+  action: string;
+  result: string;
+};
+
 /** The part of a Target Role the practice pages show and pass around. */
 export type TargetRoleSummary = { id: string; title: string; company: string | null };
 

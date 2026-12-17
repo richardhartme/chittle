@@ -145,11 +145,63 @@ describe("buildScoringRequest", () => {
     expect(message).toContain("Own core billing services and mentor mid-level engineers.");
   });
 
-  it("omits target_role and speaker_profile when neither is attached", () => {
+  it("omits target_role, speaker_profile and story when none are attached", () => {
     const message = userMessage(buildScoringRequest(input()));
 
     expect(message).not.toContain("<target_role>");
     expect(message).not.toContain("<speaker_profile>");
+    expect(message).not.toContain("<story>");
+  });
+
+  it("includes the attached Story's title and core S/T/A/R bullets and instructs Claude to evaluate framing adaptation", () => {
+    const req = buildScoringRequest(
+      input({
+        story: {
+          title: "Zero-downtime billing migration",
+          situation: "Legacy monolith handled 20k invoices/day with frequent outages.",
+          task: "Migrate to event-driven billing with zero customer downtime.",
+          action: "Ran dual-writes with automated parity checks across 3 sprints.",
+          result: "Cut billing incidents by 95% and saved £180k/year.",
+        },
+      }),
+    );
+    const message = userMessage(req);
+    const system = systemPrompt(req);
+
+    expect(message).toContain("<story>");
+    expect(message).toContain("Title: Zero-downtime billing migration");
+    expect(message).toContain("Situation: Legacy monolith handled 20k invoices/day with frequent outages.");
+    expect(message).toContain("Task: Migrate to event-driven billing with zero customer downtime.");
+    expect(message).toContain("Action: Ran dual-writes with automated parity checks across 3 sprints.");
+    expect(message).toContain("Result: Cut billing incidents by 95% and saved £180k/year.");
+    expect(system).toMatch(/<story>/);
+    expect(system).toMatch(/Role & question fit/i);
+    expect(system).toMatch(/framed and adapted/i);
+  });
+
+  it("omits blank S/T/A/R sections when an attached Story has partial notes", () => {
+    const message = userMessage(
+      buildScoringRequest(
+        input({
+          story: {
+            title: "Caching redesign",
+            situation: "Checkout p99 spiked during flash sales.",
+            task: "   ",
+            action: "",
+            result: "Dropped p99 latency by 62%.",
+          },
+        }),
+      ),
+    );
+
+    const section = message.match(/<story>\n([\s\S]*?)\n<\/story>/)?.[1];
+    expect(section).toBe(
+      [
+        "Title: Caching redesign",
+        "Situation: Checkout p99 spiked during flash sales.",
+        "Result: Dropped p99 latency by 62%.",
+      ].join("\n"),
+    );
   });
 
   it("gives Claude the speaker's recent focus votes, grouped up and down, newest first", () => {
@@ -204,6 +256,27 @@ describe("buildCoachRequest", () => {
     expect(message).toContain("Interview");
     expect(message).toContain("STAR");
     expect(message).toContain("Um, so I led the migration. We finished two weeks early.");
+    expect(message).not.toContain("<story>");
+  });
+
+  it("includes the attached Story in coach insights when present", () => {
+    const message = userMessage(
+      buildCoachRequest(
+        input({
+          story: {
+            title: "Zero-downtime billing migration",
+            situation: "Legacy monolith outages.",
+            task: "Migrate without downtime.",
+            action: "Dual-write parity checks.",
+            result: "95% fewer incidents.",
+          },
+        }),
+      ),
+    );
+
+    expect(message).toContain("<story>");
+    expect(message).toContain("Title: Zero-downtime billing migration");
+    expect(message).toContain("Result: 95% fewer incidents.");
   });
 
   it("asks for the ideal version with one entry for each of the framework's steps, in order", () => {
