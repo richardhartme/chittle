@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assessments, recordings, topics, transcripts } from "@/db/schema";
 import { SCORING_VERSION } from "@/lib/assessment/version";
 import { signIn } from "@/test/auth";
-import { createCategory, createCustomTopic, createTopic, createUser, db, resetDb } from "@/test/db";
+import { createCategory, createCustomTopic, createStory, createTopic, createUser, db, resetDb } from "@/test/db";
 import { saveTestKeys } from "@/test/keys";
 import { afterSettled, resetNextMocks } from "@/test/next";
 import { withTempStorage } from "@/test/storage";
@@ -85,6 +85,7 @@ describe("POST /api/recordings", () => {
         id,
         userId: user.id,
         topicId,
+        storyId: null,
         mimeType: "video/webm",
         sizeBytes: "video-bytes".length,
         durationSeconds: 42,
@@ -198,6 +199,49 @@ describe("POST /api/recordings", () => {
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({ error: "That topic doesn't exist." });
       expect(await filesStored()).toHaveLength(0);
+    });
+
+    it("links the recording to the speaker's own story when storyId is given", async () => {
+      const user = await signIn();
+      const story = await createStory(user.id, { title: "Zero-downtime migration" });
+
+      const res = await upload("x", { query: { storyId: story.id } });
+
+      expect(res.status).toBe(201);
+      expect((await db.select().from(recordings))[0].storyId).toBe(story.id);
+    });
+
+    it("rejects a non-uuid storyId before storing anything", async () => {
+      await signIn();
+
+      const res = await upload("x", { query: { storyId: "not-a-uuid" } });
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "The recording's details are invalid." });
+      expect(await filesStored()).toHaveLength(0);
+    });
+
+    it("rejects an unknown storyId before storing anything", async () => {
+      await signIn();
+
+      const res = await upload("x", { query: { storyId: "00000000-0000-4000-8000-000000000000" } });
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "That story doesn't exist." });
+      expect(await filesStored()).toHaveLength(0);
+    });
+
+    it("rejects another user's storyId as unknown, before storing anything", async () => {
+      await signIn("speaker@example.com");
+      const other = await createUser("other@example.com");
+      const theirs = await createStory(other.id, { title: "Other user's story" });
+
+      const res = await upload("x", { query: { storyId: theirs.id } });
+
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "That story doesn't exist." });
+      expect(await filesStored()).toHaveLength(0);
+      expect(await db.select().from(recordings)).toHaveLength(0);
     });
 
     it("removes the stored file if saving the row fails", async () => {

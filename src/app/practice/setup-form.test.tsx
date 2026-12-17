@@ -489,3 +489,42 @@ describe("coming back from the record page", () => {
     expect(speakTime("2 min")).toHaveAttribute("aria-pressed", "false");
   });
 });
+
+describe("attaching a story", () => {
+  const stories = [
+    { id: "s1", title: "Zero-downtime billing migration" },
+    { id: "s2", title: "Resolving an architecture deadlock" },
+  ];
+
+  it("hides the story picker when the speaker has no stories", () => {
+    render(<SetupForm categories={categories} stories={[]} />);
+    expect(screen.queryByLabelText(/Story/)).not.toBeInTheDocument();
+  });
+
+  it("lets the speaker optionally attach a story and forwards it to the record page", async () => {
+    const user = userEvent.setup();
+    render(<SetupForm categories={categories} stories={stories} />);
+    await getTopic(user);
+
+    const picker = screen.getByLabelText("Story (optional)");
+    expect(picker).toHaveValue("");
+    await user.selectOptions(picker, "s1");
+    await user.click(continueButton());
+
+    expect(window.location.pathname + window.location.search).toBe("/practice?topic=t1&speak=120&mode=video&story=s1");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&story=s1");
+  });
+
+  it("prefills an initial storyId and lets the speaker clear it back to none", async () => {
+    const user = userEvent.setup();
+    render(<SetupForm categories={categories} stories={stories} initial={{ topic: topicOne, storyId: "s2" }} />);
+
+    const picker = screen.getByLabelText("Story (optional)");
+    expect(picker).toHaveValue("s2");
+
+    await user.selectOptions(picker, "");
+    await user.click(continueButton());
+
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video");
+  });
+});

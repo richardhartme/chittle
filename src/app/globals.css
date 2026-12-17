@@ -2257,6 +2257,34 @@ html:has(dialog.drawer[open]) {
   margin: 0;
 }
 
+.story-actions {
+  align-items: center;
+}
+
+.story-actions form {
+  margin: 0;
+}
+
+.story-take-summary {
+  margin: 0;
+}
+
+.story-score-progression {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.story-score-trail {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .recording-list .card,
   .story-list .card,

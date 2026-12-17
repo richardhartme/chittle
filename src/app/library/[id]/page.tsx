@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { assessRecording } from "@/app/actions";
 import { db } from "@/db";
-import { assessments, type Recording, recordings, topics, transcripts } from "@/db/schema";
+import { assessments, type Recording, recordings, stories, topics, transcripts } from "@/db/schema";
 import { DIMENSION_KEYS, type DimensionKey } from "@/lib/assessment/dimensions";
 import { previousAttempt } from "@/lib/assessment/previous-attempt";
 import {
@@ -48,18 +48,20 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
       .select({
         recording: recordings,
         topic: topics.text,
+        story: { id: stories.id, title: stories.title },
         assessment: assessmentStateColumns,
         scoringVersion: assessments.scoringVersion,
       })
       .from(recordings)
       .innerJoin(topics, eq(topics.id, recordings.topicId))
+      .leftJoin(stories, and(eq(stories.id, recordings.storyId), eq(stories.userId, user.id)))
       .leftJoin(assessments, eq(assessments.recordingId, recordings.id))
       .where(and(eq(recordings.id, id), eq(recordings.userId, user.id))),
     hasProviderKeys(user.id),
   ]);
   if (!row) notFound();
 
-  const { recording, topic } = row;
+  const { recording, topic, story } = row;
   const assessment = toAssessmentState(row.assessment);
   const mode = recordingMode(recording.mimeType);
   const src = `/api/recordings/${recording.id}/file`;
@@ -72,6 +74,12 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
       <h1>{topic}</h1>
       <p className="muted">
         {formatDate(recording.createdAt)} · {formatDuration(recording.durationSeconds)}
+        {story && (
+          <>
+            {" "}
+            · Story: <Link href={`/stories/${story.id}`}>{story.title}</Link>
+          </>
+        )}
       </p>
       {/* A retake: its results compare against this one. */}
       <p>

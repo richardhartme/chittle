@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { categories } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
 import { parseSetup } from "@/lib/practice";
+import { getStory, listStories } from "@/lib/stories";
 import { findTopic } from "@/lib/topics/next-topic";
 
 import { type InitialSetup, SetupForm } from "./setup-form";
@@ -20,12 +21,15 @@ export default function PracticePage({ searchParams }: PageProps<"/practice">) {
 async function Practice({ searchParams }: Pick<PageProps<"/practice">, "searchParams">) {
   const user = await requireUser();
   // Coming back from the record page carries the setup in the query, so the form starts from it.
-  const { topicId, speakSeconds, mode } = parseSetup(await searchParams);
+  const { topicId, speakSeconds, mode, storyId } = parseSetup(await searchParams);
 
-  const [rows, topic] = await Promise.all([
+  const [rows, topic, userStories, initialStory] = await Promise.all([
     db.select({ slug: categories.slug, name: categories.name }).from(categories).orderBy(asc(categories.name)),
     // Another user's custom topic is treated as unknown, so the form starts empty.
     topicId ? findTopic(user.id, topicId) : null,
+    listStories(user.id),
+    // Another user's story is treated as unknown, so it is never preselected.
+    storyId ? getStory(user.id, storyId) : null,
   ]);
 
   const initial: InitialSetup = {
@@ -33,14 +37,22 @@ async function Practice({ searchParams }: Pick<PageProps<"/practice">, "searchPa
     topic: topic ? { id: topic.id, text: topic.text } : undefined,
     speakSeconds,
     mode,
+    storyId: initialStory?.id,
   };
+
+  const stories = userStories.map((story) => ({ id: story.id, title: story.title }));
 
   return (
     <>
       <h1>Practise</h1>
       <p className="muted">Choose an interview category and question, then record your answer.</p>
       {/* Keyed so a different setup in the URL starts the form afresh rather than reusing a hidden one. */}
-      <SetupForm key={`${topicId}-${speakSeconds}-${mode}`} categories={rows} initial={initial} />
+      <SetupForm
+        key={`${topicId}-${speakSeconds}-${mode}-${initialStory?.id ?? ""}`}
+        categories={rows}
+        stories={stories}
+        initial={initial}
+      />
     </>
   );
 }
