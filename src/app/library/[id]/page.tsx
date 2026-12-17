@@ -30,6 +30,7 @@ import { DimensionCards } from "./dimension-cards";
 import { FollowUpQuestionsCard } from "./follow-up-questions";
 import { OverallResult } from "./overall-result";
 import { ReassessPanel } from "./reassess-panel";
+import { SaveToStoryBank } from "./save-to-story-bank";
 import { ScoreComposition } from "./score-composition";
 
 export default function RecordingPage({ params }: PageProps<"/library/[id]">) {
@@ -83,17 +84,14 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
       <p className="muted">
         {targetRole && <span className="tag">{targetRole}</span>}
         {formatDate(recording.createdAt)} · {formatDuration(recording.durationSeconds)}
-        {story && (
-          <>
-            {" "}
-            · Story: <Link href={`/stories/${story.id}`}>{story.title}</Link>
-          </>
-        )}
       </p>
       {/* A retake: its results compare against this one. */}
-      <p>
-        <Link href={practiceAgainHref(recording)}>Practise this topic again</Link>
-      </p>
+      <div className="row">
+        <Link href={practiceAgainHref(recording)} className="button">
+          Practise this topic again
+        </Link>
+        <SaveToStoryBank recordingId={recording.id} story={story} />
+      </div>
 
       {mode === "audio" ? (
         <AudioPlayer src={src} durationSeconds={recording.durationSeconds} />

@@ -12,10 +12,14 @@ import {
   findOrCreateRehearsalTopic,
   getStory,
   parseStoryFormData,
+  prepareStoryDraft,
+  promoteRecordingToStory,
   updateStory,
+  type StoryInput,
 } from "@/lib/stories";
 
 export type StoryFormState = { error?: string; saved?: boolean } | undefined;
+export type StoryDraftActionResult = { draft: StoryInput } | { error: string };
 
 export async function createStoryAction(_prev: StoryFormState, formData: FormData): Promise<StoryFormState> {
   const user = await requireUser();
@@ -71,4 +75,49 @@ export async function rehearseStoryAction(formData: FormData) {
       storyId: story.id,
     }),
   );
+}
+
+/**
+ * Prepares a pre-filled Story draft from an owned, unlinked recording's assessment ideal version
+ * (or transcript fallback) for the speaker to review and edit before saving.
+ */
+export async function prepareStoryDraftAction(recordingId: string): Promise<StoryDraftActionResult> {
+  const user = await requireUser();
+  const id = z.uuid().safeParse(recordingId);
+  if (!id.success) return { error: "Recording not found." };
+
+  const outcome = await prepareStoryDraft(user.id, id.data);
+  if (!outcome.ok) {
+    return {
+      error:
+        outcome.reason === "already_linked" ? "This recording is already linked to a story." : "Recording not found.",
+    };
+  }
+  return { draft: outcome.draft };
+}
+
+/**
+ * Creates a new Story from the speaker's reviewed draft, links the owned unlinked recording to it,
+ * and redirects to the new Story's detail page.
+ */
+export async function promoteRecordingToStoryAction(
+  _prev: StoryFormState,
+  formData: FormData,
+): Promise<StoryFormState> {
+  const user = await requireUser();
+  const recordingId = z.uuid().safeParse(formData.get("recordingId"));
+  if (!recordingId.success) return { error: "Recording not found." };
+
+  const parsed = parseStoryFormData(formData);
+  if (!parsed.success) return { error: parsed.error };
+
+  const outcome = await promoteRecordingToStory(user.id, recordingId.data, parsed.data);
+  if (!outcome.ok) {
+    return {
+      error:
+        outcome.reason === "already_linked" ? "This recording is already linked to a story." : "Recording not found.",
+    };
+  }
+
+  redirect(`/stories/${outcome.story.id}`);
 }

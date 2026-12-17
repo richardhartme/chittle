@@ -1,12 +1,32 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { recordings, stories, topics } from "@/db/schema";
+import { assessments, recordings, stories, topics } from "@/db/schema";
+import type { AssessmentResult } from "@/lib/assessment/result";
+import { isCompetencyId } from "@/lib/competencies";
+import { getStoryTakeHistory } from "@/lib/stories";
 import { signIn } from "@/test/auth";
-import { createCategory, createRecording, createStory, createTopic, createUser, db, resetDb } from "@/test/db";
+import {
+  createAssessedRecording,
+  createCategory,
+  createRecording,
+  createStory,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
+import { judgementFixture } from "@/test/judgement";
 import { redirectedTo, refresh, resetNextMocks } from "@/test/next";
 
-import { createStoryAction, deleteStoryAction, rehearseStoryAction, updateStoryAction } from "./actions";
+import {
+  createStoryAction,
+  deleteStoryAction,
+  prepareStoryDraftAction,
+  promoteRecordingToStoryAction,
+  rehearseStoryAction,
+  updateStoryAction,
+} from "./actions";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
@@ -298,5 +318,191 @@ describe("rehearseStoryAction", () => {
     expect(await redirectedTo(() => rehearseStoryAction(form({ storyId: story.id })))).toBe("/stories");
     expect(await redirectedTo(() => rehearseStoryAction(form({ storyId: "not-a-uuid" })))).toBe("/stories");
     expect(await db.select().from(topics)).toHaveLength(0);
+  });
+});
+
+describe("prepareStoryDraftAction", () => {
+  it("redirects signed-out speakers to /login", async () => {
+    const owner = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a time you led a migration.");
+    const rec = await createRecording(owner.id, topic.id);
+
+    expect(await redirectedTo(() => prepareStoryDraftAction(rec.id))).toBe("/login");
+  });
+
+  it("pre-fills title, S/T/A/R bullets, and valid competency tags from an owned unlinked recording", async () => {
+    const user = await signIn();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a time you handled a major production incident.");
+    const rec = await createAssessedRecording(user.id, topic.id);
+
+    await db
+      .update(assessments)
+      .set({
+        result: {
+          judged: {
+            ...judgementFixture(),
+            coachInsights: {
+              ...judgementFixture().coachInsights,
+              idealVersion: [
+                { step: "Situation", text: "Checkout timed out during Black Friday traffic." },
+                { step: "Task", text: "I was incident commander responsible for restoring payments." },
+                { step: "Action", text: "I rolled back the cache change and added circuit breakers." },
+                { step: "Result", text: "Restored 99.99% availability in 14 minutes." },
+              ],
+            },
+          },
+        } as unknown as AssessmentResult,
+      })
+      .where(eq(assessments.recordingId, rec.id));
+
+    const result = await prepareStoryDraftAction(rec.id);
+    expect("draft" in result).toBe(true);
+    if (!("draft" in result)) return;
+
+    expect(result.draft.title).toBe("Handled a major production incident");
+    expect(result.draft.situation).toContain("Checkout timed out");
+    expect(result.draft.task).toContain("incident commander");
+    expect(result.draft.action).toContain("rolled back the cache change");
+    expect(result.draft.result).toContain("99.99% availability");
+    expect(result.draft.competencies.length).toBeGreaterThan(0);
+    expect(result.draft.competencies.every((id) => isCompetencyId(id))).toBe(true);
+  });
+
+  it("rejects another user's recording, invalid IDs, and already-linked recordings", async () => {
+    const owner = await createUser("owner@example.com");
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a project.");
+    const ownerRec = await createRecording(owner.id, topic.id);
+
+    const speaker = await signIn("speaker@example.com");
+    const existingStory = await createStory(speaker.id, { title: "Existing" });
+    const linkedRec = await createRecording(speaker.id, topic.id, { storyId: existingStory.id });
+
+    expect(await prepareStoryDraftAction(ownerRec.id)).toEqual({ error: "Recording not found." });
+    expect(await prepareStoryDraftAction("not-a-uuid")).toEqual({ error: "Recording not found." });
+    expect(await prepareStoryDraftAction(linkedRec.id)).toEqual({
+      error: "This recording is already linked to a story.",
+    });
+  });
+});
+
+describe("promoteRecordingToStoryAction", () => {
+  it("redirects signed-out speakers to /login without creating a story", async () => {
+    const owner = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a project.");
+    const rec = await createRecording(owner.id, topic.id);
+
+    expect(
+      await redirectedTo(() =>
+        promoteRecordingToStoryAction(undefined, form({ recordingId: rec.id, title: "My story" })),
+      ),
+    ).toBe("/login");
+    expect(await db.select().from(stories)).toHaveLength(0);
+  });
+
+  it("creates the story from edited draft fields, links the recording, and redirects to the story detail page", async () => {
+    const user = await signIn();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a time you resolved a disagreement.");
+    const rec = await createAssessedRecording(user.id, topic.id, { totalScore: 790 });
+
+    const target = await redirectedTo(() =>
+      promoteRecordingToStoryAction(
+        undefined,
+        form({
+          recordingId: rec.id,
+          title: "Unblocking the API contract disagreement",
+          situation: "- Two squads blocked on v2 payload shape",
+          task: "- Reach agreement before sprint start",
+          action: "- Facilitated a 45-minute RFC review with concrete benchmarks",
+          result: "- Shipped v2 on time and cut integration bugs by half",
+          competencies: ["conflict", "collaboration"],
+          readiness: "practising",
+        }),
+      ),
+    );
+
+    const createdStories = await db.select().from(stories).where(eq(stories.userId, user.id));
+    expect(createdStories).toHaveLength(1);
+    const story = createdStories[0];
+    expect(target).toBe(`/stories/${story.id}`);
+    expect(story).toMatchObject({
+      title: "Unblocking the API contract disagreement",
+      situation: "- Two squads blocked on v2 payload shape",
+      task: "- Reach agreement before sprint start",
+      action: "- Facilitated a 45-minute RFC review with concrete benchmarks",
+      result: "- Shipped v2 on time and cut integration bugs by half",
+      competencies: ["conflict", "collaboration"],
+      readiness: "practising",
+    });
+
+    const [linkedRec] = await db.select().from(recordings).where(eq(recordings.id, rec.id));
+    expect(linkedRec.storyId).toBe(story.id);
+
+    const history = await getStoryTakeHistory(user.id, story.id);
+    expect(history.takeCount).toBe(1);
+    expect(history.takes[0].id).toBe(rec.id);
+    expect(history.bestScore).toBe(790);
+  });
+
+  it("rejects invalid form data without creating a story or linking the recording", async () => {
+    const user = await signIn();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a project.");
+    const rec = await createRecording(user.id, topic.id);
+
+    expect(await promoteRecordingToStoryAction(undefined, form({ recordingId: rec.id, title: "   " }))).toEqual({
+      error: "Give your story a title.",
+    });
+
+    expect(
+      await promoteRecordingToStoryAction(
+        undefined,
+        form({ recordingId: rec.id, title: "Valid title", competencies: ["not_a_real_competency"] }),
+      ),
+    ).toEqual({ error: "Choose competencies from the list." });
+
+    expect(await db.select().from(stories)).toHaveLength(0);
+    const [untouched] = await db.select().from(recordings).where(eq(recordings.id, rec.id));
+    expect(untouched.storyId).toBeNull();
+  });
+
+  it("enforces ownership and prevents promoting another user's or already-linked recording", async () => {
+    const owner = await createUser("owner@example.com");
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a project.");
+    const ownerRec = await createRecording(owner.id, topic.id);
+
+    const attacker = await signIn("attacker@example.com");
+    const existingStory = await createStory(attacker.id, { title: "Already linked" });
+    const linkedRec = await createRecording(attacker.id, topic.id, { storyId: existingStory.id });
+
+    expect(
+      await promoteRecordingToStoryAction(
+        undefined,
+        form({ recordingId: ownerRec.id, title: "Hijacked story", competencies: ["ownership"] }),
+      ),
+    ).toEqual({ error: "Recording not found." });
+
+    expect(
+      await promoteRecordingToStoryAction(
+        undefined,
+        form({ recordingId: "bad-id", title: "Bad ID story", competencies: ["ownership"] }),
+      ),
+    ).toEqual({ error: "Recording not found." });
+
+    expect(
+      await promoteRecordingToStoryAction(
+        undefined,
+        form({ recordingId: linkedRec.id, title: "Duplicate", competencies: ["ownership"] }),
+      ),
+    ).toEqual({ error: "This recording is already linked to a story." });
+
+    expect(await db.select().from(stories)).toHaveLength(1);
+    const [untouchedOwnerRec] = await db.select().from(recordings).where(eq(recordings.id, ownerRec.id));
+    expect(untouchedOwnerRec.storyId).toBeNull();
   });
 });
