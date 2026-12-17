@@ -20,6 +20,7 @@ import { buildCompetencyCoverage, type CompetencyCoverageMatrix } from "./covera
 
 export * from "./constants";
 export * from "./coverage";
+export * from "./promote";
 
 /** Lists all Stories owned by a speaker, most recently updated first. */
 export async function listStories(userId: string): Promise<Story[]> {
