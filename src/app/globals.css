@@ -930,12 +930,18 @@ video {
 }
 
 .dimension-cards {
+  --columns: 3;
   list-style: none;
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 1rem;
+}
+
+/* Four-card groups ("What you said") sit in a balanced 2x2 grid rather than 3 + 1. */
+.dimension-cards:has(> :nth-child(4):last-child) {
+  --columns: 2;
 }
 
 .dimension-card {
@@ -1700,7 +1706,7 @@ html:has(dialog.drawer[open]) {
     display: none;
   }
 
-  /* Each group's three cards become full-width rows: icon and name on the left, the score with its
+  /* Each group's cards become full-width rows: icon and name on the left, the score with its
      change beneath on the right, then the chevron. */
   .dimension-cards {
     grid-template-columns: minmax(0, 1fr);
@@ -2106,12 +2112,18 @@ html:has(dialog.drawer[open]) {
 }
 
 .landing-dimensions {
+  --columns: 3;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 1rem;
+}
+
+/* Four-card groups ("What you said") sit in a balanced 2x2 grid rather than 3 + 1. */
+.landing-dimensions:has(> :nth-child(4):last-child) {
+  --columns: 2;
 }
 
 .landing-dimensions li {
@@ -2178,6 +2190,10 @@ html:has(dialog.drawer[open]) {
 
   .landing-note {
     margin-top: -2rem;
+  }
+
+  .landing-dimensions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
