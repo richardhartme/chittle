@@ -10,10 +10,19 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { SiteNav } from "./site-nav";
 
 describe("SiteNav", () => {
-  it("renders nothing when signed out", async () => {
+  it("links to the landing page's sections and sign-in when signed out", async () => {
     vi.mocked(getCurrentUser).mockResolvedValue(null);
-    const { container } = render(await SiteNav());
-    expect(container).toBeEmptyDOMElement();
+    render(await SiteNav());
+
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["How it works", "/#how-it-works"],
+      ["Scoring", "/#scoring"],
+      ["Questions", "/#questions"],
+      ["Sign in", "/login"],
+    ]);
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Theme: / })).toBeInTheDocument();
   });
 
   it("links to the interview-focused signed-in pages and offers the theme and sign-out", async () => {

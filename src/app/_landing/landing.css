@@ -1,0 +1,1133 @@
+/* The landing page's look: black ink, flat colour panels and outlined "paper" drawings. It's the first page
+   to have it, so the page re-points the app's colour roles and fonts here instead of changing them in :root.
+   :has() lets the shared header and footer follow. */
+body:has(.landing) {
+  --font-display: var(--font-landing);
+  --font-body: var(--font-landing);
+
+  --bg: light-dark(#ffffff, #14111b);
+  --surface: light-dark(#ffffff, #14111b);
+  --text: light-dark(#2f2a3a, #dcd7e6);
+  --heading: light-dark(#14111b, #faf8ff);
+  --ink: light-dark(#14111b, #faf8ff);
+  --muted: light-dark(#5f596c, #a8a1b8);
+  --border: light-dark(#d9d6e0, #3b3548);
+  --accent: var(--ink);
+  --accent-hover: light-dark(#14111b, #faf8ff);
+  --accent-text: light-dark(#ffffff, #14111b);
+  --lavender-soft: light-dark(#efeaff, #2c2540);
+
+  /* The panels keep their colours in both themes. */
+  --pop-lilac: #b8a4ff;
+  --pop-mint: #8ce0b4;
+  --pop-sun: #ffcb45;
+  --pop-coral: #ff9f92;
+  --pop-ink: #14111b;
+
+  --page: 1180px;
+}
+
+/* Shell */
+
+body:has(.landing) .site-header {
+  max-width: var(--page);
+  padding-block: 1.25rem;
+}
+
+body:has(.landing) .container {
+  max-width: none;
+  padding: 0;
+}
+
+body:has(.landing) .site-footer {
+  max-width: var(--page);
+  padding-block: 2rem 2.5rem;
+  text-align: start;
+}
+
+body:has(.landing) .nav-links a {
+  border-radius: 6px;
+}
+
+.landing {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5rem, 11vw, 9rem);
+  padding-bottom: 2rem;
+  overflow-x: clip;
+}
+
+.landing > * {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--page);
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+}
+
+.landing :is(h1, h2, h3, h4, ul, ol, dl, dd, blockquote) {
+  margin: 0;
+  padding: 0;
+}
+
+.landing :is(ul, ol) {
+  list-style: none;
+}
+
+.landing :is(h1, h2) {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.landing h2 {
+  font-size: clamp(2rem, 4.6vw, 3.25rem);
+}
+
+.landing [id] {
+  scroll-margin-top: 2rem;
+}
+
+.landing-small {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.landing-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.landing-intro h2 {
+  max-width: 18ch;
+}
+
+.landing-intro p {
+  max-width: 40rem;
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+/* Buttons */
+
+.landing .button {
+  padding: 0.8rem 1.4rem;
+  border-width: 2px;
+  border-radius: 6px;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+
+.landing .button:hover {
+  transform: translate(-2px, -2px);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--pop-lilac);
+}
+
+.landing .button.primary:hover {
+  background: var(--accent);
+}
+
+.landing .button:active {
+  transform: none;
+  box-shadow: none;
+}
+
+.landing .button.primary::after {
+  content: "→";
+  margin-inline-start: 0.6rem;
+}
+
+/* Drawings */
+
+.bubble {
+  display: block;
+  width: 100%;
+  color: var(--pop-ink);
+  overflow: visible;
+}
+
+.scribble {
+  position: absolute;
+  color: var(--pop-ink);
+  overflow: visible;
+}
+
+.scene {
+  color-scheme: light;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 25rem;
+  padding: 2rem;
+  border-radius: 10px;
+  overflow: hidden;
+  color: var(--pop-ink);
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.paper {
+  position: relative;
+  padding: 1.1rem 1.25rem;
+  border: 2px solid var(--pop-ink);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 6px 6px 0 var(--pop-ink);
+}
+
+.paper b {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.paper small {
+  color: #5f596c;
+  font-size: 0.85rem;
+}
+
+/* Hero */
+
+.landing-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.75rem;
+  padding-block: clamp(2.5rem, 7vw, 5.5rem) 0;
+  text-align: center;
+}
+
+.landing-hero h1 {
+  max-width: 12ch;
+  font-size: clamp(2.75rem, 7.4vw, 5.5rem);
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+}
+
+.hero-lead {
+  max-width: 34rem;
+  font-size: clamp(1.1rem, 1.8vw, 1.3rem);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.hero-categories {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.hero-categories p {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.hero-categories ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.75rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.hero-panel .bubble {
+  position: absolute;
+  width: var(--size);
+  top: var(--top);
+  animation: bob 6s ease-in-out infinite alternate;
+  animation-delay: var(--delay, 0s);
+}
+
+.hero-panel .bubble:nth-child(1) {
+  --size: 92px;
+  --top: 7%;
+  left: 9%;
+}
+
+.hero-panel .bubble:nth-child(2) {
+  --size: 148px;
+  --top: 31%;
+  --delay: -2s;
+  left: 1%;
+}
+
+.hero-panel .bubble:nth-child(3) {
+  --size: 112px;
+  --top: 66%;
+  --delay: -4s;
+  left: 10%;
+}
+
+.hero-panel .bubble:nth-child(4) {
+  --size: 152px;
+  --top: 6%;
+  --delay: -3s;
+  right: 2%;
+}
+
+.hero-panel .bubble:nth-child(5) {
+  --size: 96px;
+  --top: 41%;
+  --delay: -1s;
+  right: 10%;
+}
+
+.hero-panel .bubble:nth-child(6) {
+  --size: 124px;
+  --top: 66%;
+  --delay: -5s;
+  right: 2%;
+}
+
+@keyframes bob {
+  from {
+    transform: translateY(-6px) rotate(-2deg);
+  }
+  to {
+    transform: translateY(6px) rotate(2deg);
+  }
+}
+
+/* The marked-up sample answer */
+
+.landing-sample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.5rem;
+}
+
+.landing-sample > .landing-small {
+  margin-top: -1rem;
+  text-align: center;
+}
+
+.sample-window {
+  color-scheme: light;
+  width: 100%;
+  max-width: 1000px;
+  border: 2px solid var(--pop-ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--pop-ink);
+  box-shadow: 10px 10px 0 var(--pop-lilac);
+}
+
+.sample-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.5rem;
+  border-bottom: 2px solid var(--pop-ink);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+/* The three dots of Chittle's mark. */
+.sample-dots {
+  flex: none;
+  width: 42px;
+  height: 10px;
+  background:
+    radial-gradient(circle at 5px, var(--pop-ink) 4.5px, transparent 5px),
+    radial-gradient(circle at 21px, var(--pop-ink) 4.5px, transparent 5px),
+    radial-gradient(circle at 37px, var(--pop-sun) 4.5px, transparent 5px);
+}
+
+.sample-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+
+.sample-transcript {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem;
+}
+
+.sample-transcript blockquote {
+  font-size: clamp(1.2rem, 2.1vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.75;
+  letter-spacing: -0.01em;
+}
+
+.landing mark {
+  padding: 0.05em 0.3em;
+  background: none;
+  color: inherit;
+}
+
+/* Ringed by hand. */
+.landing mark.filler {
+  border: 2.5px solid #e4503d;
+  border-radius: 60% 45% 55% 50% / 55% 60% 45% 50%;
+}
+
+.landing mark.hedge {
+  background: var(--pop-sun);
+  border-radius: 3px;
+}
+
+.landing mark.padding {
+  padding-inline: 0;
+  text-decoration: line-through 3px #7a5cf0;
+}
+
+.sample-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.sample-scores {
+  padding: 2rem;
+  border-inline-start: 2px solid var(--pop-ink);
+}
+
+.sample-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-bottom: 1.25rem;
+  color: #5f596c;
+  font-weight: 600;
+}
+
+.sample-total strong {
+  color: var(--pop-ink);
+  font-size: 3.5rem;
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.bar-chip {
+  margin-inline-start: auto;
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  background: var(--pop-coral);
+  color: var(--pop-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.sample-scores ul {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.sample-scores li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sample-score {
+  color: #5f596c;
+  font-variant-numeric: tabular-nums;
+}
+
+.sample-track {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: #eceaf0;
+  overflow: hidden;
+}
+
+.sample-track span {
+  display: block;
+  height: 100%;
+  background: var(--dimension);
+}
+
+/* The four steps: text beside a colour panel, swapping sides. */
+
+.landing-steps {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4rem, 8vw, 7rem);
+}
+
+.landing-step {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 5rem);
+}
+
+.landing-step:nth-child(even) {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+
+.landing-step:nth-child(even) .scene {
+  order: -1;
+}
+
+.step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.step-text h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.step-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  font-size: 1.1rem;
+  letter-spacing: 0;
+}
+
+.step-lead {
+  color: var(--ink);
+  font-size: 1.25rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.step-text ul {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.step-text li {
+  display: flex;
+  gap: 0.75rem;
+  line-height: 1.5;
+}
+
+.step-text li svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--ink);
+}
+
+.step-text strong {
+  color: var(--ink);
+}
+
+.scene.prepare {
+  background: var(--pop-lilac);
+}
+
+.prepare-scribble {
+  top: 1.5rem;
+  right: 1.5rem;
+  width: 42%;
+}
+
+.brief {
+  justify-self: start;
+  align-self: start;
+  width: min(19rem, 88%);
+}
+
+.brief > b,
+.cue > b {
+  display: block;
+  font-size: 1.15rem;
+}
+
+.brief ul {
+  margin-top: 0.75rem;
+}
+
+.brief li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0;
+  border-top: 1.5px solid #e3e0ea;
+  font-weight: 600;
+}
+
+.brief i {
+  padding: 0.1rem 0.5rem;
+  border: 1.5px dashed var(--pop-ink);
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-style: normal;
+}
+
+.brief i.covered {
+  border-style: solid;
+  background: var(--pop-mint);
+}
+
+.cue {
+  justify-self: end;
+  align-self: end;
+  width: min(17.5rem, 88%);
+  margin-top: -1.5rem;
+  background: var(--pop-sun);
+  transform: rotate(-3deg);
+}
+
+.cue dl {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr;
+  gap: 0.35rem 0.25rem;
+  margin-top: 0.6rem;
+}
+
+.cue dt {
+  font-weight: 900;
+}
+
+.scene.record {
+  background: var(--pop-mint);
+  align-content: center;
+  gap: 0.5rem;
+}
+
+.record .bubble {
+  width: 150px;
+  justify-self: start;
+  margin-inline-start: 8%;
+}
+
+.record-scribble {
+  top: 2.5rem;
+  right: 2rem;
+  width: 40%;
+}
+
+.recorder {
+  width: min(27rem, 100%);
+}
+
+.waveform {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 92px;
+}
+
+.waveform span {
+  flex: 1;
+  height: var(--height);
+  border-radius: 3px;
+  background: #d5d1de;
+}
+
+.waveform .played {
+  background: var(--pop-ink);
+}
+
+.recorder-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.recorder-controls b {
+  font-size: 1.5rem;
+}
+
+.recorder-stop {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 2px solid var(--pop-ink);
+  border-radius: 50%;
+  background: var(--pop-coral);
+}
+
+.recorder-stop::after {
+  content: "";
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 2px;
+  background: var(--pop-ink);
+}
+
+.scene.tighten {
+  grid-template-columns: minmax(0, 1fr) clamp(2.5rem, 14%, 5rem) minmax(0, 1fr);
+  background: var(--pop-sun);
+}
+
+.order {
+  width: 100%;
+  padding: 1rem;
+}
+
+.order ol {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.order li {
+  padding: 0.6rem 0.7rem;
+  border-radius: 5px;
+  background: #efedf3;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.order .result {
+  background: var(--pop-coral);
+}
+
+.order-arrow {
+  width: 100%;
+}
+
+.scene.retake {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.75rem;
+  background: var(--pop-coral);
+}
+
+.retake-scribble {
+  right: 2rem;
+  bottom: 2rem;
+  width: 34%;
+}
+
+.attempts {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  width: 100%;
+  height: 19rem;
+}
+
+.attempt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 6rem;
+  text-align: center;
+}
+
+.attempt b {
+  font-size: 1.5rem;
+}
+
+.attempt-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  flex: none;
+  gap: 2px;
+  width: 100%;
+  /* To scale: 14rem would be a full score. */
+  height: calc(var(--share) * 14rem);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.attempt-bar span {
+  background: var(--dimension);
+}
+
+.follow-up {
+  align-self: start;
+  margin-top: 2rem;
+  border-end-start-radius: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.follow-up small {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 500;
+}
+
+/* A sentence before and after */
+
+.landing-rewrite {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 5rem);
+}
+
+.rewrite-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--pop-lilac);
+  overflow: hidden;
+}
+
+.rewrite-art .bubble {
+  width: 62%;
+}
+
+.rewrite-scribble {
+  right: -12%;
+  bottom: 4%;
+  width: 60%;
+}
+
+.rewrite-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.rewrite-before {
+  color: var(--muted);
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+
+.rewrite-before del {
+  text-decoration-thickness: 2px;
+}
+
+.rewrite-after {
+  color: var(--ink);
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.rewrite-after ins {
+  text-decoration: none;
+}
+
+/* Scoring */
+
+.landing-scoring {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+}
+
+.scoring-bar {
+  display: flex;
+  gap: 4px;
+  height: 4.5rem;
+}
+
+.scoring-bar span {
+  flex: var(--share) 1 0;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  background: var(--dimension);
+  color: light-dark(#fff, #14111b);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+/* White is too faint on this one's gold. */
+.scoring-bar .pace {
+  color: var(--pop-ink);
+}
+
+.scoring-bar span:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.scoring-bar span:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.scoring-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem clamp(2rem, 6vw, 5rem);
+}
+
+.scoring-groups h3 {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 0.9rem;
+  border-bottom: 2px solid var(--ink);
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.scoring-groups li {
+  display: flex;
+  gap: 1rem;
+  padding-block: 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.scoring-groups li > div {
+  flex: 1;
+}
+
+.scoring-groups .dimension-icon {
+  flex: none;
+  color: var(--dimension);
+}
+
+.scoring-groups h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.scoring-groups li p {
+  max-width: 26rem;
+  line-height: 1.5;
+}
+
+/* Common questions */
+
+.landing-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 3rem;
+}
+
+.landing-questions h2 {
+  text-align: center;
+}
+
+.questions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem clamp(2rem, 6vw, 5rem);
+}
+
+.questions-grid h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+/* Closing call to action */
+
+.landing .landing-cta {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: calc(100% - 3rem);
+  max-width: calc(var(--page) - 3rem);
+  padding-block: clamp(4rem, 9vw, 7rem);
+  border-radius: 10px;
+  background: var(--pop-coral);
+  color: var(--pop-ink);
+  text-align: center;
+  overflow: hidden;
+  /* The panel is light in both themes, so its heading and button are too. */
+  color-scheme: light;
+}
+
+.landing-cta h2 {
+  max-width: 14ch;
+  color: var(--pop-ink);
+}
+
+.landing-cta p {
+  font-size: 1.2rem;
+}
+
+.landing-cta .button.primary:hover {
+  box-shadow: 4px 4px 0 #fff;
+}
+
+.cta-scribble-end {
+  top: 1.5rem;
+  right: 1.5rem;
+  width: clamp(6rem, 22%, 15rem);
+}
+
+.cta-scribble-start {
+  bottom: 1rem;
+  left: -1.5rem;
+  width: clamp(7rem, 24%, 17rem);
+}
+
+/* No room beside the headline: the interview panel sits in a row above it. */
+@media (max-width: 1020px) {
+  .hero-panel {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 34rem;
+  }
+
+  .hero-panel .bubble {
+    position: static;
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+}
+
+@media (max-width: 800px) {
+  .sample-body,
+  .landing-step,
+  .landing-step:nth-child(even),
+  .landing-rewrite,
+  .scoring-groups,
+  .questions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Each step's text comes before its panel. */
+  .landing-step:nth-child(even) .scene {
+    order: 0;
+  }
+
+  .sample-scores {
+    border-inline-start: 0;
+    border-top: 2px solid var(--pop-ink);
+  }
+
+  .rewrite-art {
+    aspect-ratio: 16 / 9;
+  }
+
+  .rewrite-art .bubble {
+    width: 34%;
+  }
+
+  .rewrite-scribble {
+    width: 40%;
+  }
+}
+
+@media (max-width: 520px) {
+  .hero-panel .bubble:nth-child(n + 5) {
+    display: none;
+  }
+
+  .hero-actions .button {
+    width: 100%;
+  }
+
+  .hero-actions {
+    align-self: stretch;
+  }
+
+  .sample-window {
+    box-shadow: 6px 6px 0 var(--pop-lilac);
+  }
+
+  .sample-transcript,
+  .sample-scores {
+    padding: 1.25rem;
+  }
+
+  .sample-bar {
+    padding-inline: 1.25rem;
+  }
+
+  .scene {
+    padding: 1.25rem;
+  }
+
+  .scene.tighten {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .order-arrow {
+    width: 3.5rem;
+    margin-block: -0.75rem;
+    transform: rotate(90deg) scaleY(0.5);
+  }
+
+  .scene.retake {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .follow-up {
+    margin-top: 0;
+  }
+
+  /* No clear space for these at this size. */
+  .prepare-scribble,
+  .retake-scribble,
+  .cta-scribble-end {
+    display: none;
+  }
+
+  .cue {
+    margin-top: -0.5rem;
+  }
+
+  .record .bubble {
+    margin-inline-start: 0;
+  }
+
+  .record-scribble {
+    right: 1.25rem;
+    width: 36%;
+  }
+
+  .scoring-bar {
+    height: 3.25rem;
+    gap: 2px;
+  }
+
+  .scoring-bar span {
+    font-size: 0.85rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-panel .bubble {
+    animation: none;
+  }
+
+  .landing .button {
+    transition: none;
+  }
+
+  .landing .button:hover {
+    transform: none;
+  }
+}
