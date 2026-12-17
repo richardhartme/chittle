@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { User } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
-import { createStory, createUser, resetDb } from "@/test/db";
+import { createStory, createTargetRole, createUser, resetDb } from "@/test/db";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: vi.fn() }));
@@ -18,8 +18,10 @@ beforeEach(async () => {
   vi.mocked(requireUser).mockResolvedValue(user);
 });
 
-async function renderStoriesPage(): Promise<string> {
-  const { prelude } = await prerender(StoriesPage());
+async function renderStoriesPage(searchParams: Record<string, string | string[] | undefined> = {}): Promise<string> {
+  const { prelude } = await prerender(
+    StoriesPage({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) }),
+  );
   return new Response(prelude).text();
 }
 
@@ -54,5 +56,51 @@ describe("StoriesPage", () => {
     expect(html).toContain("Ownership &amp; Accountability");
     expect(html).toContain("User &amp; Business Impact");
     expect(html).not.toContain("Other speaker");
+  });
+
+  it("renders the Competency Coverage Matrix filtered by a Target Role query param with bar notes and gap actions", async () => {
+    const other = await createUser("other@example.com");
+    const otherRole = await createTargetRole(other.id, {
+      title: "Secret Director",
+      roleBrief: {
+        seniorityLevel: "Director",
+        competencies: [{ competencyId: "leadership", barNote: "Other user secret bar note" }],
+      },
+    });
+
+    const role = await createTargetRole(user.id, {
+      title: "Staff Engineer",
+      company: "Acme",
+      seniorityLevel: "Staff",
+      roleBrief: {
+        seniorityLevel: "Staff",
+        competencies: [
+          { competencyId: "ownership", barNote: "Owns multi-quarter cross-team delivery." },
+          { competencyId: "conflict", barNote: "Resolves principal-level architecture trade-offs." },
+        ],
+      },
+    });
+
+    await createStory(user.id, {
+      title: "Leading the billing rewrite",
+      competencies: ["ownership"],
+      readiness: "ready",
+    });
+
+    const html = await renderStoriesPage({ role: role.id });
+
+    expect(html).toContain("Competency Coverage Matrix");
+    expect(html).toContain("Owns multi-quarter cross-team delivery.");
+    expect(html).toContain("Resolves principal-level architecture trade-offs.");
+    expect(html).toContain("Leading the billing rewrite");
+    expect(html).toContain("Gap");
+    expect(html).toContain("/stories/new?competency=conflict");
+    expect(html).toContain(`/practice?role=${role.id}`);
+    expect(html).not.toContain("Secret Director");
+
+    // Passing another user's role ID does not leak their Role Brief.
+    const isolatedHtml = await renderStoriesPage({ role: otherRole.id });
+    expect(isolatedHtml).not.toContain("Other user secret bar note");
+    expect(isolatedHtml).not.toContain("Secret Director");
   });
 });

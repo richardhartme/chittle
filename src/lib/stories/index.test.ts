@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createUser, resetDb } from "@/test/db";
+import { createTargetRole, createUser, resetDb } from "@/test/db";
 
 import { parseStoryFormData } from "./constants";
 
-import { createStory, deleteStory, getStory, listStories, updateStory } from "./index";
+import { createStory, deleteStory, getStory, getStoryBankCoverage, listStories, updateStory } from "./index";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 
@@ -231,5 +231,118 @@ describe("stories store", () => {
     });
 
     expect((await listStories(user.id)).map((s) => s.id)).toEqual([first.id, second.id]);
+  });
+});
+
+describe("getStoryBankCoverage", () => {
+  it("returns all 10 core competencies when no Target Role is selected", async () => {
+    const user = await createUser();
+    const story = await createStory(user.id, {
+      title: "Leading post-mortem improvements",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: ["failure", "ownership"],
+      readiness: "ready",
+    });
+
+    const result = await getStoryBankCoverage(user.id);
+
+    expect(result.selectedRole).toBeNull();
+    expect(result.stories.map((s) => s.id)).toEqual([story.id]);
+    expect(result.matrix.totalCount).toBe(10);
+    expect(result.matrix.coveredCount).toBe(2);
+    expect(result.matrix.gapCount).toBe(8);
+    expect(result.matrix.rows.find((r) => r.competency.id === "failure")?.stories.map((s) => s.id)).toEqual([story.id]);
+    expect(result.matrix.rows.find((r) => r.competency.id === "conflict")?.isGap).toBe(true);
+  });
+
+  it("filters coverage by a speaker's Target Role Brief with bar notes and zero-story gaps", async () => {
+    const user = await createUser();
+    const role = await createTargetRole(user.id, {
+      title: "Staff Engineer",
+      company: "Acme",
+      seniorityLevel: "Staff",
+      roleBrief: {
+        seniorityLevel: "Staff",
+        summary: "Own cross-team architecture and execution.",
+        competencies: [
+          { competencyId: "ownership", barNote: "Takes accountability for multi-team outcomes." },
+          { competencyId: "ambiguity", barNote: "Turns unclear product bets into crisp roadmaps." },
+          { competencyId: "conflict", barNote: "Resolves principal-level technical disagreements." },
+        ],
+      },
+    });
+    const matchingStory = await createStory(user.id, {
+      title: "Zero-downtime database sharding",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: ["ownership", "technical_depth"],
+      readiness: "ready",
+    });
+
+    const result = await getStoryBankCoverage(user.id, role.id);
+
+    expect(result.selectedRole?.id).toBe(role.id);
+    expect(result.targetRoles.map((r) => r.id)).toEqual([role.id]);
+    expect(result.matrix.hasRoleBrief).toBe(true);
+    expect(result.matrix.totalCount).toBe(3);
+    expect(result.matrix.coveredCount).toBe(1);
+    expect(result.matrix.gapCount).toBe(2);
+
+    expect(result.matrix.rows[0]).toMatchObject({
+      competency: { id: "ownership" },
+      barNote: "Takes accountability for multi-team outcomes.",
+      isGap: false,
+    });
+    expect(result.matrix.rows[0].stories.map((s) => s.id)).toEqual([matchingStory.id]);
+    expect(result.matrix.rows[1]).toMatchObject({
+      competency: { id: "ambiguity" },
+      barNote: "Turns unclear product bets into crisp roadmaps.",
+      stories: [],
+      isGap: true,
+    });
+    expect(result.matrix.rows[2]).toMatchObject({
+      competency: { id: "conflict" },
+      barNote: "Resolves principal-level technical disagreements.",
+      stories: [],
+      isGap: true,
+    });
+  });
+
+  it("ignores another user's Target Role ID and invalid UUIDs without leaking data", async () => {
+    const alice = await createUser("alice@example.com");
+    const bob = await createUser("bob@example.com");
+
+    const bobsRole = await createTargetRole(bob.id, {
+      title: "VP Engineering",
+      roleBrief: {
+        seniorityLevel: "VP",
+        competencies: [{ competencyId: "leadership", barNote: "Secret VP bar note" }],
+      },
+    });
+    await createStory(bob.id, {
+      title: "Bob's private story",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: ["leadership"],
+      readiness: "ready",
+    });
+
+    const fromOtherRole = await getStoryBankCoverage(alice.id, bobsRole.id);
+    expect(fromOtherRole.selectedRole).toBeNull();
+    expect(fromOtherRole.targetRoles).toEqual([]);
+    expect(fromOtherRole.stories).toEqual([]);
+    expect(fromOtherRole.matrix.totalCount).toBe(10);
+    expect(fromOtherRole.matrix.rows.every((r) => r.barNote === null && r.isGap)).toBe(true);
+
+    const fromInvalidId = await getStoryBankCoverage(alice.id, "not-a-uuid");
+    expect(fromInvalidId.selectedRole).toBeNull();
+    expect(fromInvalidId.matrix.totalCount).toBe(10);
   });
 });

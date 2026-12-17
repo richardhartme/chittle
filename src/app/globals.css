@@ -2387,3 +2387,148 @@ html:has(dialog.drawer[open]) {
   max-height: 22rem;
   overflow-y: auto;
 }
+
+/* Competency Coverage Matrix */
+
+.coverage-section {
+  gap: 1rem;
+}
+
+.coverage-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.coverage-header h2 {
+  margin-bottom: 0.25rem;
+}
+
+.coverage-header .muted {
+  margin: 0;
+}
+
+.coverage-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: min(100%, 17rem);
+}
+
+.coverage-filter label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.coverage-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.coverage-summary p {
+  margin: 0;
+}
+
+.coverage-complete {
+  color: var(--positive);
+  font-weight: 600;
+}
+
+.coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0.9rem;
+}
+
+.coverage-row {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.coverage-row-gap {
+  border-color: var(--amber);
+  background: color-mix(in srgb, var(--amber-soft) 45%, var(--surface));
+}
+
+.coverage-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.coverage-row-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.coverage-gap-badge {
+  margin-right: 0;
+  background: var(--amber-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.coverage-covered-badge {
+  margin-right: 0;
+  background: var(--lavender-soft);
+  color: var(--ink);
+}
+
+.coverage-bar-note,
+.coverage-description {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.coverage-gap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: auto;
+  padding-top: 0.25rem;
+}
+
+.coverage-story-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.coverage-story-link {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--heading);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.coverage-story-link:hover {
+  border-color: var(--lavender);
+}
+
+.coverage-story-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
