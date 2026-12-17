@@ -78,6 +78,13 @@
       "when": 1797456748139,
       "tag": "0010_stories",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797457128297,
+      "tag": "0011_speaker_profile_and_target_roles",
+      "breakpoints": true
     }
   ]
 }

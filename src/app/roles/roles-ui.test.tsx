@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { TargetRole } from "@/db/schema";
+
+import { NewTargetRoleForm } from "./new-target-role-form";
+import { ProfileForm } from "./profile-form";
+import { TargetRoleCard } from "./target-role-card";
+
+const mockSaveProfile = vi.fn();
+const mockCreateTargetRole = vi.fn();
+const mockUpdateTargetRole = vi.fn();
+const mockReextractRoleBrief = vi.fn();
+const mockDeleteTargetRole = vi.fn();
+
+vi.mock("./actions", () => ({
+  saveProfileAction: (...args: unknown[]) => mockSaveProfile(...args),
+  createTargetRoleAction: (...args: unknown[]) => mockCreateTargetRole(...args),
+  updateTargetRoleAction: (...args: unknown[]) => mockUpdateTargetRole(...args),
+  reextractRoleBriefAction: (...args: unknown[]) => mockReextractRoleBrief(...args),
+  deleteTargetRoleAction: (...args: unknown[]) => mockDeleteTargetRole(...args),
+}));
+
+const sampleRole: TargetRole = {
+  id: "11111111-1111-4111-8111-111111111111",
+  userId: "22222222-2222-4222-8222-222222222222",
+  title: "Staff Platform Engineer",
+  company: "Acme Corp",
+  seniorityLevel: "Staff",
+  jobDescription: "Own reliability and architecture across four squads.",
+  roleBrief: {
+    seniorityLevel: "Staff",
+    summary: "Cross-squad technical leader owning architecture and reliability.",
+    competencies: [
+      { competencyId: "technical_depth", barNote: "Sets multi-quarter architecture with clear trade-offs." },
+      { competencyId: "ownership", barNote: "Takes end-to-end accountability across four squads." },
+    ],
+  },
+  createdAt: new Date("2026-01-01T00:00:00Z"),
+  updatedAt: new Date("2026-01-01T00:00:00Z"),
+};
+
+beforeEach(() => {
+  mockSaveProfile.mockReset().mockResolvedValue({ saved: true });
+  mockCreateTargetRole.mockReset().mockResolvedValue({ saved: true, roleId: sampleRole.id, extracted: true });
+  mockUpdateTargetRole.mockReset().mockResolvedValue({ saved: true, extracted: false });
+  mockReextractRoleBrief.mockReset().mockResolvedValue({ saved: true, extracted: true });
+  mockDeleteTargetRole.mockReset().mockResolvedValue(undefined);
+});
+
+afterEach(() => cleanup());
+
+describe("ProfileForm", () => {
+  it("renders existing resume text, submits updates, and shows saved feedback", async () => {
+    render(<ProfileForm initialResumeText="Senior engineer at Acme." />);
+
+    const textarea = screen.getByLabelText(/resume \/ background/i);
+    expect(textarea).toHaveValue("Senior engineer at Acme.");
+
+    fireEvent.change(textarea, { target: { value: "Staff engineer leading platform reliability." } });
+    fireEvent.click(screen.getByRole("button", { name: /save profile/i }));
+
+    await waitFor(() => expect(screen.getByText(/profile saved/i)).toBeInTheDocument());
+    const submitted = mockSaveProfile.mock.calls[0][1] as FormData;
+    expect(submitted.get("resumeText")).toBe("Staff engineer leading platform reliability.");
+  });
+});
+
+describe("NewTargetRoleForm", () => {
+  it("shows extraction CTA when an Anthropic key is configured", async () => {
+    render(<NewTargetRoleForm hasAnthropicKey={true} />);
+
+    expect(screen.getByRole("button", { name: /save & extract role brief/i })).toBeInTheDocument();
+    expect(screen.queryByText(/fill in the role brief manually/i)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/job title/i), { target: { value: "Staff Engineer" } });
+    fireEvent.change(screen.getByLabelText(/company/i), { target: { value: "Acme" } });
+    fireEvent.change(screen.getByLabelText(/seniority level/i), { target: { value: "Staff" } });
+    fireEvent.change(screen.getByLabelText(/job description/i), { target: { value: "Own platform architecture." } });
+    fireEvent.click(screen.getByRole("button", { name: /save & extract role brief/i }));
+
+    await waitFor(() => expect(mockCreateTargetRole).toHaveBeenCalledTimes(1));
+    const submitted = mockCreateTargetRole.mock.calls[0][1] as FormData;
+    expect(submitted.get("title")).toBe("Staff Engineer");
+    expect(submitted.get("company")).toBe("Acme");
+    expect(submitted.get("seniorityLevel")).toBe("Staff");
+    expect(submitted.get("jobDescription")).toBe("Own platform architecture.");
+  });
+
+  it("shows no-key guidance and plain Save button when no Anthropic key is saved", () => {
+    render(<NewTargetRoleForm hasAnthropicKey={false} />);
+
+    expect(screen.getByRole("button", { name: /^save target role$/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /account/i })).toHaveAttribute("href", "/account");
+  });
+
+  it("displays an extraction warning returned by the server action", async () => {
+    mockCreateTargetRole.mockResolvedValueOnce({
+      saved: true,
+      roleId: sampleRole.id,
+      extracted: false,
+      extractionError: "Saved the role, but couldn't extract the Role Brief.",
+    });
+
+    render(<NewTargetRoleForm hasAnthropicKey={true} />);
+    fireEvent.change(screen.getByLabelText(/job title/i), { target: { value: "Staff Engineer" } });
+    fireEvent.change(screen.getByLabelText(/seniority level/i), { target: { value: "Staff" } });
+    fireEvent.change(screen.getByLabelText(/job description/i), { target: { value: "Own platform architecture." } });
+    fireEvent.click(screen.getByRole("button", { name: /save & extract role brief/i }));
+
+    await waitFor(() =>
+      expect(screen.getByText(/saved the role, but couldn't extract the role brief/i)).toBeInTheDocument(),
+    );
+  });
+});
+
+describe("TargetRoleCard", () => {
+  it("renders the Role Brief competencies with shared taxonomy labels and bar notes", () => {
+    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+
+    expect(screen.getByText("Staff Platform Engineer")).toBeInTheDocument();
+    expect(screen.getByText("Acme Corp")).toBeInTheDocument();
+    expect(screen.getByText("Technical / Domain Depth")).toBeInTheDocument();
+    expect(screen.getByText("Sets multi-quarter architecture with clear trade-offs.")).toBeInTheDocument();
+    expect(screen.getByText("Ownership & Accountability")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /re-extract role brief/i })).toBeInTheDocument();
+  });
+
+  it("lets a speaker manually fill in a Role Brief when none exists (no Anthropic key)", async () => {
+    const roleWithoutBrief: TargetRole = { ...sampleRole, roleBrief: null };
+    render(<TargetRoleCard role={roleWithoutBrief} hasAnthropicKey={false} />);
+
+    expect(screen.getByText(/no role brief yet/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /re-extract/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /fill in role brief manually/i }));
+
+    // Select a competency from the shared taxonomy and enter a bar note
+    fireEvent.click(screen.getByRole("button", { name: /add ownership & accountability/i }));
+    const barNoteInput = screen.getByLabelText(/bar note for ownership & accountability/i);
+    fireEvent.change(barNoteInput, { target: { value: "Drives cross-team delivery without hand-holding." } });
+
+    fireEvent.click(screen.getByRole("button", { name: /save role brief/i }));
+
+    await waitFor(() => expect(mockUpdateTargetRole).toHaveBeenCalledTimes(1));
+    const submitted = mockUpdateTargetRole.mock.calls[0][1] as FormData;
+    expect(submitted.get("roleId")).toBe(sampleRole.id);
+    expect(JSON.parse(submitted.get("roleBrief") as string)).toEqual({
+      seniorityLevel: "Staff",
+      competencies: [{ competencyId: "ownership", barNote: "Drives cross-team delivery without hand-holding." }],
+    });
+  });
+
+  it("lets a speaker edit an extracted Role Brief's bar note and summary", async () => {
+    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /edit role brief/i }));
+    const noteInput = screen.getByLabelText(/bar note for technical \/ domain depth/i);
+    fireEvent.change(noteInput, { target: { value: "Designs resilient distributed systems." } });
+    fireEvent.click(screen.getByRole("button", { name: /save role brief/i }));
+
+    await waitFor(() => expect(mockUpdateTargetRole).toHaveBeenCalledTimes(1));
+    const submitted = mockUpdateTargetRole.mock.calls[0][1] as FormData;
+    const savedBrief = JSON.parse(submitted.get("roleBrief") as string);
+    expect(savedBrief.competencies[0]).toEqual({
+      competencyId: "technical_depth",
+      barNote: "Designs resilient distributed systems.",
+    });
+  });
+
+  it("lets a speaker edit role details and trigger re-extraction when an Anthropic key is present", async () => {
+    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
+    fireEvent.change(screen.getByLabelText(/job title/i), { target: { value: "Principal Platform Engineer" } });
+    fireEvent.click(screen.getByRole("button", { name: /save & re-extract role brief/i }));
+
+    await waitFor(() => expect(mockUpdateTargetRole).toHaveBeenCalledTimes(1));
+    const submitted = mockUpdateTargetRole.mock.calls[0][1] as FormData;
+    expect(submitted.get("title")).toBe("Principal Platform Engineer");
+    expect(submitted.get("reextract")).toBe("1");
+  });
+});
