@@ -28,10 +28,12 @@ type BubbleProps = {
   flip?: boolean;
   glasses?: boolean;
   raisedBrow?: boolean;
+  /** The outline's width, for drawing the bubble small. */
+  outline?: number;
 };
 
 /** One of the interview panel: Chittle's speech bubble with a face. */
-export function Bubble({ shape, mouth, fill, look = "right", flip, glasses, raisedBrow }: BubbleProps) {
+export function Bubble({ shape, mouth, fill, look = "right", flip, glasses, raisedBrow, outline = 3 }: BubbleProps) {
   const gaze = look === "right" ? 3 : -3;
   return (
     <svg className="bubble" viewBox="0 0 120 120" aria-hidden="true">
@@ -40,7 +42,7 @@ export function Bubble({ shape, mouth, fill, look = "right", flip, glasses, rais
         transform={flip ? "matrix(-1 0 0 1 120 0)" : undefined}
         style={{ fill }}
         stroke="currentColor"
-        strokeWidth="3"
+        strokeWidth={outline}
         strokeLinejoin="round"
       />
       <g fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
@@ -55,6 +57,15 @@ export function Bubble({ shape, mouth, fill, look = "right", flip, glasses, rais
         {MOUTHS[mouth]}
       </g>
     </svg>
+  );
+}
+
+/** Chittle's mark, beside its name in the header. `src/app/icon.svg` and the other icon files are the same drawing. */
+export function BrandMark() {
+  return (
+    <span className="brand-mark">
+      <Bubble shape="round" mouth="talking" fill="var(--pop-sun)" glasses outline={5} />
+    </span>
   );
 }
 

@@ -272,6 +272,9 @@ p {
 
 .brand-mark {
   flex: none;
+  width: 2.5rem;
+  /* The drawing has space around it, so this lines its edge up with the page and keeps the header's height. */
+  margin: -0.3rem -0.2rem -0.3rem -0.3rem;
 }
 
 .container {
