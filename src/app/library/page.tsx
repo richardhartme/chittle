@@ -41,7 +41,7 @@ async function Library() {
       <h1>Your recordings</h1>
       {rows.length === 0 ? (
         <p className="muted">
-          Nothing here yet. <Link href="/practice">Record your first one.</Link>
+          No interview recordings yet. <Link href="/practice">Practise your first question.</Link>
         </p>
       ) : (
         <ul className="recording-list">

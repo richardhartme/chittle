@@ -38,6 +38,7 @@ async function Practice({ searchParams }: Pick<PageProps<"/practice">, "searchPa
   return (
     <>
       <h1>Practise</h1>
+      <p className="muted">Choose an interview category and question, then record your answer.</p>
       {/* Keyed so a different setup in the URL starts the form afresh rather than reusing a hidden one. */}
       <SetupForm key={`${topicId}-${speakSeconds}-${mode}`} categories={rows} initial={initial} />
     </>

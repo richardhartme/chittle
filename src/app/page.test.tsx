@@ -37,10 +37,11 @@ describe("the dashboard", () => {
     expect(html).toContain("Your coach&#x27;s insight appears after two assessed practices.");
   });
 
-  it("leaves the coach's insight card out before the first recording", async () => {
+  it("leaves the coach's insight card out before the first recording and uses interview-focused copy", async () => {
     const html = await dashboard();
 
-    expect(html).toContain("Record your first practice");
+    expect(html).toContain("Interview progress");
+    expect(html).toContain("Record your first interview answer");
     expect(html).not.toContain("Coach&#x27;s insight");
   });
 });

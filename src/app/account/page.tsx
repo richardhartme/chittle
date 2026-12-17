@@ -29,7 +29,8 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
       <section className="card stack">
         <h2>Provider keys</h2>
         <p className="muted">
-          Chittle assesses your recordings with your own keys, so you pay the providers yourself. Create the keys in the{" "}
+          Chittle assesses your interview recordings and extracts Role Briefs with your own keys, so you pay the
+          providers yourself. Create the keys in the{" "}
           <a href={providerDetails.deepgram.keysUrl} target="_blank" rel="noreferrer">
             Deepgram console
           </a>{" "}
@@ -51,7 +52,9 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
 
       <form action={deleteAccount} className="card stack">
         <h2>Delete account</h2>
-        <p className="muted">This deletes your account, your recordings and their files. You can&apos;t undo it.</p>
+        <p className="muted">
+          This deletes your account, Target Roles, Story Bank, recordings and their files. You can&apos;t undo it.
+        </p>
         <label>
           Type your email address to confirm
           <input name="confirm" autoComplete="off" required />

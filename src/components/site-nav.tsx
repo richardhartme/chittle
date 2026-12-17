@@ -15,6 +15,7 @@ export async function SiteNav() {
       <Link href="/">Home</Link>
       <Link href="/practice">Practise</Link>
       <Link href="/stories">Stories</Link>
+      <Link href="/roles">Roles</Link>
       <Link href="/library">Library</Link>
       <Link href="/account">Account</Link>
       <form action={logout}>
