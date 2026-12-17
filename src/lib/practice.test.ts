@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSetup, practiceAgainHref, recordingMode, setupHref, targetRoleLabel } from "./practice";
+import { parseSetup, practiceAgainHref, recordingMode, setupHref, sortCategories, targetRoleLabel } from "./practice";
 
 const topicId = "6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f";
 const storyId = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
@@ -154,5 +154,27 @@ describe("targetRoleLabel", () => {
   it("returns just the title when company is null or blank", () => {
     expect(targetRoleLabel({ title: "Staff Engineer", company: null })).toBe("Staff Engineer");
     expect(targetRoleLabel({ title: "Staff Engineer", company: "   " })).toBe("Staff Engineer");
+  });
+});
+
+describe("sortCategories", () => {
+  it("orders interview categories as Intro & Pitch, Behavioural, Opinion / Case, Project / Technical Walkthrough", () => {
+    const sorted = sortCategories([
+      { slug: "project-walkthrough", name: "Project / Technical Walkthrough" },
+      { slug: "behavioural", name: "Behavioural" },
+      { slug: "opinion-case", name: "Opinion / Case" },
+      { slug: "intro-pitch", name: "Intro & Pitch" },
+    ]);
+    expect(sorted.map((c) => c.slug)).toEqual(["intro-pitch", "behavioural", "opinion-case", "project-walkthrough"]);
+  });
+
+  it("places any unrecognised categories alphabetically after the canonical four", () => {
+    const sorted = sortCategories([
+      { slug: "zebra", name: "Zebra" },
+      { slug: "alpha", name: "Alpha" },
+      { slug: "behavioural", name: "Behavioural" },
+      { slug: "intro-pitch", name: "Intro & Pitch" },
+    ]);
+    expect(sorted.map((c) => c.slug)).toEqual(["intro-pitch", "behavioural", "alpha", "zebra"]);
   });
 });

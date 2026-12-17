@@ -122,3 +122,15 @@ export function practiceAgainHref(recording: {
     targetRoleId: recording.targetRoleId ?? undefined,
   });
 }
+
+/** Display order for interview categories on the Practice setup page. */
+export const CATEGORY_DISPLAY_ORDER = ["intro-pitch", "behavioural", "opinion-case", "project-walkthrough"] as const;
+
+/** Sorts categories into the canonical interview flow order, with any unknown slugs alphabetically after. */
+export function sortCategories<T extends { slug: string; name: string }>(rows: readonly T[]): T[] {
+  const rank = (slug: string) => {
+    const idx = CATEGORY_DISPLAY_ORDER.indexOf(slug as (typeof CATEGORY_DISPLAY_ORDER)[number]);
+    return idx === -1 ? CATEGORY_DISPLAY_ORDER.length : idx;
+  };
+  return [...rows].sort((a, b) => rank(a.slug) - rank(b.slug) || a.name.localeCompare(b.name));
+}
