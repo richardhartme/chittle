@@ -41,10 +41,14 @@ describe("buildScoringRequest", () => {
   });
 
   it("uses the framework of the recording's category", () => {
-    const message = userMessage(buildScoringRequest(input({ category: "Storytelling", framework: "story_arc" })));
+    const message = userMessage(
+      buildScoringRequest(
+        input({ category: "Project / Technical Walkthrough", framework: "context_tradeoffs_outcome" }),
+      ),
+    );
 
-    expect(message).toContain("Story arc");
-    expect(message).toContain("Turning point");
+    expect(message).toContain("Context–Trade-offs–Outcome");
+    expect(message).toContain("Trade-offs");
     expect(message).not.toContain("STAR");
   });
 
@@ -140,11 +144,13 @@ describe("buildCoachRequest", () => {
 
   it("asks for the ideal version with one entry for each of the framework's steps, in order", () => {
     const star = userMessage(buildCoachRequest(input()));
-    const storyArc = userMessage(buildCoachRequest(input({ category: "Storytelling", framework: "story_arc" })));
+    const walkthrough = userMessage(
+      buildCoachRequest(input({ category: "Project / Technical Walkthrough", framework: "context_tradeoffs_outcome" })),
+    );
 
     expect(star).toMatch(/ideal version.*one entry for each step, in this order: Situation, Task, Action, Result\./i);
-    expect(storyArc).toMatch(
-      /ideal version.*one entry for each step, in this order: Setup, Conflict, Turning point, Resolution, Lesson\./i,
+    expect(walkthrough).toMatch(
+      /ideal version.*one entry for each step, in this order: Context, Trade-offs, Execution, Outcome\./i,
     );
   });
 

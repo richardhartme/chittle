@@ -7,7 +7,7 @@ const scores = { structure: 150, conciseness: 120, confidence: 80, pronunciation
 
 const assessment = (overrides: Partial<ProgressInsightAssessment> = {}): ProgressInsightAssessment => ({
   date: new Date(Date.UTC(2026, 10, 3, 9)),
-  category: "Interview",
+  category: "Behavioural",
   framework: "star",
   total: 640,
   scores,
@@ -20,8 +20,8 @@ const context = {
     assessment(),
     assessment({
       date: new Date(Date.UTC(2026, 10, 5, 9)),
-      category: "Storytelling",
-      framework: "story_arc",
+      category: "Project / Technical Walkthrough",
+      framework: "context_tradeoffs_outcome",
       total: 712,
       scores: { ...scores, structure: 210 },
       areasToImprove: ["Land the ending"],
@@ -55,8 +55,8 @@ describe("buildProgressInsightRequest", () => {
     const second = message.indexOf("5 Nov 2026");
     expect(first).toBeGreaterThanOrEqual(0);
     expect(second).toBeGreaterThan(first);
-    expect(message).toMatch(/3 Nov 2026.*Interview \(STAR\).*640\/1000/);
-    expect(message).toMatch(/5 Nov 2026.*Storytelling \(Story arc\).*712\/1000/);
+    expect(message).toMatch(/3 Nov 2026.*Behavioural \(STAR\).*640\/1000/);
+    expect(message).toMatch(/5 Nov 2026.*Project \/ Technical Walkthrough \(Context–Trade-offs–Outcome\).*712\/1000/);
     expect(message).toContain("Shape 150/250");
     expect(message).toContain("Shape 210/250");
     expect(message).toContain("Fluency 90/150");
