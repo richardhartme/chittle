@@ -2,11 +2,14 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
-import { stories, type Story } from "@/db/schema";
+import { stories, type Story, type TargetRole } from "@/db/schema";
+import { listTargetRoles } from "@/lib/roles";
 
 import { storyInputSchema, type StoryInput } from "./constants";
+import { buildCompetencyCoverage, type CompetencyCoverageMatrix } from "./coverage";
 
 export * from "./constants";
+export * from "./coverage";
 
 /** Lists all Stories owned by a speaker, most recently updated first. */
 export async function listStories(userId: string): Promise<Story[]> {
@@ -78,4 +81,32 @@ export async function deleteStory(userId: string, storyId: string): Promise<bool
     .where(and(eq(stories.id, storyId), eq(stories.userId, userId)))
     .returning({ id: stories.id });
   return deleted.length > 0;
+}
+
+export type StoryBankCoverage = {
+  stories: Story[];
+  targetRoles: TargetRole[];
+  selectedRole: TargetRole | null;
+  matrix: CompetencyCoverageMatrix;
+};
+
+/**
+ * Loads the speaker's Stories and Target Roles and computes the deterministic Competency Coverage
+ * Matrix for the selected Target Role (or all 10 core competencies when none is selected).
+ * Another user's Target Role ID or an invalid UUID is treated as unselected.
+ */
+export async function getStoryBankCoverage(userId: string, targetRoleId?: string | null): Promise<StoryBankCoverage> {
+  const [userStories, userRoles] = await Promise.all([listStories(userId), listTargetRoles(userId)]);
+  const selectedRole =
+    targetRoleId && z.uuid().safeParse(targetRoleId).success
+      ? (userRoles.find((role) => role.id === targetRoleId) ?? null)
+      : null;
+
+  const matrix = buildCompetencyCoverage(userStories, selectedRole ? selectedRole.roleBrief : undefined);
+  return {
+    stories: userStories,
+    targetRoles: userRoles,
+    selectedRole,
+    matrix,
+  };
 }
