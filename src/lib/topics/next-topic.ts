@@ -1,10 +1,11 @@
 import { and, asc, desc, eq, isNull, notExists, or, type SQL, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { categories, topics, userSeenTopics, type Topic } from "@/db/schema";
+import { categories, topics, userSeenTopics, type TargetRole, type Topic } from "@/db/schema";
 import type { TopicSummary } from "@/lib/practice";
+import { getSpeakerProfile } from "@/lib/roles";
 
-import { canGenerateTopics, generateTopics } from "./generate";
+import { canGenerateTopics, generateRoleTopics, generateTopics } from "./generate";
 
 /** Shared topics, and the custom topics this user wrote. Other users' custom topics are never visible. */
 export const visibleTo = (userId: string) => or(isNull(topics.userId), eq(topics.userId, userId));
@@ -32,18 +33,56 @@ async function pickUnseen(userId: string, categoryId: string): Promise<Topic | u
   return topic;
 }
 
+async function pickUnseenForRole(userId: string, categoryId: string, targetRoleId: string): Promise<Topic | undefined> {
+  const [topic] = await db
+    .select()
+    .from(topics)
+    .where(
+      and(
+        eq(topics.categoryId, categoryId),
+        eq(topics.userId, userId),
+        eq(topics.targetRoleId, targetRoleId),
+        eq(topics.source, "generated"),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(userSeenTopics)
+            .where(and(eq(userSeenTopics.topicId, topics.id), eq(userSeenTopics.userId, userId))),
+        ),
+      ),
+    )
+    .orderBy(sql`random()`)
+    .limit(1);
+  return topic;
+}
+
 /**
- * Returns a topic in the category that the user hasn't seen yet and marks it as
- * seen. Predefined topics are served first; once they run out, new topics are
- * generated. Returns null if the category is unknown or nothing new is available.
+ * Returns a topic in the category that the user hasn't seen yet and marks it as seen.
+ * When a Target Role is supplied and generation is available, serves (or generates) a private
+ * role-tailored topic for that speaker; otherwise falls back to unseen shared topics (predefined
+ * first, generating more shared topics once they run out).
  */
-export async function nextTopic(userId: string, categorySlug: string): Promise<Topic | null> {
+export async function nextTopic(userId: string, categorySlug: string, targetRole?: TargetRole): Promise<Topic | null> {
   const [category] = await db.select().from(categories).where(eq(categories.slug, categorySlug));
   if (!category) return null;
 
-  let topic = await pickUnseen(userId, category.id);
-  if (!topic && canGenerateTopics()) {
-    if ((await generateTopics(category)) > 0) topic = await pickUnseen(userId, category.id);
+  let topic: Topic | undefined;
+  if (targetRole) {
+    topic = await pickUnseenForRole(userId, category.id, targetRole.id);
+    if (!topic && canGenerateTopics()) {
+      const profile = await getSpeakerProfile(userId);
+      if ((await generateRoleTopics(userId, category, targetRole, profile)) > 0) {
+        topic = await pickUnseenForRole(userId, category.id, targetRole.id);
+      }
+    }
+    if (!topic && !canGenerateTopics()) {
+      topic = await pickUnseen(userId, category.id);
+    }
+  } else {
+    topic = await pickUnseen(userId, category.id);
+    if (!topic && canGenerateTopics()) {
+      if ((await generateTopics(category)) > 0) topic = await pickUnseen(userId, category.id);
+    }
   }
   if (!topic) return null;
 

@@ -2,18 +2,32 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { topics, userSeenTopics } from "@/db/schema";
-import { createCategory, createCustomTopic, createTopic, createUser, db, resetDb } from "@/test/db";
+import {
+  createCategory,
+  createCustomTopic,
+  createSpeakerProfile,
+  createTargetRole,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
-vi.mock("./generate", () => ({ canGenerateTopics: vi.fn(() => false), generateTopics: vi.fn() }));
+vi.mock("./generate", () => ({
+  canGenerateTopics: vi.fn(() => false),
+  generateTopics: vi.fn(),
+  generateRoleTopics: vi.fn(),
+}));
 
-import { canGenerateTopics, generateTopics } from "./generate";
+import { canGenerateTopics, generateRoleTopics, generateTopics } from "./generate";
 import { categoryTopics, chooseTopic, createCustomTopic as writeTopic, findTopic, nextTopic } from "./next-topic";
 
 beforeEach(async () => {
   await resetDb();
   vi.mocked(canGenerateTopics).mockReset().mockReturnValue(false);
   vi.mocked(generateTopics).mockReset();
+  vi.mocked(generateRoleTopics).mockReset();
 });
 
 const seenBy = async () => (await db.select().from(userSeenTopics)).map((s) => s.topicId);
@@ -338,5 +352,107 @@ describe("findTopic", () => {
 
     expect(await findTopic(user.id, theirs.id)).toBeNull();
     expect(await findTopic(user.id, "00000000-0000-4000-8000-000000000000")).toBeNull();
+  });
+});
+
+describe("nextTopic with a Target Role", () => {
+  it("generates and serves a private role-tailored topic when generation is available, even if shared topics exist", async () => {
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    await createTopic(category.id, "Generic predefined question");
+    const role = await createTargetRole(user.id);
+    const profile = await createSpeakerProfile(user.id, "Backend engineer");
+    vi.mocked(canGenerateTopics).mockReturnValue(true);
+    vi.mocked(generateRoleTopics).mockImplementation(async (uid, cat, targetRole) => {
+      await db.insert(topics).values({
+        categoryId: cat.id,
+        text: "Tailored for this role",
+        source: "generated",
+        userId: uid,
+        targetRoleId: targetRole.id,
+      });
+      return 1;
+    });
+
+    const result = await nextTopic(user.id, "behavioural", role);
+
+    expect(result?.text).toBe("Tailored for this role");
+    expect(result?.userId).toBe(user.id);
+    expect(result?.targetRoleId).toBe(role.id);
+    expect(generateRoleTopics).toHaveBeenCalledWith(user.id, category, role, profile);
+    expect(await seenBy()).toEqual([result!.id]);
+  });
+
+  it("reuses unseen private topics already generated for that role before generating again", async () => {
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const roleA = await createTargetRole(user.id, { title: "Role A" });
+    const roleB = await createTargetRole(user.id, { title: "Role B" });
+    const [existingA] = await db
+      .insert(topics)
+      .values({
+        categoryId: category.id,
+        text: "Existing for Role A",
+        source: "generated",
+        userId: user.id,
+        targetRoleId: roleA.id,
+      })
+      .returning();
+    vi.mocked(canGenerateTopics).mockReturnValue(true);
+    vi.mocked(generateRoleTopics).mockResolvedValue(0);
+
+    const forA = await nextTopic(user.id, "behavioural", roleA);
+    expect(forA?.id).toBe(existingA.id);
+    expect(generateRoleTopics).not.toHaveBeenCalled();
+
+    // Switching to Role B does not serve Role A's private topic.
+    const forB = await nextTopic(user.id, "behavioural", roleB);
+    expect(forB).toBeNull();
+    expect(generateRoleTopics).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to shared unseen topics when generation is unavailable", async () => {
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const shared = await createTopic(category.id, "Shared question");
+    const role = await createTargetRole(user.id);
+
+    const result = await nextTopic(user.id, "behavioural", role);
+
+    expect(result?.id).toBe(shared.id);
+    expect(generateRoleTopics).not.toHaveBeenCalled();
+  });
+
+  it("keeps private role-tailored topics invisible to other users", async () => {
+    const alice = await createUser();
+    const bob = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const aliceRole = await createTargetRole(alice.id);
+    const [privateTopic] = await db
+      .insert(topics)
+      .values({
+        categoryId: category.id,
+        text: "Alice's secret role question",
+        source: "generated",
+        userId: alice.id,
+        targetRoleId: aliceRole.id,
+      })
+      .returning();
+
+    expect(await nextTopic(bob.id, "behavioural")).toBeNull();
+    expect(await chooseTopic(bob.id, "behavioural", privateTopic.id)).toBeNull();
+    expect(await findTopic(bob.id, privateTopic.id)).toBeNull();
+    expect((await categoryTopics(bob.id, "behavioural")).customTopics).toEqual([]);
+    expect((await categoryTopics(bob.id, "behavioural")).topics).toEqual([]);
+
+    // Alice can still see and pick her own private role-tailored topic.
+    expect(await findTopic(alice.id, privateTopic.id)).toEqual({
+      id: privateTopic.id,
+      text: "Alice's secret role question",
+      category: "behavioural",
+    });
+    expect((await categoryTopics(alice.id, "behavioural")).customTopics).toEqual([
+      { id: privateTopic.id, text: "Alice's secret role question" },
+    ]);
   });
 });

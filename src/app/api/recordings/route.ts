@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { recordings } from "@/db/schema";
 import { startAssessment } from "@/lib/assessment";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getTargetRole } from "@/lib/roles";
 import { getStorage } from "@/lib/storage";
 import { getStory } from "@/lib/stories";
 import { findTopic } from "@/lib/topics/next-topic";
@@ -14,6 +15,7 @@ const querySchema = z.object({
   topicId: z.uuid(),
   durationSeconds: z.coerce.number().int().min(0),
   storyId: z.uuid().optional(),
+  targetRoleId: z.uuid().optional(),
 });
 
 const EXTENSIONS: Record<string, string> = {
@@ -55,6 +57,13 @@ export async function POST(request: Request) {
     storyId = story.id;
   }
 
+  let targetRoleId: string | null = null;
+  if (query.data.targetRoleId) {
+    const role = await getTargetRole(user.id, query.data.targetRoleId);
+    if (!role) return Response.json({ error: "That target role doesn't exist." }, { status: 400 });
+    targetRoleId = role.id;
+  }
+
   const id = randomUUID();
   const storageKey = `${user.id}/${id}.${EXTENSIONS[mimeType] ?? "bin"}`;
   const storage = getStorage();
@@ -71,6 +80,7 @@ export async function POST(request: Request) {
       userId: user.id,
       topicId: topic.id,
       storyId,
+      targetRoleId,
       storageKey,
       mimeType,
       sizeBytes,

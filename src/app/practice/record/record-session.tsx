@@ -5,12 +5,26 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { formatDuration } from "@/lib/format";
-import { type Mode, setupHref, type SpeakSeconds, type StorySummary, type TopicSummary } from "@/lib/practice";
+import {
+  type Mode,
+  setupHref,
+  type SpeakSeconds,
+  type StorySummary,
+  targetRoleLabel,
+  type TargetRoleSummary,
+  type TopicSummary,
+} from "@/lib/practice";
 
 type Phase = "ready" | "recording" | "uploading";
 type Devices = "pending" | "ready" | "unavailable";
 
-type Props = { topic: TopicSummary; story?: StorySummary | null; speakSeconds: SpeakSeconds; mode: Mode };
+type Props = {
+  topic: TopicSummary;
+  story?: StorySummary | null;
+  speakSeconds: SpeakSeconds;
+  mode: Mode;
+  targetRole?: TargetRoleSummary | null;
+};
 
 /** How long the timer flashes at zero before it switches to counting overtime. */
 const FLASH_MS = 3000;
@@ -25,7 +39,7 @@ function pickMimeType(mode: Mode): string | undefined {
   return MIME_CANDIDATES[mode].find((type) => MediaRecorder.isTypeSupported(type));
 }
 
-export function RecordSession({ topic, story = null, speakSeconds, mode }: Props) {
+export function RecordSession({ topic, story = null, speakSeconds, mode, targetRole = null }: Props) {
   const router = useRouter();
 
   const [phase, setPhase] = useState<Phase>("ready");
@@ -92,6 +106,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode }: Props
       try {
         const query = new URLSearchParams({ topicId: topic.id, durationSeconds: String(durationSeconds) });
         if (story) query.set("storyId", story.id);
+        if (targetRole) query.set("targetRoleId", targetRole.id);
         const res = await fetch(`/api/recordings?${query}`, {
           method: "POST",
           headers: { "Content-Type": blob.type || `${mode}/webm` },
@@ -104,7 +119,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode }: Props
         setUploadError(err instanceof Error ? err.message : "The upload failed.");
       }
     },
-    [router, topic.id, story, mode],
+    [router, topic.id, story, mode, targetRole],
   );
 
   function startRecording() {
@@ -156,6 +171,11 @@ export function RecordSession({ topic, story = null, speakSeconds, mode }: Props
       </div>
 
       <div className="card stack">
+        {targetRole && (
+          <div>
+            <span className="tag">{targetRoleLabel(targetRole)}</span>
+          </div>
+        )}
         <p className="topic">{topic.text}</p>
         {story && (
           <p className="muted">
@@ -182,6 +202,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode }: Props
                 speakSeconds,
                 mode,
                 ...(story ? { storyId: story.id } : {}),
+                targetRoleId: targetRole?.id,
               })}
             >
               Change setup

@@ -12,6 +12,8 @@ import {
   type SpeakSeconds,
   setupHref,
   type StorySummary,
+  targetRoleLabel,
+  type TargetRoleSummary,
   type TopicSummary,
 } from "@/lib/practice";
 
@@ -22,9 +24,15 @@ export type InitialSetup = {
   speakSeconds?: SpeakSeconds;
   mode?: Mode;
   storyId?: string;
+  targetRoleId?: string;
 };
 
-type Props = { categories: { slug: string; name: string }[]; stories?: StorySummary[]; initial?: InitialSetup };
+type Props = {
+  categories: { slug: string; name: string }[];
+  stories?: StorySummary[];
+  targetRoles?: TargetRoleSummary[];
+  initial?: InitialSetup;
+};
 
 const MODE_KEY = "chittle:practice-mode";
 
@@ -59,10 +67,11 @@ const MODE_OPTIONS: { value: Mode; label: string }[] = [
 
 const speakTimeLabel = (seconds: SpeakSeconds) => (seconds === null ? "Unlimited" : `${seconds / 60} min`);
 
-export function SetupForm({ categories, stories = [], initial = {} }: Props) {
+export function SetupForm({ categories, stories = [], targetRoles = [], initial = {} }: Props) {
   const router = useRouter();
 
   const [category, setCategory] = useState(initial.category ?? categories[0]?.slug ?? "");
+  const [targetRoleId, setTargetRoleId] = useState(initial.targetRoleId ?? "");
   const [topic, setTopic] = useState<TopicSummary | null>(initial.topic ?? null);
   const [storyId, setStoryId] = useState(initial.storyId ?? "");
   const [topicError, setTopicError] = useState<string | null>(null);
@@ -112,7 +121,10 @@ export function SetupForm({ categories, stories = [], initial = {} }: Props) {
       const res = await fetch("/api/topics/next", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category, topicId }),
+        body: JSON.stringify({
+          category,
+          ...(topicId ? { topicId } : targetRoleId ? { targetRoleId } : {}),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -160,7 +172,13 @@ export function SetupForm({ categories, stories = [], initial = {} }: Props) {
 
   function continueToRecord() {
     if (!topic) return;
-    const setup = { topicId: topic.id, speakSeconds, mode, ...(storyId ? { storyId } : {}) };
+    const setup = {
+      topicId: topic.id,
+      speakSeconds,
+      mode,
+      ...(storyId ? { storyId } : {}),
+      targetRoleId: targetRoleId || undefined,
+    };
     // Save the setup in this page's history entry, so going back restores it even after a reload.
     window.history.replaceState(null, "", setupHref("/practice", setup));
     router.push(setupHref("/practice/record", setup));
@@ -168,8 +186,19 @@ export function SetupForm({ categories, stories = [], initial = {} }: Props) {
 
   return (
     <div className="card stack">
-      {/* What to speak about: the category, then a topic from it or a random one. */}
+      {/* What to speak about: the category, optional Target Role, then a topic from it or a random one. */}
       <div className="row topic-pickers">
+        <label>
+          Target Role
+          <select value={targetRoleId} onChange={(event) => setTargetRoleId(event.target.value)}>
+            <option value="">General interview</option>
+            {targetRoles.map((role) => (
+              <option key={role.id} value={role.id}>
+                {targetRoleLabel(role)}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           Category
           <select

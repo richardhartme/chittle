@@ -62,8 +62,8 @@ export const categories = pgTable("categories", {
   framework: framework("framework").notNull(),
 });
 
-// Predefined and generated topics are shared by everyone. A custom topic is written by one user and
-// only they can see it.
+// Predefined topics are shared by everyone. Generated topics are shared unless tied to a user (private
+// role-tailored questions). Custom topics are written by one user and only they can see them.
 export const topicSource = pgEnum("topic_source", ["predefined", "generated", "custom"]);
 
 export const topics = pgTable(
@@ -75,18 +75,26 @@ export const topics = pgTable(
       .references(() => categories.id, { onDelete: "cascade" }),
     text: text("text").notNull(),
     source: topicSource("source").notNull(),
-    // The author of a custom topic. Null for shared topics.
+    // The owner of a private topic (custom or role-tailored generated). Null for shared topics.
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    // Optional Target Role this private topic was generated for. Detaches cleanly if the role is deleted.
+    targetRoleId: uuid("target_role_id").references(() => targetRoles.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [
-    // Shared topics are unique per category. Custom topics may repeat, even for the same user.
+    // Shared topics are unique per category. Private topics may repeat, even for the same user.
     uniqueIndex("topics_category_text_unique")
       .on(t.categoryId, t.text)
       .where(sql`${t.userId} is null`),
     index("topics_user_category_idx").on(t.userId, t.categoryId),
-    // Compared as text so the migration that adds 'custom' to the enum can also add this check.
-    check("topics_custom_has_owner", sql`(${t.source}::text = 'custom') = (${t.userId} is not null)`),
+    index("topics_user_category_role_idx").on(t.userId, t.categoryId, t.targetRoleId),
+    // Predefined topics are always shared; custom topics always have an owner; generated topics may be
+    // either shared (user_id is null) or private role-tailored (user_id is not null). A target_role_id
+    // is only ever allowed on a private user-owned topic.
+    check(
+      "topics_owner_matches_source",
+      sql`(${t.source}::text <> 'predefined' or ${t.userId} is null) and (${t.source}::text <> 'custom' or ${t.userId} is not null) and (${t.targetRoleId} is null or ${t.userId} is not null)`,
+    ),
   ],
 );
 
@@ -116,6 +124,8 @@ export const recordings = pgTable(
       .references(() => topics.id, { onDelete: "restrict" }),
     // Optional link to a Story in the speaker's Story Bank. Deleting the Story detaches its recordings.
     storyId: uuid("story_id").references(() => stories.id, { onDelete: "set null" }),
+    // Optional link to a Target Role the speaker practiced for. Deleting the Role detaches its recordings.
+    targetRoleId: uuid("target_role_id").references(() => targetRoles.id, { onDelete: "set null" }),
     storageKey: text("storage_key").notNull().unique(),
     mimeType: text("mime_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
@@ -125,6 +135,7 @@ export const recordings = pgTable(
   (t) => [
     index("recordings_user_created_idx").on(t.userId, t.createdAt),
     index("recordings_story_created_idx").on(t.storyId, t.createdAt),
+    index("recordings_user_target_role_idx").on(t.userId, t.targetRoleId),
   ],
 );
 

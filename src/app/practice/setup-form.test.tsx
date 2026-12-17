@@ -528,3 +528,52 @@ describe("attaching a story", () => {
     expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video");
   });
 });
+
+describe("choosing a Target Role", () => {
+  const roles = [
+    { id: "r1", title: "Staff Backend Engineer", company: "Monzo" },
+    { id: "r2", title: "Principal Engineer", company: null },
+  ];
+
+  it("defaults to General interview and lists the speaker's Target Roles", () => {
+    render(<SetupForm categories={categories} targetRoles={roles} />);
+
+    const select = screen.getByLabelText("Target Role");
+    expect(select).toHaveValue("");
+    const options = within(select).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual([
+      "General interview",
+      "Staff Backend Engineer · Monzo",
+      "Principal Engineer",
+    ]);
+  });
+
+  it("sends the selected targetRoleId when requesting a question and carries it to the record page", async () => {
+    const user = userEvent.setup();
+    render(<SetupForm categories={categories} targetRoles={roles} />);
+
+    await user.selectOptions(screen.getByLabelText("Target Role"), "r1");
+    await getTopic(user);
+
+    expect(parseBody(nextCall()[1])).toEqual({ category: "a", targetRoleId: "r1" });
+
+    await user.click(continueButton());
+
+    expect(window.location.pathname + window.location.search).toBe("/practice?topic=t1&speak=120&mode=video&role=r1");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&role=r1");
+  });
+
+  it("omits targetRoleId when General interview is selected", async () => {
+    const user = userEvent.setup();
+    render(<SetupForm categories={categories} targetRoles={roles} initial={{ targetRoleId: "r1" }} />);
+
+    expect(screen.getByLabelText("Target Role")).toHaveValue("r1");
+    await user.selectOptions(screen.getByLabelText("Target Role"), "");
+    await getTopic(user);
+
+    expect(parseBody(nextCall()[1])).toEqual({ category: "a" });
+
+    await user.click(continueButton());
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video");
+  });
+});

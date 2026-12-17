@@ -1,13 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { userSeenTopics } from "@/db/schema";
+import { topics, userSeenTopics } from "@/db/schema";
 import { signIn } from "@/test/auth";
-import { createCategory, createTopic, db, resetDb } from "@/test/db";
+import { createCategory, createTargetRole, createTopic, createUser, db, resetDb } from "@/test/db";
 import { resetNextMocks } from "@/test/next";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
 vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
+
+const createMessage = vi.fn();
+vi.mock("@anthropic-ai/sdk", () => ({
+  default: vi.fn(function (this: { messages: { create: typeof createMessage } }) {
+    this.messages = { create: createMessage };
+  }),
+}));
 
 import { POST } from "./route";
 
@@ -23,6 +30,7 @@ const post = (body: unknown) =>
 beforeEach(async () => {
   await resetDb();
   resetNextMocks();
+  createMessage.mockReset();
   vi.stubEnv("ANTHROPIC_API_KEY", "");
 });
 
@@ -42,6 +50,7 @@ describe("POST /api/topics/next", () => {
     ["a missing category", {}],
     ["an empty category", { category: "" }],
     ["a non-uuid topicId", { category: "a", topicId: "123" }],
+    ["a non-uuid targetRoleId", { category: "a", targetRoleId: "123" }],
   ])("rejects %s", async (_name, body) => {
     await signIn();
     const res = await post(body);
@@ -105,6 +114,62 @@ describe("POST /api/topics/next", () => {
 
       expect(res.status).toBe(404);
       expect(await res.json()).toEqual({ error: "That topic doesn't exist." });
+    });
+  });
+
+  describe("with a targetRoleId", () => {
+    it("generates and returns a private role-tailored topic owned by the speaker", async () => {
+      const user = await signIn();
+      const category = await createCategory("behavioural", "Behavioural", "star");
+      const role = await createTargetRole(user.id, { title: "Staff Engineer", company: "Stripe" });
+      vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
+      createMessage.mockResolvedValue({
+        content: [{ type: "text", text: '["Tell me about a high-stakes reliability decision at scale."]' }],
+      });
+
+      const res = await post({ category: "behavioural", targetRoleId: role.id });
+
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.topic.text).toBe("Tell me about a high-stakes reliability decision at scale.");
+
+      const [stored] = await db.select().from(topics);
+      expect(stored).toMatchObject({
+        id: data.topic.id,
+        categoryId: category.id,
+        source: "generated",
+        userId: user.id,
+        targetRoleId: role.id,
+      });
+
+      // Another speaker cannot choose or access that private topic.
+      await signIn("other@example.com");
+      const otherRes = await post({ category: "behavioural", topicId: data.topic.id });
+      expect(otherRes.status).toBe(404);
+    });
+
+    it("returns 404 for another user's targetRoleId", async () => {
+      await signIn();
+      await createCategory("behavioural", "Behavioural", "star");
+      const theirs = await createTargetRole((await createUser()).id);
+
+      const res = await post({ category: "behavioural", targetRoleId: theirs.id });
+
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "That target role doesn't exist." });
+    });
+
+    it("returns 404 for an unknown targetRoleId", async () => {
+      await signIn();
+      await createCategory("behavioural", "Behavioural", "star");
+
+      const res = await post({
+        category: "behavioural",
+        targetRoleId: "00000000-0000-4000-8000-000000000000",
+      });
+
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "That target role doesn't exist." });
     });
   });
 

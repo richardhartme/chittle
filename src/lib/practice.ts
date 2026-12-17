@@ -5,13 +5,28 @@ export type Mode = "video" | "audio";
 /** How long the speaker means to talk for, in seconds, or null for no time limit. */
 export type SpeakSeconds = number | null;
 
-export type PracticeSetup = { topicId: string; speakSeconds: SpeakSeconds; mode: Mode; storyId?: string };
+export type PracticeSetup = {
+  topicId: string;
+  speakSeconds: SpeakSeconds;
+  mode: Mode;
+  storyId?: string;
+  targetRoleId?: string | null;
+};
 
 /** The part of a topic the practice pages show and pass around. */
 export type TopicSummary = { id: string; text: string };
 
 /** The part of a story the practice pages show and pass around. */
 export type StorySummary = { id: string; title: string };
+
+/** The part of a Target Role the practice pages show and pass around. */
+export type TargetRoleSummary = { id: string; title: string; company: string | null };
+
+/** Display label for a Target Role, e.g. "Staff Engineer · Acme" or "Staff Engineer". */
+export function targetRoleLabel(role: { title: string; company: string | null }): string {
+  const company = role.company?.trim();
+  return company ? `${role.title} · ${company}` : role.title;
+}
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -50,7 +65,7 @@ export function isMode(value: unknown): value is Mode {
  */
 export function parseSetup(query: SearchParams): Partial<PracticeSetup> {
   const setup: Partial<PracticeSetup> = {};
-  const { topic, speak, mode, story } = query;
+  const { topic, speak, mode, story, role } = query;
 
   if (typeof topic === "string" && z.uuid().safeParse(topic).success) setup.topicId = topic;
   if (speak === UNLIMITED) setup.speakSeconds = null;
@@ -59,6 +74,7 @@ export function parseSetup(query: SearchParams): Partial<PracticeSetup> {
   }
   if (isMode(mode)) setup.mode = mode;
   if (typeof story === "string" && z.uuid().safeParse(story).success) setup.storyId = story;
+  if (typeof role === "string" && z.uuid().safeParse(role).success) setup.targetRoleId = role;
   return setup;
 }
 
@@ -70,6 +86,7 @@ export function setupHref(path: string, setup: PracticeSetup): string {
     mode: setup.mode,
   });
   if (setup.storyId) query.set("story", setup.storyId);
+  if (setup.targetRoleId) query.set("role", setup.targetRoleId);
   return `${path}?${query}`;
 }
 
@@ -79,19 +96,21 @@ export function recordingMode(mimeType: string): Mode {
 }
 
 /**
- * A link to setup for a retake of a recording: the same topic, story (if any) and mode, with the
- * timed speaking time on offer nearest to how long the recording ran.
+ * A link to setup for a retake of a recording: the same topic, story (if any), Target Role (if
+ * attached) and mode, with the timed speaking time on offer nearest to how long the recording ran.
  */
 export function practiceAgainHref(recording: {
   topicId: string;
   durationSeconds: number;
   mimeType: string;
   storyId?: string | null;
+  targetRoleId?: string | null;
 }): string {
   return setupHref("/practice", {
     topicId: recording.topicId,
     speakSeconds: nearestSpeakTime(recording.durationSeconds),
     mode: recordingMode(recording.mimeType),
     ...(recording.storyId ? { storyId: recording.storyId } : {}),
+    targetRoleId: recording.targetRoleId ?? undefined,
   });
 }
