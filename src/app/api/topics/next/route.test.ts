@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { topics, userSeenTopics } from "@/db/schema";
 import { signIn } from "@/test/auth";
 import { createCategory, createTargetRole, createTopic, createUser, db, resetDb } from "@/test/db";
+import { saveTestKeys } from "@/test/keys";
 import { resetNextMocks } from "@/test/next";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
@@ -118,11 +119,11 @@ describe("POST /api/topics/next", () => {
   });
 
   describe("with a targetRoleId", () => {
-    it("generates and returns a private role-tailored topic owned by the speaker", async () => {
+    it("generates and returns a private role-tailored topic owned by the speaker using their Anthropic key", async () => {
       const user = await signIn();
+      await saveTestKeys(user.id, { anthropic: "sk-ant-user-byok" });
       const category = await createCategory("behavioural", "Behavioural", "star");
       const role = await createTargetRole(user.id, { title: "Staff Engineer", company: "Stripe" });
-      vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
       createMessage.mockResolvedValue({
         content: [{ type: "text", text: '["Tell me about a high-stakes reliability decision at scale."]' }],
       });
@@ -146,6 +147,20 @@ describe("POST /api/topics/next", () => {
       await signIn("other@example.com");
       const otherRes = await post({ category: "behavioural", topicId: data.topic.id });
       expect(otherRes.status).toBe(404);
+    });
+
+    it("falls back to shared unseen topics when the speaker has no Anthropic key", async () => {
+      const user = await signIn();
+      vi.stubEnv("ANTHROPIC_API_KEY", "sk-server-must-not-be-used");
+      const category = await createCategory("behavioural", "Behavioural", "star");
+      const shared = await createTopic(category.id, "Shared interview question");
+      const role = await createTargetRole(user.id, { title: "Staff Engineer", company: "Stripe" });
+
+      const res = await post({ category: "behavioural", targetRoleId: role.id });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ topic: { id: shared.id, text: "Shared interview question" } });
+      expect(createMessage).not.toHaveBeenCalled();
     });
 
     it("returns 404 for another user's targetRoleId", async () => {

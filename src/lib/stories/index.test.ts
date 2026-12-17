@@ -583,4 +583,54 @@ describe("getStoryBankCoverage", () => {
     expect(fromInvalidId.selectedRole).toBeNull();
     expect(fromInvalidId.matrix.totalCount).toBe(10);
   });
+
+  it("populates takeCount and bestScore on each story from the speaker's linked recordings", async () => {
+    const alice = await createUser("alice@example.com");
+    const bob = await createUser("bob@example.com");
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a time you owned a risky rollout.");
+
+    const rehearsedStory = await createStory(alice.id, {
+      title: "Zero-downtime billing cutover",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: ["ownership"],
+      readiness: "ready",
+    });
+    const unscoredStory = await createStory(alice.id, {
+      title: "Mentoring a struggling teammate",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: ["growth"],
+      readiness: "draft",
+    });
+
+    // Two done takes (best = 845) plus one pending take (still counts toward takeCount, not bestScore).
+    await createAssessedRecording(alice.id, topic.id, { storyId: rehearsedStory.id, totalScore: 710 });
+    await createAssessedRecording(alice.id, topic.id, { storyId: rehearsedStory.id, totalScore: 845 });
+    await createAssessedRecording(alice.id, topic.id, { storyId: rehearsedStory.id, status: "pending" });
+    // Unlinked recording and another user's recording must not affect counts or scores.
+    await createAssessedRecording(alice.id, topic.id, { totalScore: 995 });
+    await createAssessedRecording(bob.id, topic.id, { storyId: rehearsedStory.id, totalScore: 999 });
+
+    // Unscored story has one unassessed recording.
+    await createRecording(alice.id, topic.id, { storyId: unscoredStory.id });
+
+    const result = await getStoryBankCoverage(alice.id);
+
+    const ownershipStories = result.matrix.rows.find((r) => r.competency.id === "ownership")?.stories;
+    expect(ownershipStories).toEqual([
+      expect.objectContaining({ id: rehearsedStory.id, takeCount: 3, bestScore: 845 }),
+    ]);
+
+    const growthStories = result.matrix.rows.find((r) => r.competency.id === "growth")?.stories;
+    expect(growthStories).toEqual([expect.objectContaining({ id: unscoredStory.id, takeCount: 1, bestScore: null })]);
+
+    expect(result.stories.find((s) => s.id === rehearsedStory.id)).toMatchObject({ takeCount: 3, bestScore: 845 });
+    expect(result.stories.find((s) => s.id === unscoredStory.id)).toMatchObject({ takeCount: 1, bestScore: null });
+  });
 });

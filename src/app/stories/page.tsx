@@ -26,6 +26,8 @@ async function StoryBank({ searchParams }: Pick<PageProps<"/stories">, "searchPa
     title: story.title,
     competencies: story.competencies,
     readiness: story.readiness,
+    takeCount: story.takeCount,
+    bestScore: story.bestScore,
   }));
 
   const coverageRoles: CoverageRole[] = targetRoles.map((role) => ({

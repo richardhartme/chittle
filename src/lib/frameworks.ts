@@ -17,7 +17,7 @@ export const FRAMEWORKS: Record<FrameworkId, Framework> = {
     ],
   },
   present_past_future: {
-    name: "Present–Past–Future",
+    name: "Present / Past / Future",
     steps: [
       { label: "Present", description: "What you do now, your current scope and the work you are known for." },
       { label: "Past", description: "The key experiences and achievements that built up to where you are." },
@@ -34,7 +34,7 @@ export const FRAMEWORKS: Record<FrameworkId, Framework> = {
     ],
   },
   context_tradeoffs_outcome: {
-    name: "Context–Trade-offs–Outcome",
+    name: "Context / Trade-offs / Execution / Outcome",
     steps: [
       { label: "Context", description: "The problem, constraints and stakes of the project or system." },
       { label: "Trade-offs", description: "The key options you weighed and why you chose your approach." },

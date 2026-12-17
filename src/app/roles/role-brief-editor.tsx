@@ -66,7 +66,7 @@ export function RoleBriefEditor({ roleId, roleDetails, initialBrief, onDone }: P
     });
   }
 
-  const serializedBrief = JSON.stringify({
+  const serialisedBrief = JSON.stringify({
     seniorityLevel: seniorityLevel.trim(),
     competencies: competencies.map((c) => ({ competencyId: c.competencyId, barNote: c.barNote.trim() })),
     ...(summary.trim() ? { summary: summary.trim() } : {}),
@@ -98,7 +98,7 @@ export function RoleBriefEditor({ roleId, roleDetails, initialBrief, onDone }: P
       <input type="hidden" name="company" value={roleDetails.company ?? ""} />
       <input type="hidden" name="seniorityLevel" value={roleDetails.seniorityLevel} />
       <input type="hidden" name="jobDescription" value={roleDetails.jobDescription} />
-      <input type="hidden" name="roleBrief" value={serializedBrief} />
+      <input type="hidden" name="roleBrief" value={serialisedBrief} />
 
       <label>
         Brief seniority level

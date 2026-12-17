@@ -60,7 +60,7 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
       .from(recordings)
       .innerJoin(topics, eq(topics.id, recordings.topicId))
       .leftJoin(stories, and(eq(stories.id, recordings.storyId), eq(stories.userId, user.id)))
-      .leftJoin(targetRoles, eq(targetRoles.id, recordings.targetRoleId))
+      .leftJoin(targetRoles, and(eq(targetRoles.id, recordings.targetRoleId), eq(targetRoles.userId, user.id)))
       .leftJoin(assessments, eq(assessments.recordingId, recordings.id))
       .where(and(eq(recordings.id, id), eq(recordings.userId, user.id))),
     hasProviderKeys(user.id),

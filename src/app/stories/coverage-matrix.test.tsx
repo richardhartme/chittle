@@ -149,6 +149,19 @@ describe("CoverageMatrix", () => {
     render(<CoverageMatrix stories={stories} targetRoles={roles} initialRoleId={ROLE_A_ID} />);
 
     expect(screen.getByLabelText("Filter by Target Role")).toHaveValue(ROLE_A_ID);
+    expect(screen.getByRole("option", { name: "Staff Engineer · Acme" })).toBeInTheDocument();
     expect(screen.getByText("Owns multi-quarter outcomes end to end.")).toBeInTheDocument();
+  });
+
+  it("renders takeCount and bestScore when present on matching stories", () => {
+    const scoredStories: CoverageStory[] = [
+      { ...stories[0], takeCount: 2, bestScore: 840 },
+      { ...stories[1], takeCount: 1, bestScore: null },
+    ];
+    render(<CoverageMatrix stories={scoredStories} targetRoles={roles} />);
+
+    const ownershipRow = screen.getByRole("region", { name: "Ownership & Accountability" });
+    expect(within(ownershipRow).getByText("2 takes · Best 840/1000")).toBeInTheDocument();
+    expect(within(ownershipRow).getByText("1 take")).toBeInTheDocument();
   });
 });

@@ -18,7 +18,7 @@ _Avoid_: Own topic, personal topic
 
 **Recording**:
 One take of a speaker answering a topic (or rehearsing a Story), on video and audio or audio only, optionally linked to a Target Role and/or a Story.
-_Avoid_: Video, take, session
+_Avoid_: Video, session (use "take" only for Story rehearsal counts and history)
 
 **Mode**:
 Whether a recording captures video and audio or audio only.

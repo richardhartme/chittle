@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { MAX_TOTAL } from "@/lib/assessment/dimensions";
+import { targetRoleLabel } from "@/lib/practice";
 import type { RoleBrief } from "@/lib/roles/types";
 import { STORY_READINESS_LABELS } from "@/lib/stories/constants";
 import {
@@ -25,10 +27,6 @@ type CoverageMatrixProps = {
   targetRoles: readonly CoverageRole[];
   initialRoleId?: string | null;
 };
-
-function formatRoleOption(role: CoverageRole): string {
-  return role.company ? `${role.title} — ${role.company}` : role.title;
-}
 
 export function CoverageMatrix({ stories, targetRoles, initialRoleId = null }: CoverageMatrixProps) {
   const validInitial = initialRoleId && targetRoles.some((r) => r.id === initialRoleId) ? initialRoleId : "";
@@ -55,7 +53,7 @@ export function CoverageMatrix({ stories, targetRoles, initialRoleId = null }: C
           <h2 id="coverage-matrix-heading">Competency Coverage Matrix</h2>
           <p className="muted">
             {selectedRole
-              ? `Checking your stories against ${formatRoleOption(selectedRole)} (${selectedRole.seniorityLevel}).`
+              ? `Checking your stories against ${targetRoleLabel(selectedRole)} (${selectedRole.seniorityLevel}).`
               : "See how your stories cover the 10 core interview competencies, or filter by a Target Role."}
           </p>
         </div>
@@ -70,7 +68,7 @@ export function CoverageMatrix({ stories, targetRoles, initialRoleId = null }: C
             <option value="">All core competencies</option>
             {targetRoles.map((role) => (
               <option key={role.id} value={role.id}>
-                {formatRoleOption(role)}
+                {targetRoleLabel(role)}
               </option>
             ))}
           </select>
@@ -87,7 +85,7 @@ export function CoverageMatrix({ stories, targetRoles, initialRoleId = null }: C
       {selectedRole && !matrix.hasRoleBrief ? (
         <div className="card stack">
           <p>
-            <strong>{formatRoleOption(selectedRole)}</strong> doesn&apos;t have a Role Brief yet. Add competencies and
+            <strong>{targetRoleLabel(selectedRole)}</strong> doesn&apos;t have a Role Brief yet. Add competencies and
             bar notes on the Roles page to see coverage for this role.
           </p>
           <div className="row">
@@ -160,8 +158,9 @@ export function CoverageMatrix({ stories, targetRoles, initialRoleId = null }: C
                             <span className="coverage-story-meta">
                               {story.takeCount !== undefined && story.takeCount > 0 && (
                                 <span className="muted">
-                                  {story.takeCount} {story.takeCount === 1 ? "take" : "takes"}
-                                  {story.bestScore != null ? ` · Best ${story.bestScore}/1000` : ""}
+                                  {`${story.takeCount} ${story.takeCount === 1 ? "take" : "takes"}${
+                                    story.bestScore != null ? ` · Best ${story.bestScore}/${MAX_TOTAL}` : ""
+                                  }`}
                                 </span>
                               )}
                               <span className={`tag story-readiness story-readiness-${story.readiness}`}>

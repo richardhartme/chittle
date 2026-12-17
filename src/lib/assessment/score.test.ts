@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CUSTOM_TOPIC_LENGTH, customTopicText } from "@/lib/practice";
 import { judgementFixture, wordsOf } from "@/test/judgement";
 
 import type { Judgement } from "./judgement";
@@ -221,6 +222,34 @@ describe("scoreJudgement", () => {
       expect(opening("“We should ship it now.”")).toBe("We should ship it now.");
       expect(opening(' "Ship it." ')).toBe("Ship it.");
       expect(opening("Ship the “new” plan.")).toBe("Ship the “new” plan.");
+    });
+  });
+
+  describe("follow-up questions", () => {
+    it("enforces CUSTOM_TOPIC_LENGTH bounds so every kept question can be practised", () => {
+      const longQuestion = `How did you measure the long-term impact of ${"that architectural decision ".repeat(20)}?`;
+      expect(longQuestion.length).toBeGreaterThan(CUSTOM_TOPIC_LENGTH.max);
+
+      const { judged } = score(
+        judgementFixture({
+          followUpQuestions: [
+            "  ",
+            "Hi",
+            "What trade-offs did you reject during the rollout?",
+            longQuestion,
+            "What trade-offs did you reject during the rollout?",
+            "How would you handle the same incident at ten times the scale?",
+          ],
+        }),
+      );
+
+      expect(judged.followUpQuestions).toHaveLength(3);
+      expect(judged.followUpQuestions?.[0]).toBe("What trade-offs did you reject during the rollout?");
+      expect(judged.followUpQuestions?.[1]?.length).toBeLessThanOrEqual(CUSTOM_TOPIC_LENGTH.max);
+      expect(judged.followUpQuestions?.[2]).toBe("How would you handle the same incident at ten times the scale?");
+      for (const question of judged.followUpQuestions ?? []) {
+        expect(customTopicText.safeParse(question).success).toBe(true);
+      }
     });
   });
 });

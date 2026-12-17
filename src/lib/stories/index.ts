@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
@@ -231,28 +231,65 @@ export async function getStoryTakeHistory(userId: string, storyId: string): Prom
   };
 }
 
+export type StoryWithStats = Story & {
+  takeCount: number;
+  bestScore: number | null;
+};
+
 export type StoryBankCoverage = {
-  stories: Story[];
+  stories: StoryWithStats[];
   targetRoles: TargetRole[];
   selectedRole: TargetRole | null;
   matrix: CompetencyCoverageMatrix;
 };
 
 /**
- * Loads the speaker's Stories and Target Roles and computes the deterministic Competency Coverage
- * Matrix for the selected Target Role (or all 10 core competencies when none is selected).
- * Another user's Target Role ID or an invalid UUID is treated as unselected.
+ * Loads the speaker's Stories (with linked take counts and best scores) and Target Roles and
+ * computes the deterministic Competency Coverage Matrix for the selected Target Role (or all 10
+ * core competencies when none is selected). Another user's Target Role ID or an invalid UUID is
+ * treated as unselected.
  */
 export async function getStoryBankCoverage(userId: string, targetRoleId?: string | null): Promise<StoryBankCoverage> {
-  const [userStories, userRoles] = await Promise.all([listStories(userId), listTargetRoles(userId)]);
+  const [userStories, userRoles, statsRows] = await Promise.all([
+    listStories(userId),
+    listTargetRoles(userId),
+    db
+      .select({
+        storyId: recordings.storyId,
+        takeCount: sql<number>`count(*)::int`,
+        bestScore: sql<
+          number | null
+        >`max(case when ${assessments.status} = 'done' then ${assessments.totalScore} end)::int`,
+      })
+      .from(recordings)
+      .leftJoin(assessments, eq(assessments.recordingId, recordings.id))
+      .where(and(eq(recordings.userId, userId), isNotNull(recordings.storyId)))
+      .groupBy(recordings.storyId),
+  ]);
+
+  const statsByStory = new Map(
+    statsRows
+      .filter((row): row is { storyId: string; takeCount: number; bestScore: number | null } => row.storyId !== null)
+      .map((row) => [row.storyId, { takeCount: row.takeCount, bestScore: row.bestScore }]),
+  );
+
+  const storiesWithStats: StoryWithStats[] = userStories.map((story) => {
+    const stats = statsByStory.get(story.id);
+    return {
+      ...story,
+      takeCount: stats?.takeCount ?? 0,
+      bestScore: stats?.bestScore ?? null,
+    };
+  });
+
   const selectedRole =
     targetRoleId && z.uuid().safeParse(targetRoleId).success
       ? (userRoles.find((role) => role.id === targetRoleId) ?? null)
       : null;
 
-  const matrix = buildCompetencyCoverage(userStories, selectedRole ? selectedRole.roleBrief : undefined);
+  const matrix = buildCompetencyCoverage(storiesWithStats, selectedRole ? selectedRole.roleBrief : undefined);
   return {
-    stories: userStories,
+    stories: storiesWithStats,
     targetRoles: userRoles,
     selectedRole,
     matrix,

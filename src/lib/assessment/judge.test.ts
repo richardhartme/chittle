@@ -47,7 +47,7 @@ describe("buildScoringRequest", () => {
       ),
     );
 
-    expect(message).toContain("Context–Trade-offs–Outcome");
+    expect(message).toContain("Context / Trade-offs / Execution / Outcome");
     expect(message).toContain("Trade-offs");
     expect(message).not.toContain("STAR");
   });

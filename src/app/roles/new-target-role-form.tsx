@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef } from "react";
+import { useActionState, useState } from "react";
 
 import {
   COMPANY_MAX_LENGTH,
@@ -18,15 +18,24 @@ type Props = {
 };
 
 export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
-  const formRef = useRef<HTMLFormElement>(null);
+  const [title, setTitle] = useState("");
+  const [company, setCompany] = useState("");
+  const [seniorityLevel, setSeniorityLevel] = useState("");
+  const [jobDescription, setJobDescription] = useState("");
+
   const [state, action, pending] = useActionState(async (prev: TargetRoleActionState, formData: FormData) => {
     const result = await createTargetRoleAction(prev, formData);
-    if (result?.saved) formRef.current?.reset();
+    if (result?.saved) {
+      setTitle("");
+      setCompany("");
+      setSeniorityLevel("");
+      setJobDescription("");
+    }
     return result;
   }, undefined);
 
   return (
-    <form ref={formRef} action={action} className="card stack">
+    <form action={action} className="card stack">
       <div>
         <h2>Add a Target Role</h2>
         {hasAnthropicKey ? (
@@ -45,17 +54,32 @@ export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
       <div className="role-form-grid">
         <label>
           Job title
-          <input name="title" maxLength={TITLE_MAX_LENGTH} placeholder="e.g. Staff Platform Engineer" required />
+          <input
+            name="title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            maxLength={TITLE_MAX_LENGTH}
+            placeholder="e.g. Staff Platform Engineer"
+            required
+          />
         </label>
         <label>
           Company (optional)
-          <input name="company" maxLength={COMPANY_MAX_LENGTH} placeholder="e.g. Acme" />
+          <input
+            name="company"
+            value={company}
+            onChange={(event) => setCompany(event.target.value)}
+            maxLength={COMPANY_MAX_LENGTH}
+            placeholder="e.g. Acme"
+          />
         </label>
         <label>
           Seniority level
           <input
             name="seniorityLevel"
             list="seniority-suggestions"
+            value={seniorityLevel}
+            onChange={(event) => setSeniorityLevel(event.target.value)}
             maxLength={SENIORITY_MAX_LENGTH}
             placeholder="e.g. Senior, Staff, L5"
             required
@@ -73,6 +97,8 @@ export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
         <textarea
           name="jobDescription"
           rows={6}
+          value={jobDescription}
+          onChange={(event) => setJobDescription(event.target.value)}
           maxLength={JOB_DESCRIPTION_MAX_LENGTH}
           placeholder="Paste the job description in plain text or Markdown…"
           required
@@ -90,7 +116,7 @@ export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
               : "Saving…"
             : hasAnthropicKey
               ? "Save & extract Role Brief"
-              : "Save target role"}
+              : "Save Target Role"}
         </button>
         {state?.saved && !state.extractionError && !pending && (
           <span className="muted">{state.extracted ? "Saved with extracted Role Brief." : "Target Role saved."}</span>

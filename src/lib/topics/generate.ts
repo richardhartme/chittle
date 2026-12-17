@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { topics, type Category, type SpeakerProfile, type TargetRole } from "@/db/schema";
 import { COMPETENCY_BY_ID } from "@/lib/competencies";
 import { env } from "@/lib/env";
+import { redactForLogs } from "@/lib/logging";
 
 import { parseTopicList } from "./parse";
 
@@ -20,7 +21,7 @@ export function canGenerateTopics(): boolean {
 }
 
 /**
- * Asks Claude for a fresh batch of speaking topics for a category and stores
+ * Asks Claude for a fresh batch of shared interview questions for a category and stores
  * them. Returns how many new topics were actually inserted.
  */
 export async function generateTopics(category: Category): Promise<number> {
@@ -29,7 +30,7 @@ export async function generateTopics(category: Category): Promise<number> {
   const existing = await db
     .select({ text: topics.text })
     .from(topics)
-    // Shared topics only: custom topics are private to their authors.
+    // Shared topics only: custom and role-tailored topics are private to their authors.
     .where(and(eq(topics.categoryId, category.id), isNull(topics.userId)))
     .orderBy(desc(topics.createdAt))
     .limit(EXISTING_CONTEXT_LIMIT);
@@ -39,16 +40,17 @@ export async function generateTopics(category: Category): Promise<number> {
     model: env.topicModel,
     max_tokens: 1500,
     system:
-      "You write prompts for people practising impromptu speaking. Each prompt is a single topic or question " +
-      "someone could speak about for one to three minutes. Reply with only a JSON array of strings.",
+      "You write realistic interview questions in British English for candidates preparing for job interviews. " +
+      "Each prompt is a single interview question someone could answer in two to five minutes, suited to the " +
+      "requested interview category. Reply with only a JSON array of strings.",
     messages: [
       {
         role: "user",
         content:
           `Category: ${category.name}\n` +
-          `Write ${BATCH_SIZE} new, varied speaking prompts for this category.\n` +
+          `Write ${BATCH_SIZE} new, varied interview questions for this category.\n` +
           (existing.length
-            ? `Do not repeat or closely paraphrase any of these existing prompts:\n${existing.map((t) => `- ${t.text}`).join("\n")}`
+            ? `Do not repeat or closely paraphrase any of these existing questions:\n${existing.map((t) => `- ${t.text}`).join("\n")}`
             : ""),
       },
     ],
@@ -95,16 +97,19 @@ function buildRoleContext(role: TargetRole, profile: SpeakerProfile | null): str
 
 /**
  * Generates private, role-tailored interview questions for a speaker using their Target Role's Role
- * Brief (or job description if no brief is filled in yet) and optional Resume / Background. Stored
- * as private user-owned topics so resume or job-description details never leak to other speakers.
+ * Brief (or job description if no brief is filled in yet) and optional Resume / Background. Strictly
+ * BYOK (ADR 0002): uses the speaker's own Anthropic API key so private resume and JD context is
+ * never sent under the server key. Stored as private user-owned topics so details never leak to
+ * other speakers.
  */
 export async function generateRoleTopics(
   userId: string,
   category: Category,
   role: TargetRole,
   profile: SpeakerProfile | null,
+  apiKey: string,
 ): Promise<number> {
-  if (!env.anthropicApiKey) return 0;
+  if (!apiKey) return 0;
 
   const existing = await db
     .select({ text: topics.text })
@@ -114,28 +119,33 @@ export async function generateRoleTopics(
     .orderBy(desc(topics.createdAt))
     .limit(EXISTING_CONTEXT_LIMIT);
 
-  const client = new Anthropic({ apiKey: env.anthropicApiKey });
-  const message = await client.messages.create({
-    model: env.topicModel,
-    max_tokens: 1500,
-    system:
-      "You write tailored interview questions in British English for a speaker preparing for a specific target role. " +
-      "Each question should be a single realistic interview question someone could answer in two to five minutes, " +
-      "calibrated to the target role's seniority, priority competencies, and hiring bar (and drawing on the speaker's " +
-      "background where provided without quoting private details awkwardly). Reply with only a JSON array of strings.",
-    messages: [
-      {
-        role: "user",
-        content:
-          `Category: ${category.name}\n` +
-          `${buildRoleContext(role, profile)}\n\n` +
-          `Write ${ROLE_BATCH_SIZE} new, varied interview questions tailored to this role and category.\n` +
-          (existing.length
-            ? `Do not repeat or closely paraphrase any of these existing questions:\n${existing.map((t) => `- ${t.text}`).join("\n")}`
-            : ""),
-      },
-    ],
-  });
+  const client = new Anthropic({ apiKey });
+  let message: Anthropic.Message;
+  try {
+    message = await client.messages.create({
+      model: env.topicModel,
+      max_tokens: 1500,
+      system:
+        "You write tailored interview questions in British English for a speaker preparing for a specific target role. " +
+        "Each question should be a single realistic interview question someone could answer in two to five minutes, " +
+        "calibrated to the target role's seniority, priority competencies, and hiring bar (and drawing on the speaker's " +
+        "background where provided without quoting private details awkwardly). Reply with only a JSON array of strings.",
+      messages: [
+        {
+          role: "user",
+          content:
+            `Category: ${category.name}\n` +
+            `${buildRoleContext(role, profile)}\n\n` +
+            `Write ${ROLE_BATCH_SIZE} new, varied interview questions tailored to this role and category.\n` +
+            (existing.length
+              ? `Do not repeat or closely paraphrase any of these existing questions:\n${existing.map((t) => `- ${t.text}`).join("\n")}`
+              : ""),
+        },
+      ],
+    });
+  } catch (err) {
+    throw new Error(redactForLogs(err, [apiKey]));
+  }
 
   const raw = message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
   const existingTexts = new Set(existing.map((t) => t.text.toLowerCase()));

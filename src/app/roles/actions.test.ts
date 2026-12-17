@@ -4,7 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deleteAccount } from "@/app/actions";
 import { speakerProfiles, targetRoles } from "@/db/schema";
-import { getSpeakerProfile, getTargetRole, listTargetRoles } from "@/lib/roles";
+import {
+  deleteTargetRole,
+  getSpeakerProfile,
+  getTargetRole,
+  listTargetRoles,
+  reextractTargetRoleBrief,
+  updateTargetRole,
+} from "@/lib/roles";
 import type { RoleBrief } from "@/lib/roles/types";
 import { signIn } from "@/test/auth";
 import { claudeFails, claudeReplies, stream } from "@/test/claude";
@@ -395,5 +402,21 @@ describe("deleteTargetRoleAction & account deletion cascade", () => {
 
     expect(await db.select().from(speakerProfiles).where(eq(speakerProfiles.userId, alice.id))).toHaveLength(0);
     expect(await db.select().from(targetRoles).where(eq(targetRoles.userId, alice.id))).toHaveLength(0);
+  });
+
+  it("returns null or false cleanly when role helpers receive an invalid UUID", async () => {
+    const alice = await createUser("alice@example.com");
+
+    expect(await getTargetRole(alice.id, "not-a-uuid")).toBeNull();
+    expect(
+      await updateTargetRole(alice.id, "not-a-uuid", {
+        title: "Staff Engineer",
+        company: null,
+        seniorityLevel: "Staff",
+        jobDescription: "Own reliability.",
+      }),
+    ).toBeNull();
+    expect(await reextractTargetRoleBrief(alice.id, "not-a-uuid")).toBeNull();
+    expect(await deleteTargetRole(alice.id, "not-a-uuid")).toBe(false);
   });
 });

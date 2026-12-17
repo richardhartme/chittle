@@ -91,8 +91,40 @@ describe("NewTargetRoleForm", () => {
   it("shows no-key guidance and plain Save button when no Anthropic key is saved", () => {
     render(<NewTargetRoleForm hasAnthropicKey={false} />);
 
-    expect(screen.getByRole("button", { name: /^save target role$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Target Role" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /account/i })).toHaveAttribute("href", "/account");
+  });
+
+  it("preserves entered values when validation fails and clears them after saving", async () => {
+    mockCreateTargetRole.mockResolvedValueOnce({ error: "Job description is too short." });
+
+    render(<NewTargetRoleForm hasAnthropicKey={false} />);
+    const titleInput = screen.getByLabelText(/job title/i);
+    const companyInput = screen.getByLabelText(/company/i);
+    const seniorityInput = screen.getByLabelText(/seniority level/i);
+    const jdInput = screen.getByLabelText(/job description/i);
+
+    fireEvent.change(titleInput, { target: { value: "Staff Engineer" } });
+    fireEvent.change(companyInput, { target: { value: "Acme" } });
+    fireEvent.change(seniorityInput, { target: { value: "Staff" } });
+    fireEvent.change(jdInput, { target: { value: "Short JD" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Target Role" }));
+
+    await waitFor(() => expect(screen.getByText("Job description is too short.")).toBeInTheDocument());
+    expect(titleInput).toHaveValue("Staff Engineer");
+    expect(companyInput).toHaveValue("Acme");
+    expect(seniorityInput).toHaveValue("Staff");
+    expect(jdInput).toHaveValue("Short JD");
+
+    // Subsequent successful save clears controlled inputs.
+    mockCreateTargetRole.mockResolvedValueOnce({ saved: true, roleId: sampleRole.id, extracted: false });
+    fireEvent.click(screen.getByRole("button", { name: "Save Target Role" }));
+
+    await waitFor(() => expect(screen.getByText(/target role saved/i)).toBeInTheDocument());
+    expect(titleInput).toHaveValue("");
+    expect(companyInput).toHaveValue("");
+    expect(seniorityInput).toHaveValue("");
+    expect(jdInput).toHaveValue("");
   });
 
   it("displays an extraction warning returned by the server action", async () => {
@@ -180,5 +212,48 @@ describe("TargetRoleCard", () => {
     const submitted = mockUpdateTargetRole.mock.calls[0][1] as FormData;
     expect(submitted.get("title")).toBe("Principal Platform Engineer");
     expect(submitted.get("reextract")).toBe("1");
+  });
+
+  it("preserves edited details when updateTargetRoleAction returns a validation error", async () => {
+    mockUpdateTargetRole.mockResolvedValueOnce({ error: "Enter a valid job description." });
+
+    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={false} />);
+    fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
+
+    const titleInput = screen.getByLabelText(/job title/i);
+    const jdInput = screen.getByLabelText(/job description/i);
+    fireEvent.change(titleInput, { target: { value: "Principal Platform Engineer" } });
+    fireEvent.change(jdInput, { target: { value: "Updated JD details that must not be lost." } });
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => expect(screen.getByText("Enter a valid job description.")).toBeInTheDocument());
+    expect(titleInput).toHaveValue("Principal Platform Engineer");
+    expect(jdInput).toHaveValue("Updated JD details that must not be lost.");
+  });
+
+  it("confirms before deleting a Target Role and disables the delete button while pending", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
+    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={false} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(mockDeleteTargetRole).not.toHaveBeenCalled();
+
+    let resolveDelete!: () => void;
+    mockDeleteTargetRole.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        }),
+    );
+    confirmSpy.mockReturnValueOnce(true);
+
+    fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
+    expect(confirmSpy).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.getByRole("button", { name: /deleting/i })).toBeDisabled());
+
+    resolveDelete();
+    await waitFor(() => expect(mockDeleteTargetRole).toHaveBeenCalledTimes(1));
+    confirmSpy.mockRestore();
   });
 });

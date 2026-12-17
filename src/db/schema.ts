@@ -124,7 +124,7 @@ export const recordings = pgTable(
       .references(() => topics.id, { onDelete: "restrict" }),
     // Optional link to a Story in the speaker's Story Bank. Deleting the Story detaches its recordings.
     storyId: uuid("story_id").references(() => stories.id, { onDelete: "set null" }),
-    // Optional link to a Target Role the speaker practiced for. Deleting the Role detaches its recordings.
+    // Optional link to a Target Role the speaker practised for. Deleting the Role detaches its recordings.
     targetRoleId: uuid("target_role_id").references(() => targetRoles.id, { onDelete: "set null" }),
     storageKey: text("storage_key").notNull().unique(),
     mimeType: text("mime_type").notNull(),

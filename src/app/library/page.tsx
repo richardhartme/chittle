@@ -53,7 +53,7 @@ async function Library({ searchParams }: Pick<PageProps<"/library">, "searchPara
     })
     .from(recordings)
     .innerJoin(topics, eq(topics.id, recordings.topicId))
-    .leftJoin(targetRoles, eq(targetRoles.id, recordings.targetRoleId))
+    .leftJoin(targetRoles, and(eq(targetRoles.id, recordings.targetRoleId), eq(targetRoles.userId, user.id)))
     .leftJoin(assessments, eq(assessments.recordingId, recordings.id))
     .where(roleCondition ? and(eq(recordings.userId, user.id), roleCondition) : eq(recordings.userId, user.id))
     .orderBy(desc(recordings.createdAt));
