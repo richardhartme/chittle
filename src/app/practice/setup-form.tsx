@@ -11,13 +11,20 @@ import {
   SPEAK_TIMES,
   type SpeakSeconds,
   setupHref,
+  type StorySummary,
   type TopicSummary,
 } from "@/lib/practice";
 
 /** A setup to start from, e.g. when coming back from the record page. Every field is optional. */
-export type InitialSetup = { category?: string; topic?: TopicSummary; speakSeconds?: SpeakSeconds; mode?: Mode };
+export type InitialSetup = {
+  category?: string;
+  topic?: TopicSummary;
+  speakSeconds?: SpeakSeconds;
+  mode?: Mode;
+  storyId?: string;
+};
 
-type Props = { categories: { slug: string; name: string }[]; initial?: InitialSetup };
+type Props = { categories: { slug: string; name: string }[]; stories?: StorySummary[]; initial?: InitialSetup };
 
 const MODE_KEY = "chittle:practice-mode";
 
@@ -52,11 +59,12 @@ const MODE_OPTIONS: { value: Mode; label: string }[] = [
 
 const speakTimeLabel = (seconds: SpeakSeconds) => (seconds === null ? "Unlimited" : `${seconds / 60} min`);
 
-export function SetupForm({ categories, initial = {} }: Props) {
+export function SetupForm({ categories, stories = [], initial = {} }: Props) {
   const router = useRouter();
 
   const [category, setCategory] = useState(initial.category ?? categories[0]?.slug ?? "");
   const [topic, setTopic] = useState<TopicSummary | null>(initial.topic ?? null);
+  const [storyId, setStoryId] = useState(initial.storyId ?? "");
   const [topicError, setTopicError] = useState<string | null>(null);
   const [loadingTopic, setLoadingTopic] = useState(false);
   const [categoryTopics, setCategoryTopics] = useState<TopicSummary[]>([]);
@@ -152,7 +160,7 @@ export function SetupForm({ categories, initial = {} }: Props) {
 
   function continueToRecord() {
     if (!topic) return;
-    const setup = { topicId: topic.id, speakSeconds, mode };
+    const setup = { topicId: topic.id, speakSeconds, mode, ...(storyId ? { storyId } : {}) };
     // Save the setup in this page's history entry, so going back restores it even after a reload.
     window.history.replaceState(null, "", setupHref("/practice", setup));
     router.push(setupHref("/practice/record", setup));
@@ -242,6 +250,20 @@ export function SetupForm({ categories, initial = {} }: Props) {
         <p className="muted">Choose an interview question from the list, or get one at random.</p>
       )}
       {topicError && <p className="error">{topicError}</p>}
+
+      {stories.length > 0 && (
+        <label>
+          Story (optional)
+          <select value={storyId} onChange={(event) => setStoryId(event.target.value)}>
+            <option value="">No story</option>
+            {stories.map((story) => (
+              <option key={story.id} value={story.id}>
+                {story.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {/* How to record it. */}
       <div className="row setup-options">

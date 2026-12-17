@@ -5,7 +5,15 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { requireUser } from "@/lib/auth/session";
-import { createStory, deleteStory, parseStoryFormData, updateStory } from "@/lib/stories";
+import { DEFAULT_SPEAK_SECONDS, setupHref } from "@/lib/practice";
+import {
+  createStory,
+  deleteStory,
+  findOrCreateRehearsalTopic,
+  getStory,
+  parseStoryFormData,
+  updateStory,
+} from "@/lib/stories";
 
 export type StoryFormState = { error?: string; saved?: boolean } | undefined;
 
@@ -41,4 +49,26 @@ export async function deleteStoryAction(formData: FormData) {
     await deleteStory(user.id, storyId.data);
   }
   redirect("/stories");
+}
+
+/** Starts a direct free-rehearsal recording session for one of the speaker's Stories. */
+export async function rehearseStoryAction(formData: FormData) {
+  const user = await requireUser();
+  const storyId = z.uuid().safeParse(formData.get("storyId"));
+  if (!storyId.success) redirect("/stories");
+
+  const story = await getStory(user.id, storyId.data);
+  if (!story) redirect("/stories");
+
+  const topic = await findOrCreateRehearsalTopic(user.id, story);
+  if (!topic) redirect(`/practice?story=${story.id}`);
+
+  redirect(
+    setupHref("/practice/record", {
+      topicId: topic.id,
+      speakSeconds: DEFAULT_SPEAK_SECONDS,
+      mode: "video",
+      storyId: story.id,
+    }),
+  );
 }

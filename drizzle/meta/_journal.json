@@ -85,6 +85,13 @@
       "when": 1797457128297,
       "tag": "0011_speaker_profile_and_target_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797457685224,
+      "tag": "0012_recordings_story_link",
+      "breakpoints": true
     }
   ]
 }

@@ -7,11 +7,13 @@ import { recordings } from "@/db/schema";
 import { startAssessment } from "@/lib/assessment";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getStorage } from "@/lib/storage";
+import { getStory } from "@/lib/stories";
 import { findTopic } from "@/lib/topics/next-topic";
 
 const querySchema = z.object({
   topicId: z.uuid(),
   durationSeconds: z.coerce.number().int().min(0),
+  storyId: z.uuid().optional(),
 });
 
 const EXTENSIONS: Record<string, string> = {
@@ -45,6 +47,14 @@ export async function POST(request: Request) {
   const topic = await findTopic(user.id, query.data.topicId);
   if (!topic) return Response.json({ error: "That topic doesn't exist." }, { status: 400 });
 
+  let storyId: string | null = null;
+  if (query.data.storyId) {
+    // Scoped to the signed-in user, so another speaker's story is treated as unknown.
+    const story = await getStory(user.id, query.data.storyId);
+    if (!story) return Response.json({ error: "That story doesn't exist." }, { status: 400 });
+    storyId = story.id;
+  }
+
   const id = randomUUID();
   const storageKey = `${user.id}/${id}.${EXTENSIONS[mimeType] ?? "bin"}`;
   const storage = getStorage();
@@ -60,6 +70,7 @@ export async function POST(request: Request) {
       id,
       userId: user.id,
       topicId: topic.id,
+      storyId,
       storageKey,
       mimeType,
       sizeBytes,

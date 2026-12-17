@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { stories } from "@/db/schema";
+import { recordings, stories, topics } from "@/db/schema";
 import { signIn } from "@/test/auth";
-import { createStory, createUser, db, resetDb } from "@/test/db";
+import { createCategory, createRecording, createStory, createTopic, createUser, db, resetDb } from "@/test/db";
 import { redirectedTo, refresh, resetNextMocks } from "@/test/next";
 
-import { createStoryAction, deleteStoryAction, updateStoryAction } from "./actions";
+import { createStoryAction, deleteStoryAction, rehearseStoryAction, updateStoryAction } from "./actions";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
@@ -243,5 +243,60 @@ describe("deleteStoryAction", () => {
     const rows = await db.select().from(stories).where(eq(stories.id, story.id));
     expect(rows).toHaveLength(1);
     expect(rows[0].title).toBe("Protected");
+  });
+
+  it("detaches linked recordings without deleting them when the story is deleted", async () => {
+    const user = await signIn();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a time you led a project.");
+    const story = await createStory(user.id, { title: "To detach" });
+    const rec = await createRecording(user.id, topic.id, { storyId: story.id });
+
+    expect(await redirectedTo(() => deleteStoryAction(form({ storyId: story.id })))).toBe("/stories");
+
+    const [remaining] = await db.select().from(recordings).where(eq(recordings.id, rec.id));
+    expect(remaining).toBeDefined();
+    expect(remaining.storyId).toBeNull();
+  });
+});
+
+describe("rehearseStoryAction", () => {
+  it("redirects signed-out speakers to /login", async () => {
+    const owner = await createUser();
+    const story = await createStory(owner.id, { title: "A story" });
+
+    expect(await redirectedTo(() => rehearseStoryAction(form({ storyId: story.id })))).toBe("/login");
+  });
+
+  it("creates a private free-rehearsal topic in behavioural and redirects straight to the record screen", async () => {
+    const user = await signIn();
+    await createCategory("behavioural", "Behavioural", "star");
+    const story = await createStory(user.id, { title: "Zero-downtime migration" });
+
+    const firstTarget = await redirectedTo(() => rehearseStoryAction(form({ storyId: story.id })));
+    const secondTarget = await redirectedTo(() => rehearseStoryAction(form({ storyId: story.id })));
+
+    const createdTopics = await db.select().from(topics);
+    expect(createdTopics).toHaveLength(1);
+    expect(createdTopics[0]).toMatchObject({
+      userId: user.id,
+      source: "custom",
+      text: "Free rehearsal: Zero-downtime migration",
+    });
+
+    const expected = `/practice/record?topic=${createdTopics[0].id}&speak=120&mode=video&story=${story.id}`;
+    expect(firstTarget).toBe(expected);
+    expect(secondTarget).toBe(expected);
+  });
+
+  it("rejects another user's story or invalid storyId without creating a topic", async () => {
+    const owner = await createUser("owner@example.com");
+    await createCategory("behavioural", "Behavioural", "star");
+    const story = await createStory(owner.id, { title: "Owner story" });
+    await signIn("other@example.com");
+
+    expect(await redirectedTo(() => rehearseStoryAction(form({ storyId: story.id })))).toBe("/stories");
+    expect(await redirectedTo(() => rehearseStoryAction(form({ storyId: "not-a-uuid" })))).toBe("/stories");
+    expect(await db.select().from(topics)).toHaveLength(0);
   });
 });

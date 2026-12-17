@@ -485,3 +485,25 @@ describe("cleanup", () => {
     await waitFor(() => expect(FakeAudioContext.instances).toHaveLength(2));
   });
 });
+
+describe("recording with an attached story", () => {
+  const story = { id: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d", title: "Zero-downtime billing migration" };
+
+  it("shows the attached story title, preserves it in Change setup, and sends storyId on upload", async () => {
+    const user = userEvent.setup();
+    render(<RecordSession topic={topic} speakSeconds={120} mode="video" story={story} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+
+    expect(screen.getByText(/Zero-downtime billing migration/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Change setup" })).toHaveAttribute(
+      "href",
+      `/practice?topic=${topic.id}&speak=120&mode=video&story=${story.id}`,
+    );
+
+    await user.click(startButton());
+    await user.click(stopButton());
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/library/rec-9"));
+    expect(uploadQuery()).toEqual({ topicId: topic.id, durationSeconds: "0", storyId: story.id });
+  });
+});

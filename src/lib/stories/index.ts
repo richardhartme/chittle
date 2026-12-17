@@ -1,11 +1,21 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db";
-import { stories, type Story, type TargetRole } from "@/db/schema";
+import {
+  assessments,
+  categories,
+  recordings,
+  stories,
+  topics,
+  type Story,
+  type TargetRole,
+  type Topic,
+} from "@/db/schema";
+import { assessmentStateColumns, toAssessmentState, type AssessmentState } from "@/lib/assessment/status";
 import { listTargetRoles } from "@/lib/roles";
 
-import { storyInputSchema, type StoryInput } from "./constants";
+import { freeRehearsalTopicText, isFreeRehearsalTopic, storyInputSchema, type StoryInput } from "./constants";
 import { buildCompetencyCoverage, type CompetencyCoverageMatrix } from "./coverage";
 
 export * from "./constants";
@@ -81,6 +91,143 @@ export async function deleteStory(userId: string, storyId: string): Promise<bool
     .where(and(eq(stories.id, storyId), eq(stories.userId, userId)))
     .returning({ id: stories.id });
   return deleted.length > 0;
+}
+
+/**
+ * Finds or creates a private custom topic in the Behavioural (STAR) category for rehearsing a
+ * Story directly. Reusing the same topic lets retake comparisons track progress across rehearsals.
+ */
+export async function findOrCreateRehearsalTopic(userId: string, story: Pick<Story, "title">): Promise<Topic | null> {
+  const [behavioural] = await db.select().from(categories).where(eq(categories.slug, "behavioural"));
+  const category = behavioural ?? (await db.select().from(categories).orderBy(asc(categories.name)).limit(1))[0];
+  if (!category) return null;
+
+  const text = freeRehearsalTopicText(story.title);
+  const [existing] = await db
+    .select()
+    .from(topics)
+    .where(
+      and(
+        eq(topics.categoryId, category.id),
+        eq(topics.userId, userId),
+        eq(topics.source, "custom"),
+        eq(topics.text, text),
+      ),
+    )
+    .orderBy(desc(topics.createdAt))
+    .limit(1);
+  if (existing) return existing;
+
+  const [created] = await db
+    .insert(topics)
+    .values({ categoryId: category.id, text, source: "custom", userId })
+    .returning();
+  return created;
+}
+
+export type StoryTake = {
+  id: string;
+  createdAt: Date;
+  durationSeconds: number;
+  mimeType: string;
+  topicId: string;
+  topicText: string;
+  categoryName: string;
+  angleLabel: string;
+  isFreeRehearsal: boolean;
+  assessmentStatus: AssessmentState["status"];
+  totalScore: number | null;
+};
+
+export type StoryScorePoint = {
+  recordingId: string;
+  score: number;
+  createdAt: Date;
+};
+
+export type StoryTakeHistory = {
+  takes: StoryTake[];
+  takeCount: number;
+  scoredCount: number;
+  bestScore: number | null;
+  latestScore: number | null;
+  /** Scored takes in chronological order (oldest first) for tracking progress over time. */
+  scoreProgression: StoryScorePoint[];
+};
+
+const EMPTY_TAKE_HISTORY: StoryTakeHistory = {
+  takes: [],
+  takeCount: 0,
+  scoredCount: 0,
+  bestScore: null,
+  latestScore: null,
+  scoreProgression: [],
+};
+
+/**
+ * Lists all recordings linked to a speaker's Story, newest first, labelled by question/angle (or
+ * "Free rehearsal"), along with best score and chronological score progression. Strictly scoped to
+ * `userId`.
+ */
+export async function getStoryTakeHistory(userId: string, storyId: string): Promise<StoryTakeHistory> {
+  if (!z.uuid().safeParse(storyId).success) return EMPTY_TAKE_HISTORY;
+
+  const rows = await db
+    .select({
+      id: recordings.id,
+      createdAt: recordings.createdAt,
+      durationSeconds: recordings.durationSeconds,
+      mimeType: recordings.mimeType,
+      topicId: recordings.topicId,
+      topicText: topics.text,
+      categoryName: categories.name,
+      assessment: assessmentStateColumns,
+      totalScore: assessments.totalScore,
+    })
+    .from(recordings)
+    .innerJoin(topics, eq(topics.id, recordings.topicId))
+    .innerJoin(categories, eq(categories.id, topics.categoryId))
+    .leftJoin(assessments, eq(assessments.recordingId, recordings.id))
+    .where(and(eq(recordings.userId, userId), eq(recordings.storyId, storyId)))
+    .orderBy(desc(recordings.createdAt));
+
+  if (rows.length === 0) return EMPTY_TAKE_HISTORY;
+
+  const takes: StoryTake[] = rows.map((row) => {
+    const assessmentStatus = toAssessmentState(row.assessment).status;
+    const freeRehearsal = isFreeRehearsalTopic(row.topicText);
+    return {
+      id: row.id,
+      createdAt: row.createdAt,
+      durationSeconds: row.durationSeconds,
+      mimeType: row.mimeType,
+      topicId: row.topicId,
+      topicText: row.topicText,
+      categoryName: row.categoryName,
+      angleLabel: freeRehearsal ? "Free rehearsal" : row.topicText,
+      isFreeRehearsal: freeRehearsal,
+      assessmentStatus,
+      totalScore: assessmentStatus === "done" ? row.totalScore : null,
+    };
+  });
+
+  const scoredNewestFirst = takes.filter(
+    (take): take is StoryTake & { totalScore: number } => take.totalScore !== null,
+  );
+  const scoreProgression: StoryScorePoint[] = [...scoredNewestFirst]
+    .reverse()
+    .map((take) => ({ recordingId: take.id, score: take.totalScore, createdAt: take.createdAt }));
+  const bestScore = scoredNewestFirst.length > 0 ? Math.max(...scoredNewestFirst.map((take) => take.totalScore)) : null;
+  const latestScore = scoredNewestFirst[0]?.totalScore ?? null;
+
+  return {
+    takes,
+    takeCount: takes.length,
+    scoredCount: scoredNewestFirst.length,
+    bestScore,
+    latestScore,
+    scoreProgression,
+  };
 }
 
 export type StoryBankCoverage = {

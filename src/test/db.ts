@@ -114,19 +114,24 @@ export async function createAssessedRecording(
   topicId: string,
   {
     createdAt,
+    storyId,
     status = "done",
     scores = ASSESSED_SCORES,
     totalScore = Object.values(scores).reduce((sum, score) => sum + score, 0),
     areasToImprove = ["Open with your point", "Cut the hedges"],
   }: {
     createdAt?: Date;
+    storyId?: string | null;
     status?: schema.AssessmentStatus;
     scores?: Record<DimensionKey, number>;
     totalScore?: number | null;
     areasToImprove?: string[];
   } = {},
 ) {
-  const recording = await createRecording(userId, topicId, createdAt ? { createdAt } : {});
+  const recording = await createRecording(userId, topicId, {
+    ...(createdAt ? { createdAt } : {}),
+    ...(storyId !== undefined ? { storyId } : {}),
+  });
   const at = createdAt ?? new Date();
   const done = status === "done";
   const judged = done && totalScore !== null;

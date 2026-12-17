@@ -1,10 +1,30 @@
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createTargetRole, createUser, resetDb } from "@/test/db";
+import { recordings, stories, topics } from "@/db/schema";
+import {
+  createAssessedRecording,
+  createCategory,
+  createRecording,
+  createTargetRole,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 
-import { parseStoryFormData } from "./constants";
+import { freeRehearsalTopicText, isFreeRehearsalTopic, parseStoryFormData } from "./constants";
 
-import { createStory, deleteStory, getStory, getStoryBankCoverage, listStories, updateStory } from "./index";
+import {
+  createStory,
+  deleteStory,
+  findOrCreateRehearsalTopic,
+  getStory,
+  getStoryBankCoverage,
+  getStoryTakeHistory,
+  listStories,
+  updateStory,
+} from "./index";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 
@@ -231,6 +251,224 @@ describe("stories store", () => {
     });
 
     expect((await listStories(user.id)).map((s) => s.id)).toEqual([first.id, second.id]);
+  });
+
+  it("detaches linked recordings (set null) when a story is deleted, and keeps the story when a recording is deleted", async () => {
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a conflict.");
+    const story = await createStory(user.id, {
+      title: "Schema disagreement",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: ["conflict"],
+      readiness: "practising",
+    });
+
+    const recKeep = await createRecording(user.id, topic.id, { storyId: story.id });
+    const recDelete = await createRecording(user.id, topic.id, { storyId: story.id });
+
+    // Deleting a recording leaves the story intact.
+    await db.delete(recordings).where(eq(recordings.id, recDelete.id));
+    expect((await getStory(user.id, story.id))?.id).toBe(story.id);
+
+    // Deleting the story detaches the remaining recording without deleting it.
+    expect(await deleteStory(user.id, story.id)).toBe(true);
+    expect(await db.select().from(stories)).toHaveLength(0);
+
+    const [detached] = await db.select().from(recordings).where(eq(recordings.id, recKeep.id));
+    expect(detached).toBeDefined();
+    expect(detached.storyId).toBeNull();
+  });
+});
+
+describe("free rehearsal helpers", () => {
+  it("formats and recognises free rehearsal topic text", () => {
+    const text = freeRehearsalTopicText("Migrating payments without downtime");
+    expect(text).toBe("Free rehearsal: Migrating payments without downtime");
+    expect(isFreeRehearsalTopic(text)).toBe(true);
+    expect(isFreeRehearsalTopic("Tell me about a time you led a migration.")).toBe(false);
+  });
+
+  it("creates and reuses a private custom topic in behavioural for direct story rehearsal", async () => {
+    const user = await createUser();
+    const other = await createUser("other@example.com");
+    const behavioural = await createCategory("behavioural", "Behavioural", "star");
+    const story = await createStory(user.id, {
+      title: "Cutting checkout latency",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+    });
+
+    const first = await findOrCreateRehearsalTopic(user.id, story);
+    const second = await findOrCreateRehearsalTopic(user.id, story);
+
+    expect(first).not.toBeNull();
+    expect(second?.id).toBe(first?.id);
+    expect(first?.categoryId).toBe(behavioural.id);
+    expect(first?.source).toBe("custom");
+    expect(first?.userId).toBe(user.id);
+    expect(isFreeRehearsalTopic(first!.text)).toBe(true);
+
+    // Another user gets their own private topic, never reusing the first user's.
+    const otherTopic = await findOrCreateRehearsalTopic(other.id, story);
+    expect(otherTopic?.id).not.toBe(first?.id);
+    expect(otherTopic?.userId).toBe(other.id);
+    expect(await db.select().from(topics)).toHaveLength(2);
+  });
+});
+
+describe("getStoryTakeHistory", () => {
+  it("returns linked takes newest-first labelled by question angle or Free rehearsal with best score and chronological progression", async () => {
+    const user = await createUser();
+    const behavioural = await createCategory("behavioural", "Behavioural", "star");
+    const walkthrough = await createCategory(
+      "project-walkthrough",
+      "Project / Technical Walkthrough",
+      "context_tradeoffs_outcome",
+    );
+    const story = await createStory(user.id, {
+      title: "Zero-downtime billing migration",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: ["ownership", "technical_depth"],
+      readiness: "practising",
+    });
+    const otherStory = await createStory(user.id, {
+      title: "Other story",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+    });
+
+    const rehearsalTopic = (await findOrCreateRehearsalTopic(user.id, story))!;
+    const angleTopic = await createTopic(walkthrough.id, "Describe an architectural trade-off you made.");
+    const unrelatedTopic = await createTopic(behavioural.id, "Unrelated question.");
+
+    const t1 = new Date("2026-01-01T10:00:00Z");
+    const t2 = new Date("2026-01-02T10:00:00Z");
+    const t3 = new Date("2026-01-03T10:00:00Z");
+    const t4 = new Date();
+
+    const take1 = await createAssessedRecording(user.id, rehearsalTopic.id, {
+      storyId: story.id,
+      createdAt: t1,
+      totalScore: 680,
+    });
+    const take2 = await createAssessedRecording(user.id, angleTopic.id, {
+      storyId: story.id,
+      createdAt: t2,
+      totalScore: 810,
+    });
+    const take3 = await createAssessedRecording(user.id, angleTopic.id, {
+      storyId: story.id,
+      createdAt: t3,
+      totalScore: 760,
+    });
+    const take4Pending = await createAssessedRecording(user.id, rehearsalTopic.id, {
+      storyId: story.id,
+      createdAt: t4,
+      status: "pending",
+    });
+
+    // Unlinked and other-story recordings must be excluded.
+    await createAssessedRecording(user.id, unrelatedTopic.id, { totalScore: 950 });
+    await createAssessedRecording(user.id, unrelatedTopic.id, { storyId: otherStory.id, totalScore: 990 });
+
+    const history = await getStoryTakeHistory(user.id, story.id);
+
+    expect(history.takeCount).toBe(4);
+    expect(history.scoredCount).toBe(3);
+    expect(history.bestScore).toBe(810);
+    expect(history.latestScore).toBe(760);
+    expect(history.scoreProgression).toEqual([
+      { recordingId: take1.id, score: 680, createdAt: t1 },
+      { recordingId: take2.id, score: 810, createdAt: t2 },
+      { recordingId: take3.id, score: 760, createdAt: t3 },
+    ]);
+    expect(
+      history.takes.map((t) => ({
+        id: t.id,
+        angleLabel: t.angleLabel,
+        isFreeRehearsal: t.isFreeRehearsal,
+        assessmentStatus: t.assessmentStatus,
+        totalScore: t.totalScore,
+      })),
+    ).toEqual([
+      {
+        id: take4Pending.id,
+        angleLabel: "Free rehearsal",
+        isFreeRehearsal: true,
+        assessmentStatus: "pending",
+        totalScore: null,
+      },
+      {
+        id: take3.id,
+        angleLabel: "Describe an architectural trade-off you made.",
+        isFreeRehearsal: false,
+        assessmentStatus: "done",
+        totalScore: 760,
+      },
+      {
+        id: take2.id,
+        angleLabel: "Describe an architectural trade-off you made.",
+        isFreeRehearsal: false,
+        assessmentStatus: "done",
+        totalScore: 810,
+      },
+      {
+        id: take1.id,
+        angleLabel: "Free rehearsal",
+        isFreeRehearsal: true,
+        assessmentStatus: "done",
+        totalScore: 680,
+      },
+    ]);
+  });
+
+  it("isolates take history across users and handles invalid UUIDs cleanly", async () => {
+    const owner = await createUser("owner@example.com");
+    const other = await createUser("other@example.com");
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about ownership.");
+    const story = await createStory(owner.id, {
+      title: "Private story",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+    });
+    await createAssessedRecording(owner.id, topic.id, { storyId: story.id, totalScore: 750 });
+
+    expect(await getStoryTakeHistory(other.id, story.id)).toEqual({
+      takes: [],
+      takeCount: 0,
+      scoredCount: 0,
+      bestScore: null,
+      latestScore: null,
+      scoreProgression: [],
+    });
+    expect(await getStoryTakeHistory(owner.id, "not-a-uuid")).toEqual({
+      takes: [],
+      takeCount: 0,
+      scoredCount: 0,
+      bestScore: null,
+      latestScore: null,
+      scoreProgression: [],
+    });
   });
 });
 

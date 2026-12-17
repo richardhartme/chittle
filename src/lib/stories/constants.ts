@@ -17,6 +17,18 @@ export const STORY_LIMITS = {
   note: 4000,
 } as const;
 
+export const FREE_REHEARSAL_PREFIX = "Free rehearsal: ";
+
+/** Formats the private custom topic text used when rehearsing a Story directly. */
+export function freeRehearsalTopicText(storyTitle: string): string {
+  return `${FREE_REHEARSAL_PREFIX}${storyTitle.trim()}`.slice(0, 300);
+}
+
+/** Whether a topic's text represents a direct free-rehearsal take rather than an interview question angle. */
+export function isFreeRehearsalTopic(topicText: string): boolean {
+  return topicText.startsWith(FREE_REHEARSAL_PREFIX);
+}
+
 export const storyReadinessSchema = z.enum(STORY_READINESS_IDS);
 
 export const storyInputSchema = z.object({

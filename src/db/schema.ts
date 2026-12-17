@@ -114,13 +114,18 @@ export const recordings = pgTable(
     topicId: uuid("topic_id")
       .notNull()
       .references(() => topics.id, { onDelete: "restrict" }),
+    // Optional link to a Story in the speaker's Story Bank. Deleting the Story detaches its recordings.
+    storyId: uuid("story_id").references(() => stories.id, { onDelete: "set null" }),
     storageKey: text("storage_key").notNull().unique(),
     mimeType: text("mime_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
     durationSeconds: integer("duration_seconds").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("recordings_user_created_idx").on(t.userId, t.createdAt)],
+  (t) => [
+    index("recordings_user_created_idx").on(t.userId, t.createdAt),
+    index("recordings_story_created_idx").on(t.storyId, t.createdAt),
+  ],
 );
 
 export const provider = pgEnum("provider", ["deepgram", "anthropic"]);
