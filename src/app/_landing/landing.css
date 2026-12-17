@@ -145,6 +145,15 @@ body:has(.landing) .container {
   gap: 0.75rem;
 }
 
+.hero-free {
+  max-width: 34rem;
+  text-wrap: balance;
+}
+
+.hero-free strong {
+  color: var(--ink);
+}
+
 .hero-categories {
   display: flex;
   flex-direction: column;

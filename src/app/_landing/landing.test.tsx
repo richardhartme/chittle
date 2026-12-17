@@ -31,6 +31,23 @@ describe("Landing", () => {
     expect(screen.getAllByRole("link", { name: "Get started with email" })).toHaveLength(2);
   });
 
+  it("says at the top that Chittle is free, and that the providers charge for assessment", () => {
+    const { container } = render(<Landing />);
+    const hero = container.querySelector(".landing-hero");
+
+    expect(hero).toHaveTextContent(/free to use/i);
+    expect(hero).toHaveTextContent(/your own Deepgram and Anthropic keys/i);
+  });
+
+  it("answers what Chittle costs and where recordings go", () => {
+    render(<Landing />);
+    const answerTo = (question: string) => screen.getByRole("heading", { name: question }).parentElement;
+
+    expect(answerTo("Is Chittle free?")).toHaveTextContent(/providers bill you directly/i);
+    expect(answerTo("Where do my recordings go?")).toHaveTextContent(/Deepgram.*Anthropic/i);
+    expect(answerTo("Who can see my recordings?")).toHaveTextContent(/Deleting your account/i);
+  });
+
   it("has the sections the header links to", () => {
     const { container } = render(<Landing />);
     for (const id of ["how-it-works", "scoring", "questions"]) {

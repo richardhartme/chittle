@@ -192,7 +192,8 @@ Substance & Role Fit, Shape, Brevity and Conviction (650 points) are shown under
 - Focused entirely on interview preparation and story rehearsal: explains what Chittle does, the interview workflow (set your Target Role & Story Bank, record your answer with optional cue cards, get role-calibrated feedback and follow-up probes), and what's scored across the seven dimensions under "What you said" and "How you said it".
 - Follows one sample answer from first attempt to retake: its transcript marked up beside its seven scores, then four steps (Prepare, Record, Tighten, Retake), each beside an illustration. The illustrations are drawn in code, not screenshots, and labelled as a sample. The words and judged scores are the demo account's (`npm run db:seed-demo`); the measured scores are illustrative.
 - Has its own layout, in `src/app/_landing/landing.css`, on the app's shared look (see Look).
-- Answers common questions, including that assessment and Role Brief extraction run on the speaker's own Deepgram and Anthropic keys, mentions the dashboard, then ends with a second "Get started with email" button.
+- Says under the headline that Chittle is free to use, and that speakers pay Deepgram and Anthropic directly for assessment.
+- Answers common questions, including what Chittle costs, that assessment and Role Brief extraction run on the speaker's own Deepgram and Anthropic keys, who can see recordings, where they're sent and what deleting removes, mentions the dashboard, then ends with a second "Get started with email" button.
 
 ### Dashboard (signed-in home, `/`)
 
