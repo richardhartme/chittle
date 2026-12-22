@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { assessments, recordings, targetRoles, topics, transcripts } from "@/db/schema";
 import { SCORING_VERSION } from "@/lib/assessment/version";
+import { resetRateLimits, setRateLimitClock } from "@/lib/rate-limit";
 import { signIn } from "@/test/auth";
 import {
   createCategory,
@@ -18,7 +19,7 @@ import {
   resetDb,
 } from "@/test/db";
 import { saveTestKeys } from "@/test/keys";
-import { afterSettled, resetNextMocks } from "@/test/next";
+import { afterSettled, cookieJar, resetNextMocks } from "@/test/next";
 import { withTempStorage } from "@/test/storage";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
@@ -36,6 +37,7 @@ let topicId: string;
 beforeEach(async () => {
   await resetDb();
   resetNextMocks();
+  resetRateLimits();
   topicId = (await createTopic((await createCategory("a")).id, "A topic")).id;
 });
 
@@ -309,6 +311,31 @@ describe("POST /api/recordings", () => {
       const b = (await (await upload("two")).json()).id;
       expect(a).not.toBe(b);
       expect(await filesStored()).toHaveLength(2);
+    });
+
+    it("returns 429 with Retry-After when a speaker exceeds the upload rate limit", async () => {
+      let now = 1_000_000;
+      setRateLimitClock(() => now);
+      await signIn("alice@example.com");
+      const aliceCookie = cookieJar.get("chittle_session")!;
+
+      for (let i = 0; i < 10; i++) {
+        expect((await upload(`take-${i}`)).status).toBe(201);
+      }
+
+      const limited = await upload("over-limit");
+      expect(limited.status).toBe(429);
+      expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+      expect(await filesStored()).toHaveLength(10);
+
+      // Another speaker is unaffected.
+      await signIn("bob@example.com");
+      expect((await upload("bob-take")).status).toBe(201);
+
+      // After the 10-minute window elapses, Alice can upload again.
+      now += 10 * 60 * 1000;
+      cookieJar.set("chittle_session", aliceCookie);
+      expect((await upload("alice-after")).status).toBe(201);
     });
 
     describe("assessment", () => {

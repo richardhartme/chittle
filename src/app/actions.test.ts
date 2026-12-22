@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 
 import Anthropic, { APIConnectionError, AuthenticationError, PermissionDeniedError } from "@anthropic-ai/sdk";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -24,6 +24,7 @@ import { sendMagicLinkEmail } from "@/lib/auth/email";
 import { hashToken } from "@/lib/auth/tokens";
 import { focusVotesOn } from "@/lib/focus-votes";
 import { getProviderKeys } from "@/lib/provider-keys";
+import { resetRateLimits, setRateLimitClock } from "@/lib/rate-limit";
 import { signIn } from "@/test/auth";
 import { claudeReplies, stream } from "@/test/claude";
 import {
@@ -39,7 +40,7 @@ import {
 } from "@/test/db";
 import { judgementFixture, wordsOf } from "@/test/judgement";
 import { saveTestKeys } from "@/test/keys";
-import { after, afterSettled, cookieJar, redirectedTo, refresh, resetNextMocks } from "@/test/next";
+import { after, afterSettled, cookieJar, redirectedTo, refresh, requestHeaders, resetNextMocks } from "@/test/next";
 import { streamOf, withTempStorage } from "@/test/storage";
 
 import {
@@ -83,6 +84,7 @@ const form = (fields: Record<string, string>) => {
 beforeEach(async () => {
   await resetDb();
   resetNextMocks();
+  resetRateLimits();
   vi.mocked(sendMagicLinkEmail).mockReset().mockResolvedValue(undefined);
 });
 
@@ -117,6 +119,54 @@ describe("requestLoginLink", () => {
     expect(await requestLoginLink(undefined, form({ email: "a@example.com" }))).toEqual({
       error: "Couldn't send your sign-in link. Try again.",
     });
+  });
+
+  it("rate-limits repeated requests for the same normalised email and resets after the window", async () => {
+    let now = 1_000_000;
+    setRateLimitClock(() => now);
+
+    for (let i = 0; i < 5; i++) {
+      requestHeaders.set("x-forwarded-for", `203.0.113.${i + 1}`);
+      const variant = i % 2 === 0 ? "ada@example.com" : "  ADA@Example.COM ";
+      expect(await requestLoginLink(undefined, form({ email: variant }))).toEqual({ sent: true });
+    }
+
+    requestHeaders.set("x-forwarded-for", "203.0.113.99");
+    expect(await requestLoginLink(undefined, form({ email: "Ada@example.com" }))).toEqual({
+      error: "Too many sign-in requests. Try again in a few minutes.",
+    });
+    expect(sendMagicLinkEmail).toHaveBeenCalledTimes(5);
+
+    // Another email address from a fresh IP is unaffected.
+    expect(await requestLoginLink(undefined, form({ email: "other@example.com" }))).toEqual({ sent: true });
+
+    // Once the 15-minute window elapses, the throttled email can request a link again.
+    now += 15 * 60 * 1000;
+    expect(await requestLoginLink(undefined, form({ email: "ada@example.com" }))).toEqual({ sent: true });
+  });
+
+  it("rate-limits repeated requests from the same IP address and resets after the window", async () => {
+    let now = 2_000_000;
+    setRateLimitClock(() => now);
+    requestHeaders.set("x-forwarded-for", "198.51.100.10, 10.0.0.1");
+
+    for (let i = 0; i < 15; i++) {
+      expect(await requestLoginLink(undefined, form({ email: `speaker-${i}@example.com` }))).toEqual({ sent: true });
+    }
+
+    expect(await requestLoginLink(undefined, form({ email: "speaker-15@example.com" }))).toEqual({
+      error: "Too many sign-in requests. Try again in a few minutes.",
+    });
+    expect(sendMagicLinkEmail).toHaveBeenCalledTimes(15);
+
+    // A different client IP is still allowed.
+    requestHeaders.set("x-forwarded-for", "198.51.100.11");
+    expect(await requestLoginLink(undefined, form({ email: "speaker-15@example.com" }))).toEqual({ sent: true });
+
+    // Once the 15-minute window elapses, the original IP is allowed again.
+    now += 15 * 60 * 1000;
+    requestHeaders.set("x-forwarded-for", "198.51.100.10");
+    expect(await requestLoginLink(undefined, form({ email: "speaker-16@example.com" }))).toEqual({ sent: true });
   });
 });
 
@@ -155,6 +205,32 @@ describe("verifyLoginLink", () => {
 
     expect(await redirectedTo(() => verifyLoginLink(form({ token })))).toBe("/login?error=invalid");
     expect(await db.select().from(sessions)).toHaveLength(1);
+  });
+
+  it("revokes an existing session row when re-verifying or switching accounts", async () => {
+    await signIn("alice@example.com");
+    const oldToken = cookieJar.get("chittle_session")!.value;
+
+    const bobToken = await issueToken("bob@example.com");
+    expect(await redirectedTo(() => verifyLoginLink(form({ token: bobToken })))).toBe("/");
+
+    const allSessions = await db.select().from(sessions);
+    expect(allSessions).toHaveLength(1);
+    expect(allSessions[0].tokenHash).not.toBe(hashToken(oldToken));
+    expect(allSessions[0].tokenHash).toBe(hashToken(cookieJar.get("chittle_session")!.value));
+    const [bob] = await db.select().from(users).where(eq(users.email, "bob@example.com"));
+    expect(allSessions[0].userId).toBe(bob.id);
+  });
+
+  it("keeps an existing session intact when given an invalid token", async () => {
+    await signIn("alice@example.com");
+    const existingToken = cookieJar.get("chittle_session")!.value;
+
+    expect(await redirectedTo(() => verifyLoginLink(form({ token: "bogus" })))).toBe("/login?error=invalid");
+
+    const allSessions = await db.select().from(sessions);
+    expect(allSessions).toHaveLength(1);
+    expect(allSessions[0].tokenHash).toBe(hashToken(existingToken));
   });
 });
 
@@ -445,6 +521,71 @@ describe("deleteAccount", () => {
     expect(await db.select().from(recordings)).toHaveLength(1);
     await expect(stat(path.join(temp.root, otherRecording.storageKey))).resolves.toBeDefined();
   });
+
+  it("accepts case- and whitespace-variant email confirmation", async () => {
+    await signIn("me@example.com");
+
+    expect(await redirectedTo(() => deleteAccount(form({ confirm: "  Me@Example.COM \n" })))).toBe("/");
+    expect(await db.select().from(users)).toHaveLength(0);
+  });
+
+  it("revokes pending magic links for the deleted email so a prior link cannot recreate the account", async () => {
+    await requestLoginLink(undefined, form({ email: "me@example.com" }));
+    const link = vi.mocked(sendMagicLinkEmail).mock.calls.at(-1)![1];
+    const priorToken = new URL(link).searchParams.get("token")!;
+
+    await signIn("me@example.com");
+    expect(await redirectedTo(() => deleteAccount(form({ confirm: "me@example.com" })))).toBe("/");
+
+    expect(await db.select().from(magicLinks)).toHaveLength(0);
+    expect(await redirectedTo(() => verifyLoginLink(form({ token: priorToken })))).toBe("/login?error=invalid");
+    expect(await db.select().from(users)).toHaveLength(0);
+  });
+
+  it("preserves stored files and rolls back DB deletions if the database transaction fails", async () => {
+    const user = await signIn("me@example.com");
+    const recording = await createRecording(user.id, topicId);
+    await temp.storage().put(recording.storageKey, streamOf("video"));
+
+    await db.execute(sql`
+      create or replace function fail_user_delete() returns trigger as $$
+      begin
+        raise exception 'simulated delete failure';
+      end;
+      $$ language plpgsql;
+    `);
+    await db.execute(sql`
+      create trigger fail_user_delete_trigger
+      before delete on users
+      for each row execute function fail_user_delete();
+    `);
+
+    try {
+      await expect(deleteAccount(form({ confirm: "me@example.com" }))).rejects.toThrow();
+    } finally {
+      await db.execute(sql`drop trigger if exists fail_user_delete_trigger on users`);
+      await db.execute(sql`drop function if exists fail_user_delete`);
+    }
+
+    expect(await db.select().from(users)).toHaveLength(1);
+    expect(await db.select().from(recordings)).toHaveLength(1);
+    await expect(stat(path.join(temp.root, recording.storageKey))).resolves.toBeDefined();
+    expect(cookieJar.has("chittle_session")).toBe(true);
+  });
+
+  it("logs and still completes deletion if removing stored files fails after the DB transaction commits", async () => {
+    const user = await signIn("me@example.com");
+    const recording = await createRecording(user.id, topicId);
+    await temp.storage().put(recording.storageKey, streamOf("video"));
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(temp.storage(), "deletePrefix").mockRejectedValueOnce(new Error("disk offline"));
+
+    expect(await redirectedTo(() => deleteAccount(form({ confirm: "me@example.com" })))).toBe("/");
+
+    expect(await db.select().from(users)).toHaveLength(0);
+    expect(cookieJar.has("chittle_session")).toBe(false);
+    expect(errorLog).toHaveBeenCalled();
+  });
 });
 
 describe("saveProviderKey", () => {
@@ -569,6 +710,32 @@ describe("saveProviderKey", () => {
 
   it("requires sign-in", async () => {
     expect(await redirectedTo(() => save({ provider: "deepgram", key: "dg" }))).toBe("/login");
+  });
+
+  it("rate-limits repeated provider key checks per speaker without calling the provider once throttled", async () => {
+    let now = 3_000_000;
+    setRateLimitClock(() => now);
+    await signIn("alice@example.com");
+    const aliceCookie = cookieJar.get("chittle_session")!;
+
+    for (let i = 0; i < 10; i++) {
+      expect(await save({ provider: "deepgram", key: `dg-key-000${i}` })).toEqual({ saved: true });
+    }
+    expect(deepgramFetch).toHaveBeenCalledTimes(10);
+
+    expect(await save({ provider: "deepgram", key: "dg-key-over" })).toEqual({
+      error: "Too many key checks. Try again in a few minutes.",
+    });
+    expect(deepgramFetch).toHaveBeenCalledTimes(10);
+
+    // Another speaker is unaffected.
+    await signIn("bob@example.com");
+    expect(await save({ provider: "deepgram", key: "dg-bob-1234" })).toEqual({ saved: true });
+
+    // Once the 10-minute window elapses, Alice can check a key again.
+    now += 10 * 60 * 1000;
+    cookieJar.set("chittle_session", aliceCookie);
+    expect(await save({ provider: "deepgram", key: "dg-key-after" })).toEqual({ saved: true });
   });
 });
 

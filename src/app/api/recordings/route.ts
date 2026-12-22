@@ -6,10 +6,14 @@ import { db } from "@/db";
 import { recordings } from "@/db/schema";
 import { startAssessment } from "@/lib/assessment";
 import { getCurrentUser } from "@/lib/auth/session";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { getTargetRole } from "@/lib/roles";
 import { getStorage } from "@/lib/storage";
 import { getStory } from "@/lib/stories";
 import { findTopic } from "@/lib/topics/next-topic";
+
+const RECORDING_UPLOAD_LIMIT = 10;
+const RECORDING_UPLOAD_WINDOW_MS = 10 * 60 * 1000;
 
 const querySchema = z.object({
   topicId: z.uuid(),
@@ -34,6 +38,15 @@ const EXTENSIONS: Record<string, string> = {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Unauthorised" }, { status: 401 });
+
+  const limit = checkRateLimit({
+    key: `recording-upload:user:${user.id}`,
+    limit: RECORDING_UPLOAD_LIMIT,
+    windowMs: RECORDING_UPLOAD_WINDOW_MS,
+  });
+  if (!limit.allowed) {
+    return rateLimitResponse(limit, "Too many recordings uploaded. Try again shortly.");
+  }
 
   const url = new URL(request.url);
   const query = querySchema.safeParse(Object.fromEntries(url.searchParams));

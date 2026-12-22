@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { topics } from "@/db/schema";
+import { resetRateLimits, setRateLimitClock } from "@/lib/rate-limit";
 import { signIn } from "@/test/auth";
 import { createCategory, createCustomTopic, createTopic, createUser, db, resetDb } from "@/test/db";
-import { resetNextMocks } from "@/test/next";
+import { cookieJar, resetNextMocks } from "@/test/next";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
@@ -12,18 +13,22 @@ vi.mock("next/navigation", async () => (await import("@/test/next")).navigationM
 import { GET, POST } from "./route";
 
 const get = (query = "") => GET(new Request(`http://localhost/api/topics${query}`));
-const post = (body: unknown) =>
-  POST(
+const post = (body: unknown, contentType: string | null = "application/json") => {
+  const headers = new Headers();
+  if (contentType !== null) headers.set("Content-Type", contentType);
+  return POST(
     new Request("http://localhost/api/topics", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );
+};
 
 beforeEach(async () => {
   await resetDb();
   resetNextMocks();
+  resetRateLimits();
 });
 
 describe("GET /api/topics", () => {
@@ -155,5 +160,53 @@ describe("POST /api/topics", () => {
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "Couldn't save your topic. Try again." });
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["missing Content-Type", null],
+    ["text/plain", "text/plain"],
+    ["application/x-www-form-urlencoded", "application/x-www-form-urlencoded"],
+  ])("returns 415 when called with %s", async (_name, contentType) => {
+    await signIn();
+    await createCategory("a");
+
+    const res = await post({ category: "a", text: "A topic" }, contentType);
+
+    expect(res.status).toBe(415);
+    expect(await db.select().from(topics)).toEqual([]);
+  });
+
+  it("accepts application/json with a charset parameter", async () => {
+    await signIn();
+    await createCategory("a");
+
+    const res = await post({ category: "a", text: "A valid topic" }, "Application/JSON; charset=utf-8");
+
+    expect(res.status).toBe(201);
+  });
+
+  it("returns 429 with Retry-After when a speaker exceeds the custom topic rate limit", async () => {
+    let now = 1_000_000;
+    setRateLimitClock(() => now);
+    await signIn("alice@example.com");
+    const aliceCookie = cookieJar.get("chittle_session")!;
+    await createCategory("a");
+
+    for (let i = 0; i < 20; i++) {
+      expect((await post({ category: "a", text: `Custom question ${i}` })).status).toBe(201);
+    }
+
+    const limited = await post({ category: "a", text: "One too many" });
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+
+    // Another speaker is unaffected.
+    await signIn("bob@example.com");
+    expect((await post({ category: "a", text: "Bob's question" })).status).toBe(201);
+
+    // After the 10-minute window elapses, Alice can save custom topics again.
+    now += 10 * 60 * 1000;
+    cookieJar.set("chittle_session", aliceCookie);
+    expect((await post({ category: "a", text: "Allowed again" })).status).toBe(201);
   });
 });

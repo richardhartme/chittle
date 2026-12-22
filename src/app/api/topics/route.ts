@@ -1,6 +1,11 @@
 import { getCurrentUser } from "@/lib/auth/session";
+import { requireJsonContentType } from "@/lib/http";
 import { customTopicText } from "@/lib/practice";
+import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { categoryTopics, createCustomTopic } from "@/lib/topics/next-topic";
+
+const CUSTOM_TOPIC_LIMIT = 20;
+const CUSTOM_TOPIC_WINDOW_MS = 10 * 60 * 1000;
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
@@ -21,6 +26,18 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Unauthorised" }, { status: 401 });
+
+  const unsupported = requireJsonContentType(request);
+  if (unsupported) return unsupported;
+
+  const limit = checkRateLimit({
+    key: `custom-topic:user:${user.id}`,
+    limit: CUSTOM_TOPIC_LIMIT,
+    windowMs: CUSTOM_TOPIC_WINDOW_MS,
+  });
+  if (!limit.allowed) {
+    return rateLimitResponse(limit, "Too many custom topics created. Try again shortly.");
+  }
 
   const body = await request.json().catch(() => null);
   const category = body?.category;

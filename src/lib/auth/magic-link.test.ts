@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { magicLinks, users } from "@/db/schema";
@@ -8,7 +8,7 @@ vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("./email", () => ({ sendMagicLinkEmail: vi.fn().mockResolvedValue(undefined) }));
 
 import { sendMagicLinkEmail } from "./email";
-import { consumeMagicLink, normaliseEmail, requestMagicLink } from "./magic-link";
+import { consumeMagicLink, normaliseEmail, pruneMagicLinks, requestMagicLink } from "./magic-link";
 import { hashToken } from "./tokens";
 
 beforeEach(async () => {
@@ -64,6 +64,56 @@ describe("requestMagicLink", () => {
     expect(first).not.toBe(second);
     expect(await db.select().from(magicLinks)).toHaveLength(2);
   });
+
+  it("normalises mixed-case and whitespace-padded emails internally", async () => {
+    const first = await requestToken("  Ada@Example.COM \n");
+    const [to] = vi.mocked(sendMagicLinkEmail).mock.calls[0];
+    expect(to).toBe("ada@example.com");
+
+    const firstUser = await consumeMagicLink(first);
+    const secondUser = await consumeMagicLink(await requestToken("ada@example.com"));
+    expect(firstUser?.email).toBe("ada@example.com");
+    expect(secondUser?.id).toBe(firstUser?.id);
+    expect(await db.select().from(users)).toHaveLength(1);
+  });
+
+  it("sets expiresAt to exactly 15 minutes after createdAt on the Postgres clock", async () => {
+    await requestMagicLink("a@example.com");
+
+    const [row] = await db.select().from(magicLinks);
+    expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBe(15 * 60 * 1000);
+  });
+
+  it("prunes expired and consumed magic links opportunistically on new requests", async () => {
+    const consumed = await requestToken("consumed@example.com");
+    await consumeMagicLink(consumed);
+
+    await requestToken("fresh@example.com");
+
+    const remaining = await db.select().from(magicLinks);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].email).toBe("fresh@example.com");
+  });
+});
+
+describe("pruneMagicLinks", () => {
+  it("removes expired and consumed magic links while keeping active ones", async () => {
+    const active = await requestToken("active@example.com");
+    const consumed = await requestToken("consumed@example.com");
+    const expired = await requestToken("expired@example.com");
+
+    await consumeMagicLink(consumed);
+    await db
+      .update(magicLinks)
+      .set({ expiresAt: sql`now() - interval '1 second'` })
+      .where(eq(magicLinks.tokenHash, hashToken(expired)));
+
+    await pruneMagicLinks();
+
+    const remaining = await db.select().from(magicLinks);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].tokenHash).toBe(hashToken(active));
+  });
 });
 
 describe("consumeMagicLink", () => {
@@ -101,10 +151,11 @@ describe("consumeMagicLink", () => {
     expect(await db.select().from(users)).toHaveLength(1);
   });
 
-  it("rejects an unknown token without creating an account", async () => {
+  it("rejects an unknown or blank token without creating an account", async () => {
     await requestToken();
     expect(await consumeMagicLink("not-a-real-token")).toBeNull();
     expect(await consumeMagicLink("")).toBeNull();
+    expect(await consumeMagicLink("   ")).toBeNull();
     expect(await db.select().from(users)).toHaveLength(0);
   });
 
@@ -112,18 +163,46 @@ describe("consumeMagicLink", () => {
     const token = await requestToken();
     await db
       .update(magicLinks)
-      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .set({ expiresAt: sql`now() - interval '1 second'` })
       .where(eq(magicLinks.tokenHash, hashToken(token)));
 
     expect(await consumeMagicLink(token)).toBeNull();
     expect(await db.select().from(users)).toHaveLength(0);
   });
 
-  it("rejects a token once its 15 minutes have passed", async () => {
+  it("rejects a token once its 15 minutes have passed on the database clock", async () => {
     const token = await requestToken();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 16 * 60 * 1000);
-    // The expiry check also uses the DB-bound Date, so this exercises the real boundary.
+
     expect(await consumeMagicLink(token)).toBeNull();
+  });
+
+  it("rolls back consuming the link if creating the user fails", async () => {
+    const token = await requestToken("rollback@example.com");
+
+    await db.execute(sql`
+      create or replace function fail_user_insert() returns trigger as $$
+      begin
+        raise exception 'simulated db failure';
+      end;
+      $$ language plpgsql;
+    `);
+    await db.execute(sql`
+      create trigger fail_user_insert_trigger
+      before insert on users
+      for each row execute function fail_user_insert();
+    `);
+
+    try {
+      await expect(consumeMagicLink(token)).rejects.toThrow();
+    } finally {
+      await db.execute(sql`drop trigger if exists fail_user_insert_trigger on users`);
+      await db.execute(sql`drop function if exists fail_user_insert`);
+    }
+
+    const [row] = await db.select().from(magicLinks);
+    expect(row.consumedAt).toBeNull();
+    expect(await consumeMagicLink(token)).toMatchObject({ email: "rollback@example.com" });
   });
 });

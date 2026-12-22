@@ -2,17 +2,20 @@
 
 import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { db } from "@/db";
-import { categories, type FocusVote, focusVote, provider, recordings, topics, users } from "@/db/schema";
+import { categories, type FocusVote, focusVote, provider, recordings, topics } from "@/db/schema";
 import { startAssessment } from "@/lib/assessment";
+import { deleteUserAccount } from "@/lib/auth/account";
 import { consumeMagicLink, normaliseEmail, requestMagicLink } from "@/lib/auth/magic-link";
-import { createSession, destroySession, requireUser } from "@/lib/auth/session";
+import { clearSessionCookie, createSession, destroySession, requireUser } from "@/lib/auth/session";
 import { saveFocusVote, type SaveFocusVoteResult } from "@/lib/focus-votes";
 import { customTopicText, practiceAgainHref } from "@/lib/practice";
 import * as providerKeyStore from "@/lib/provider-keys";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getStorage } from "@/lib/storage";
 import { createCustomTopic } from "@/lib/topics/next-topic";
 
@@ -23,9 +26,27 @@ function formField(formData: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
+const LOGIN_RATE_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_IP_LIMIT = 15;
+const LOGIN_EMAIL_LIMIT = 5;
+
 export async function requestLoginLink(_prev: FormState, formData: FormData): Promise<FormState> {
   const email = z.email().safeParse(normaliseEmail(formField(formData, "email")));
   if (!email.success) return { error: "Enter a valid email address." };
+
+  const ip = getClientIp(await headers());
+  const ipLimit = checkRateLimit({ key: `login:ip:${ip}`, limit: LOGIN_IP_LIMIT, windowMs: LOGIN_RATE_WINDOW_MS });
+  if (!ipLimit.allowed) {
+    return { error: "Too many sign-in requests. Try again in a few minutes." };
+  }
+  const emailLimit = checkRateLimit({
+    key: `login:email:${email.data}`,
+    limit: LOGIN_EMAIL_LIMIT,
+    windowMs: LOGIN_RATE_WINDOW_MS,
+  });
+  if (!emailLimit.allowed) {
+    return { error: "Too many sign-in requests. Try again in a few minutes." };
+  }
 
   try {
     await requestMagicLink(email.data);
@@ -40,6 +61,7 @@ export async function verifyLoginLink(formData: FormData) {
   const user = await consumeMagicLink(formField(formData, "token"));
   if (!user) redirect("/login?error=invalid");
 
+  await destroySession();
   await createSession(user.id);
   redirect("/");
 }
@@ -139,11 +161,17 @@ export async function deleteRecording(formData: FormData) {
 
 export async function deleteAccount(formData: FormData) {
   const user = await requireUser();
-  if (formData.get("confirm") !== user.email) redirect("/account?error=confirm");
+  if (normaliseEmail(formField(formData, "confirm")) !== normaliseEmail(user.email)) {
+    redirect("/account?error=confirm");
+  }
 
-  await getStorage().deletePrefix(user.id);
-  await db.delete(users).where(eq(users.id, user.id)); // cascades to sessions, recordings, seen topics, custom topics, provider keys, focus votes, progress insight
-  await destroySession();
+  await deleteUserAccount(user.id, user.email);
+  await clearSessionCookie();
+  try {
+    await getStorage().deletePrefix(user.id);
+  } catch (err) {
+    console.error(`Failed to delete stored files for deleted user ${user.id}:`, err);
+  }
   redirect("/");
 }
 

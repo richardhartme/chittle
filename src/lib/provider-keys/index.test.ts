@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resetRateLimits } from "@/lib/rate-limit";
 import { createUser, resetDb } from "@/test/db";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
@@ -16,6 +17,7 @@ import { getProviderKeyHints, getProviderKeys, hasProviderKeys, removeProviderKe
 
 beforeEach(async () => {
   await resetDb();
+  resetRateLimits();
   vi.stubEnv("ENCRYPTION_KEY", randomBytes(32).toString("base64"));
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 200 })));
 });

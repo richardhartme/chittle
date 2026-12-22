@@ -4,9 +4,13 @@ import { db } from "@/db";
 import { categories, topics, userSeenTopics, type TargetRole, type Topic } from "@/db/schema";
 import type { TopicSummary } from "@/lib/practice";
 import { getProviderKeys } from "@/lib/provider-keys";
+import { checkRateLimit, RateLimitError } from "@/lib/rate-limit";
 import { getSpeakerProfile } from "@/lib/roles";
 
 import { canGenerateTopics, generateRoleTopics, generateTopics } from "./generate";
+
+const SHARED_GENERATION_LIMIT = 1;
+const SHARED_GENERATION_WINDOW_MS = 5 * 60 * 1000;
 
 /** Shared topics, and the custom topics this user wrote. Other users' custom topics are never visible. */
 export const visibleTo = (userId: string) => or(isNull(topics.userId), eq(topics.userId, userId));
@@ -86,6 +90,14 @@ export async function nextTopic(userId: string, categorySlug: string, targetRole
   } else {
     topic = await pickUnseen(userId, category.id);
     if (!topic && canGenerateTopics()) {
+      const limit = checkRateLimit({
+        key: `topic-gen:category:${category.id}`,
+        limit: SHARED_GENERATION_LIMIT,
+        windowMs: SHARED_GENERATION_WINDOW_MS,
+      });
+      if (!limit.allowed) {
+        throw new RateLimitError(limit, "Too many topics generated for this category recently. Try again shortly.");
+      }
       if ((await generateTopics(category)) > 0) topic = await pickUnseen(userId, category.id);
     }
   }
