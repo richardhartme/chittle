@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { FilterChipGroup } from "@/components/filter-chip-group";
 import { Bubble } from "@/components/illustrations";
 import { ProgressInsightCard } from "@/components/progress-insight-card";
 import { db } from "@/db";
@@ -44,7 +45,7 @@ async function Dashboard({ user, filters }: { user: User; filters: DashboardFilt
           Practise
         </Link>
       </div>
-      {history.average === null ? (
+      {history.columns.length === 0 ? (
         <NothingAssessed userId={user.id} />
       ) : (
         <>
@@ -56,15 +57,17 @@ async function Dashboard({ user, filters }: { user: User; filters: DashboardFilt
                   Average {view.name.toLowerCase()}
                 </h2>
                 <p className="score dashboard-average">
-                  <strong>{history.average.score}</strong>
-                  <span className="muted">/{history.average.max}</span>
+                  <strong>{history.average ? history.average.score : "–"}</strong>
+                  <span className="muted">/{history.average ? history.average.max : view.max}</span>
                 </p>
                 <p className="muted">
-                  Across your{" "}
-                  {history.columns.length === 1
-                    ? "one assessed practice"
-                    : `last ${history.columns.length} assessed practices`}
-                  .
+                  {history.average
+                    ? `Across your ${
+                        history.columns.length === 1
+                          ? "one assessed practice"
+                          : `last ${history.columns.length} assessed practices`
+                      }.`
+                    : `No practices scored for ${view.name} in this range.`}
                 </p>
               </div>
               <Bubble shape="square" mouth="smile" fill="var(--pop-sun)" look="left" flip glasses />
@@ -89,46 +92,22 @@ async function Dashboard({ user, filters }: { user: User; filters: DashboardFilt
 function DashboardFilterBar({ filters }: { filters: DashboardFilters }) {
   return (
     <div className="dashboard-filters">
-      <FilterGroup
+      <FilterChipGroup
         label="Range"
         options={RANGES.map((range) => ({
           label: RANGE_LABELS[range],
-          filters: { ...filters, range },
+          href: dashboardHref({ ...filters, range }),
           current: range === filters.range,
         }))}
       />
-      <FilterGroup
+      <FilterChipGroup
         label="Dimension"
         options={(["all", ...DIMENSION_KEYS] as const).map((dimension) => ({
           label: dimension === "all" ? "All dimensions" : DIMENSIONS[dimension].name,
-          filters: { ...filters, dimension },
+          href: dashboardHref({ ...filters, dimension }),
           current: dimension === filters.dimension,
         }))}
       />
-    </div>
-  );
-}
-
-function FilterGroup({
-  label,
-  options,
-}: {
-  label: string;
-  options: { label: string; filters: DashboardFilters; current: boolean }[];
-}) {
-  return (
-    <div role="group" aria-label={label} className="filter-group">
-      {options.map((option) => (
-        <Link
-          key={option.label}
-          href={dashboardHref(option.filters)}
-          scroll={false}
-          className="filter-chip"
-          aria-current={option.current ? "true" : undefined}
-        >
-          {option.label}
-        </Link>
-      ))}
     </div>
   );
 }

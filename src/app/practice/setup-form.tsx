@@ -1,14 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
-  CUSTOM_TOPIC_LENGTH,
   DEFAULT_SPEAK_SECONDS,
   isMode,
   type Mode,
-  SPEAK_TIMES,
   type SpeakSeconds,
   setupHref,
   type StorySummary,
@@ -16,6 +14,9 @@ import {
   type TargetRoleSummary,
   type TopicSummary,
 } from "@/lib/practice";
+
+import { CustomTopicWriter } from "./custom-topic-writer";
+import { RecordingOptions } from "./recording-options";
 
 /** A setup to start from, e.g. when coming back from the record page. Every field is optional. */
 export type InitialSetup = {
@@ -60,13 +61,6 @@ function subscribeToStorage(onChange: () => void) {
   return () => window.removeEventListener("storage", onChange);
 }
 
-const MODE_OPTIONS: { value: Mode; label: string }[] = [
-  { value: "video", label: "Video and audio" },
-  { value: "audio", label: "Audio only" },
-];
-
-const speakTimeLabel = (seconds: SpeakSeconds) => (seconds === null ? "Unlimited" : `${seconds / 60} min`);
-
 export function SetupForm({ categories, stories = [], targetRoles = [], initial = {} }: Props) {
   const router = useRouter();
 
@@ -93,28 +87,63 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
   const storedMode = useSyncExternalStore(subscribeToStorage, readStoredMode, () => null);
   const mode = chosenMode ?? storedMode ?? "video";
 
+  // Tracks in-flight topic mutations (`fetchTopic` / `saveCustomTopic`) so switching Category or
+  // unmounting discards stale responses instead of overwriting the current Category's state.
+  const requestSeqRef = useRef(0);
+  const requestAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      requestSeqRef.current += 1;
+      requestAbortRef.current?.abort();
+      requestAbortRef.current = null;
+    };
+  }, []);
+
   // Load the topics the user can choose from: the shared ones and their own custom ones. Refreshed
   // after a roll, which may generate new ones.
   useEffect(() => {
-    let cancelled = false;
     if (!category) return;
+    const controller = new AbortController();
 
     const show = (data: { topics?: TopicSummary[]; customTopics?: TopicSummary[] }) => {
-      if (cancelled) return;
+      if (controller.signal.aborted) return;
       setCategoryTopics(data.topics ?? []);
       setCustomTopics(data.customTopics ?? []);
     };
-    fetch(`/api/topics?${new URLSearchParams({ category })}`)
-      .then((res) => (res.ok ? res.json() : {}))
+    fetch(`/api/topics?${new URLSearchParams({ category })}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json().catch(() => ({})) : {}))
       .then(show)
       .catch(() => show({}));
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [category, topicsRefresh]);
 
+  function beginTopicRequest() {
+    requestAbortRef.current?.abort();
+    const controller = new AbortController();
+    requestAbortRef.current = controller;
+    const seq = ++requestSeqRef.current;
+    return { seq, controller };
+  }
+
+  function handleCategoryChange(nextCategory: string) {
+    requestSeqRef.current += 1;
+    requestAbortRef.current?.abort();
+    requestAbortRef.current = null;
+    setLoadingTopic(false);
+    setSavingTopic(false);
+    setCategory(nextCategory);
+    setTopic(null);
+    setTopicError(null);
+    setCategoryTopics([]);
+    setCustomTopics([]);
+  }
+
   async function fetchTopic(topicId?: string) {
+    const { seq, controller } = beginTopicRequest();
     setLoadingTopic(true);
     setTopicError(null);
     try {
@@ -125,23 +154,28 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
           category,
           ...(topicId ? { topicId } : targetRoleId ? { targetRoleId } : {}),
         }),
+        signal: controller.signal,
       });
-      const data = await res.json();
-      if (!res.ok) {
+      if (seq !== requestSeqRef.current || controller.signal.aborted) return;
+      const data = (await res.json().catch(() => ({}))) as { topic?: TopicSummary; error?: string };
+      if (seq !== requestSeqRef.current || controller.signal.aborted) return;
+      if (!res.ok || !data.topic) {
         setTopicError(data.error ?? "Couldn't get a question.");
         return;
       }
       setTopic(data.topic);
       if (!topicId) setTopicsRefresh((n) => n + 1);
     } catch {
+      if (seq !== requestSeqRef.current || controller.signal.aborted) return;
       setTopicError("Couldn't get a question. Check your connection and try again.");
     } finally {
-      setLoadingTopic(false);
+      if (seq === requestSeqRef.current) setLoadingTopic(false);
     }
   }
 
   // Saves what the user wrote as a custom topic in the chosen category, then uses it.
   async function saveCustomTopic() {
+    const { seq, controller } = beginTopicRequest();
     setSavingTopic(true);
     setTopicError(null);
     try {
@@ -149,25 +183,40 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ category, text: customText }),
+        signal: controller.signal,
       });
-      const data = await res.json();
-      if (!res.ok) {
+      if (seq !== requestSeqRef.current || controller.signal.aborted) return;
+      const data = (await res.json().catch(() => ({}))) as { topic?: TopicSummary; error?: string };
+      if (seq !== requestSeqRef.current || controller.signal.aborted) return;
+      if (!res.ok || !data.topic) {
         setTopicError(data.error ?? "Couldn't save your question.");
         return;
       }
-      setTopic(data.topic);
-      setCustomTopics((current) => [data.topic, ...current]);
+      const created = data.topic;
+      setTopic(created);
+      setCustomTopics((current) => [created, ...current]);
       closeWriter();
     } catch {
+      if (seq !== requestSeqRef.current || controller.signal.aborted) return;
       setTopicError("Couldn't save your question. Check your connection and try again.");
     } finally {
-      setSavingTopic(false);
+      if (seq === requestSeqRef.current) setSavingTopic(false);
     }
   }
 
   function closeWriter() {
     setWriting(false);
     setCustomText("");
+  }
+
+  function openWriter() {
+    setWriting(true);
+    setTopicError(null);
+  }
+
+  function handleModeChange(nextMode: Mode) {
+    setChosenMode(nextMode);
+    storeMode(nextMode);
   }
 
   function continueToRecord() {
@@ -201,10 +250,7 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
         </label>
         <label>
           Category
-          <select
-            value={category}
-            onChange={(event) => (setCategory(event.target.value), setTopic(null), setTopicError(null))}
-          >
+          <select value={category} onChange={(event) => handleCategoryChange(event.target.value)}>
             {categories.map((c) => (
               <option key={c.slug} value={c.slug}>
                 {c.name}
@@ -218,7 +264,9 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
             <select
               value={topic?.id ?? ""}
               disabled={busy}
-              onChange={(event) => event.target.value && fetchTopic(event.target.value)}
+              onChange={(event) => {
+                if (event.target.value) void fetchTopic(event.target.value);
+              }}
             >
               <option value="" disabled>
                 Choose a question…
@@ -239,38 +287,25 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
         )}
       </div>
       <div className="row">
-        <button onClick={() => fetchTopic()} disabled={busy || !category}>
+        <button onClick={() => void fetchTopic()} disabled={busy || !category}>
           {loadingTopic ? "Finding a question…" : topic ? "Get another question" : "Get an interview question"}
         </button>
         {!writing && (
-          <button onClick={() => (setWriting(true), setTopicError(null))} disabled={busy || !category}>
+          <button onClick={openWriter} disabled={busy || !category}>
             Write your own question
           </button>
         )}
       </div>
 
       {writing && (
-        <form className="stack" onSubmit={(event) => (event.preventDefault(), saveCustomTopic())}>
-          <label>
-            Your question
-            <input
-              type="text"
-              value={customText}
-              maxLength={CUSTOM_TOPIC_LENGTH.max}
-              placeholder="Tell me about a time you disagreed with a technical or product decision"
-              autoFocus
-              onChange={(event) => setCustomText(event.target.value)}
-            />
-          </label>
-          <div className="row">
-            <button type="submit" disabled={busy || customText.trim().length < CUSTOM_TOPIC_LENGTH.min}>
-              {savingTopic ? "Saving…" : "Use this question"}
-            </button>
-            <button type="button" className="link-button" onClick={closeWriter}>
-              Cancel
-            </button>
-          </div>
-        </form>
+        <CustomTopicWriter
+          text={customText}
+          onTextChange={setCustomText}
+          saving={savingTopic}
+          busy={busy}
+          onSubmit={() => void saveCustomTopic()}
+          onCancel={closeWriter}
+        />
       )}
 
       {topic ? (
@@ -295,36 +330,12 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
       )}
 
       {/* How to record it. */}
-      <div className="row setup-options">
-        <fieldset className="choices speak-times">
-          <legend>Speaking time</legend>
-          {SPEAK_TIMES.map((seconds) => (
-            <button
-              key={String(seconds)}
-              type="button"
-              aria-pressed={speakSeconds === seconds}
-              onClick={() => setSpeakSeconds(seconds)}
-            >
-              {speakTimeLabel(seconds)}
-            </button>
-          ))}
-        </fieldset>
-        <fieldset className="choices">
-          <legend>Record</legend>
-          {MODE_OPTIONS.map((option) => (
-            <label key={option.value} className="choice">
-              <input
-                type="radio"
-                name="mode"
-                value={option.value}
-                checked={mode === option.value}
-                onChange={() => (setChosenMode(option.value), storeMode(option.value))}
-              />
-              {option.label}
-            </label>
-          ))}
-        </fieldset>
-      </div>
+      <RecordingOptions
+        speakSeconds={speakSeconds}
+        onSpeakSecondsChange={setSpeakSeconds}
+        mode={mode}
+        onModeChange={handleModeChange}
+      />
 
       <div className="row">
         <button className="primary" onClick={continueToRecord} disabled={!topic || busy}>

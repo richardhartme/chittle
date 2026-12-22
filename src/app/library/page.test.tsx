@@ -3,7 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { targetRoles } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
-import { createCategory, createRecording, createTargetRole, createTopic, createUser, db, resetDb } from "@/test/db";
+import {
+  createAssessedRecording,
+  createCategory,
+  createRecording,
+  createTargetRole,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 import { renderServerComponent } from "@/test/dom";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
@@ -95,5 +104,25 @@ describe("LibraryPage", () => {
     const view = await renderLibrary();
     expect(view.getByText("Detached role recording")).toBeTruthy();
     expect(view.queryByText(/Deleted Role/)).toBeNull();
+  });
+
+  it("shows 'Assessment failed' for failed Assessments alongside other assessment statuses", async () => {
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const failedTopic = await createTopic(category.id, "Failed assessment question");
+    const pendingTopic = await createTopic(category.id, "Pending assessment question");
+    const doneTopic = await createTopic(category.id, "Done assessment question");
+    const unassessedTopic = await createTopic(category.id, "Unassessed question");
+
+    await createAssessedRecording(user.id, failedTopic.id, { status: "failed", error: "Provider error" });
+    await createAssessedRecording(user.id, pendingTopic.id, { status: "pending" });
+    await createAssessedRecording(user.id, doneTopic.id, { totalScore: 785 });
+    await createRecording(user.id, unassessedTopic.id);
+
+    const view = await renderLibrary();
+
+    expect(view.getByText(/Assessment failed/)).toBeTruthy();
+    expect(view.getByText(/Analysing…/)).toBeTruthy();
+    expect(view.getByText(/785\/1000/)).toBeTruthy();
+    expect(view.getByText(/Not assessed/)).toBeTruthy();
   });
 });

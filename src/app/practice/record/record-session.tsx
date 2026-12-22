@@ -15,6 +15,10 @@ import {
   type TopicSummary,
 } from "@/lib/practice";
 
+import { LevelMeter } from "./level-meter";
+import { SpeakingTimer } from "./speaking-timer";
+import { StoryCueCardPanel } from "./story-cue-card-panel";
+
 type Phase = "ready" | "recording" | "uploading";
 type Devices = "pending" | "ready" | "unavailable";
 
@@ -25,9 +29,6 @@ type Props = {
   mode: Mode;
   targetRole?: TargetRoleSummary | null;
 };
-
-/** How long the timer flashes at zero before it switches to counting overtime. */
-const FLASH_MS = 3000;
 
 // Preferred first; the browser's default is used if none are supported.
 const MIME_CANDIDATES: Record<Mode, string[]> = {
@@ -82,10 +83,10 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
 
     navigator.mediaDevices
       .getUserMedia(mode === "video" ? { video: true, audio: true } : { audio: true })
-      .then((stream) => {
-        if (cancelled) return stream.getTracks().forEach((track) => track.stop());
-        streamRef.current = stream;
-        setStream(stream);
+      .then((mediaStream) => {
+        if (cancelled) return mediaStream.getTracks().forEach((track) => track.stop());
+        streamRef.current = mediaStream;
+        setStream(mediaStream);
         setDevices("ready");
       })
       .catch(() => !cancelled && setDevices("unavailable"));
@@ -164,12 +165,12 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
   const deviceNames = mode === "video" ? "camera and microphone" : "microphone";
 
   function startRecording() {
-    const stream = streamRef.current;
-    if (!stream) return;
+    const activeStream = streamRef.current;
+    if (!activeStream) return;
 
     setRecordError(null);
     const chunks: Blob[] = [];
-    const recorder = new MediaRecorder(stream, { mimeType: pickMimeType(mode) });
+    const recorder = new MediaRecorder(activeStream, { mimeType: pickMimeType(mode) });
     recorder.ondataavailable = (event) => event.data.size > 0 && chunks.push(event.data);
     recorder.onstop = () => {
       if (recorderRef.current === recorder) recorderRef.current = null;
@@ -208,6 +209,11 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }
 
+  function retryDevices() {
+    setDevices("pending");
+    setDeviceAttempt((n) => n + 1);
+  }
+
   return (
     <div className="stack">
       <div className="card stack">
@@ -222,7 +228,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
               Chittle needs {deviceNames} access to record. Allow access in your browser, then try again.
             </p>
             <div>
-              <button onClick={() => (setDevices("pending"), setDeviceAttempt((n) => n + 1))}>Try again</button>
+              <button onClick={retryDevices}>Try again</button>
             </div>
           </div>
         )}
@@ -295,143 +301,5 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
 
       {story && <StoryCueCardPanel story={story} />}
     </div>
-  );
-}
-
-const CUE_SECTIONS: readonly { key: "situation" | "task" | "action" | "result"; label: string }[] = [
-  { key: "situation", label: "Situation" },
-  { key: "task", label: "Task" },
-  { key: "action", label: "Action" },
-  { key: "result", label: "Result" },
-];
-
-/** Compact collapsible S/T/A/R cue card for an attached Story. Purely local state so toggling never interrupts media capture. */
-function StoryCueCardPanel({ story }: { story: StoryCueCard }) {
-  const [showNotes, setShowNotes] = useState(true);
-  const items = CUE_SECTIONS.map(({ key, label }) => ({ label, text: story[key].trim() })).filter(
-    (item) => item.text.length > 0,
-  );
-
-  return (
-    <section className="card stack cue-card" aria-label="Story cue card">
-      <div className="cue-card-header">
-        <div className="cue-card-title">
-          <span className="tag">Cue card</span>
-          <strong>{story.title}</strong>
-        </div>
-        <button
-          type="button"
-          className="cue-card-toggle"
-          aria-expanded={showNotes}
-          aria-controls="story-cue-notes"
-          onClick={() => setShowNotes((open) => !open)}
-        >
-          {showNotes ? "Hide notes" : "Show notes"}
-        </button>
-      </div>
-      {showNotes &&
-        (items.length > 0 ? (
-          <dl id="story-cue-notes" className="cue-card-notes">
-            {items.map((item) => (
-              <div key={item.label} className="cue-card-item">
-                <dt>{item.label}</dt>
-                <dd>{item.text}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p id="story-cue-notes" className="muted">
-            No S/T/A/R notes saved for this story yet.
-          </p>
-        ))}
-    </section>
-  );
-}
-
-/** A live input level for the microphone, so a muted or wrong input shows up before recording. */
-function LevelMeter({ stream }: { stream: MediaStream }) {
-  const [level, setLevel] = useState(0);
-
-  useEffect(() => {
-    if (typeof AudioContext === "undefined") return;
-
-    const context = new AudioContext();
-    const source = context.createMediaStreamSource(stream);
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 1024;
-    source.connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
-
-    const timer = setInterval(() => {
-      analyser.getByteTimeDomainData(samples);
-      let sum = 0;
-      for (const sample of samples) sum += ((sample - 128) / 128) ** 2;
-      const rms = Math.sqrt(sum / samples.length);
-      // Square root spreads out the quiet end, where speech mostly sits.
-      setLevel(Math.min(100, Math.round(Math.sqrt(rms) * 100)));
-    }, 100);
-
-    return () => {
-      clearInterval(timer);
-      source.disconnect();
-      void context.close();
-    };
-  }, [stream]);
-
-  return (
-    <div className="stack">
-      <p className="muted">Microphone ready. Say something to check the level.</p>
-      <div
-        className="level-meter"
-        role="meter"
-        aria-label="Microphone level"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={level}
-      >
-        <div className="level-meter-fill" style={{ width: `${level}%` }} />
-      </div>
-    </div>
-  );
-}
-
-/**
- * Counts the speaking time down, then flashes at zero and counts the overtime. With no time limit
- * it counts up instead. It never stops the recording: the speaker decides when they've finished.
- */
-function SpeakingTimer({ startedAt, speakSeconds }: { startedAt: number; speakSeconds: SpeakSeconds }) {
-  const [elapsedMs, setElapsedMs] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => setElapsedMs(Date.now() - startedAt), 250);
-    return () => clearInterval(timer);
-  }, [startedAt]);
-
-  if (speakSeconds === null) {
-    return (
-      <p role="timer" className="countdown">
-        <span className="rec-dot" aria-label="Recording" />
-        {formatDuration(Math.floor(elapsedMs / 1000))}
-      </p>
-    );
-  }
-
-  const overMs = elapsedMs - speakSeconds * 1000;
-  const flashing = overMs >= 0 && overMs < FLASH_MS;
-  const overtime = overMs >= FLASH_MS;
-
-  let display: string;
-  if (overMs < 0) display = formatDuration(Math.ceil(-overMs / 1000));
-  else if (flashing) display = formatDuration(0);
-  else display = `+${formatDuration(Math.floor(overMs / 1000))}`;
-
-  return (
-    <>
-      <p role="timer" className={["countdown", flashing && "flash", overtime && "overtime"].filter(Boolean).join(" ")}>
-        <span className="rec-dot" aria-label="Recording" />
-        {display}
-      </p>
-      {overMs >= 0 && <p className="muted">Time&apos;s up. Finish your point, then stop and save.</p>}
-    </>
   );
 }

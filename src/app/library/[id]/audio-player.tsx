@@ -15,11 +15,19 @@ const svg = { "aria-hidden": true, viewBox: "0 0 24 24", width: 20, height: 20 }
  */
 export function AudioPlayer({ src, durationSeconds }: { src: string; durationSeconds: number }) {
   const audio = useRef<HTMLAudioElement>(null);
+  const [prevSrc, setPrevSrc] = useState(src);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [knownDuration, setKnownDuration] = useState<number | null>(null);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
+
+  if (src !== prevSrc) {
+    setPrevSrc(src);
+    setPlaying(false);
+    setCurrent(0);
+    setKnownDuration(null);
+  }
 
   const duration = knownDuration ?? durationSeconds;
   const progress = duration > 0 ? Math.min(current / duration, 1) : 0;
@@ -51,13 +59,18 @@ export function AudioPlayer({ src, durationSeconds }: { src: string; durationSec
     return () => {
       for (const [type, listener] of events) el.removeEventListener(type, listener);
     };
-  }, []);
+  }, [src]);
 
   const toggle = () => {
     const el = audio.current;
     if (!el) return;
-    if (el.paused) void el.play();
-    else el.pause();
+    if (el.paused) {
+      void el.play().catch(() => {
+        setPlaying(false);
+      });
+    } else {
+      el.pause();
+    }
   };
 
   const seek = (seconds: number) => {

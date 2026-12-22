@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useEffect } from "react";
 
 import { applyTheme, nextTheme, saveTheme, storedTheme, THEME_STORAGE_KEY } from "@/lib/theme";
 
@@ -13,6 +13,12 @@ const stroke = {
   strokeLinejoin: "round",
 } as const;
 
+let storageSubscribers = 0;
+
+function onThemeStorage(event: StorageEvent) {
+  if (event.key === THEME_STORAGE_KEY || event.key === null) applyTheme(storedTheme());
+}
+
 /**
  * Cycles the colour theme: light, dark, system. It renders all three states and globals.css shows
  * the one matching <html>'s data-theme, so the right one shows before React loads. `labelled` shows
@@ -20,15 +26,20 @@ const stroke = {
  */
 export function ThemeToggle({ labelled = false }: { labelled?: boolean }) {
   const label = labelled ? "theme-label" : "sr-only";
-  useLayoutEffect(() => {
+  useEffect(() => {
     // Re-applies the stored theme after React's development remount clears <html>'s attributes.
     applyTheme(storedTheme());
-    // Follows a change made in another tab.
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === THEME_STORAGE_KEY || event.key === null) applyTheme(storedTheme());
+    // ThemeToggle is mounted in both the header and the mobile nav menu; share one window listener.
+    if (storageSubscribers === 0) {
+      window.addEventListener("storage", onThemeStorage);
+    }
+    storageSubscribers += 1;
+    return () => {
+      storageSubscribers -= 1;
+      if (storageSubscribers === 0) {
+        window.removeEventListener("storage", onThemeStorage);
+      }
     };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   return (

@@ -64,4 +64,35 @@ describe("ScoreHistoryChart", () => {
         .map((item) => item.textContent?.trim()),
     ).toEqual(["Rhythm"]);
   });
+
+  it("maintains a minimum clickable band width when many practices are shown", () => {
+    const manyColumns = Array.from({ length: 60 }, (_, i) => ({
+      ...column,
+      recordingId: `rec-${i}`,
+      date: `Day ${i + 1}`,
+      value: 655,
+    }));
+
+    const { container } = render(
+      <ScoreHistoryChart view={{ keys: ["pace"], max: 100, name: "Rhythm" }} columns={manyColumns} />,
+    );
+
+    const svg = container.querySelector("svg")!;
+    expect(Number(svg.getAttribute("width"))).toBeGreaterThanOrEqual(60 * 24);
+    const hitRects = container.querySelectorAll("rect.hit");
+    expect(hitRects).toHaveLength(60);
+    expect(Number(hitRects[0].getAttribute("width"))).toBeGreaterThanOrEqual(24);
+  });
+
+  it("renders a dash for null dimension scores in the table and skips bars without crashing", () => {
+    render(
+      <ScoreHistoryChart
+        view={{ keys: ["substance"], max: 200, name: "Substance & Role Fit" }}
+        columns={[{ ...column, scores: { ...scores, substance: null }, value: null }]}
+      />,
+    );
+
+    const row = screen.getByRole("row", { name: /3 Nov 2026/ });
+    expect(within(row).getByText("–")).toBeInTheDocument();
+  });
 });

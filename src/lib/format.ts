@@ -1,7 +1,28 @@
+import { MAX_TOTAL } from "@/lib/assessment/dimensions";
+import type { AssessmentState } from "@/lib/assessment/status";
+
 export function formatDuration(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export function whole(n: number): string {
+  return Math.round(n).toString();
+}
+
+export function oneDecimal(n: number): string {
+  return (Math.round(n * 10) / 10).toString();
+}
+
+/** Human-readable status label for a recording's Assessment in lists (Library and Story take history). */
+export function formatAssessmentStatus(status: AssessmentState["status"], totalScore: number | null): string | null {
+  if (status === "pending") return "Analysing…";
+  if (status === "failed") return "Assessment failed";
+  if (status === "none") return "Not assessed";
+  // Assessments from before judging was added are done without a total.
+  if (status === "done" && totalScore !== null) return `${totalScore}/${MAX_TOTAL}`;
+  return null;
 }
 
 export function formatDate(date: Date): string {

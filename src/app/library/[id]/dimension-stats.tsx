@@ -1,13 +1,11 @@
 import type { DimensionKey } from "@/lib/assessment/dimensions";
 import { SENTENCE_LENGTH_BANDS, type Measurement } from "@/lib/assessment/measure";
 import type { JudgedResult } from "@/lib/assessment/score";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, oneDecimal, whole } from "@/lib/format";
 
 import { PaceCharts } from "./pace-charts";
 import { Bar } from "./score-parts";
 
-const oneDecimal = (n: number) => (Math.round(n * 10) / 10).toString();
-const whole = (n: number) => Math.round(n).toString();
 /** Phrases are stored lower case, so "I" is capitalised again for display. */
 const quoted = (phrase: string) => `“${phrase.replace(/\bi\b/g, "I")}”`;
 
@@ -38,8 +36,8 @@ export function DimensionStats({
         </dl>
         {redundant.length > 0 && (
           <ul className="phrases" aria-label="Redundant phrases">
-            {redundant.map((phrase) => (
-              <li key={phrase}>{quoted(phrase)}</li>
+            {redundant.map((phrase, index) => (
+              <li key={`${phrase}-${index}`}>{quoted(phrase)}</li>
             ))}
           </ul>
         )}
@@ -119,9 +117,9 @@ function Breakdown({ label, counts }: { label: string; counts: { label: string; 
   const most = Math.max(...counts.map((c) => c.count));
   return (
     <ul className="breakdown" aria-label={label}>
-      {counts.map(({ label, count }) => (
-        <li key={label}>
-          <span className="breakdown-label">{quoted(label)}</span>
+      {counts.map(({ label: itemLabel, count }, index) => (
+        <li key={`${itemLabel}-${index}`}>
+          <span className="breakdown-label">{quoted(itemLabel)}</span>
           <Bar value={count} max={most} />
           <span className="breakdown-count">{count}</span>
         </li>

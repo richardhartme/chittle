@@ -246,7 +246,12 @@ describe("choosing a topic", () => {
 
     expect(screen.queryByText(topicOne.text, { selector: "p" })).not.toBeInTheDocument();
     expect(continueButton()).toBeDisabled();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/topics?category=b"));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/topics?category=b",
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      ),
+    );
   });
 });
 
@@ -577,5 +582,84 @@ describe("choosing a Target Role", () => {
 
     await user.click(continueButton());
     expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video");
+  });
+});
+
+describe("category switching, race conditions, and non-JSON errors", () => {
+  it("immediately clears the previous Category's question dropdown while the new Category loads", async () => {
+    let resolveCategoryB!: (res: Response) => void;
+    handlers.topics = (url) => {
+      if (url.includes("category=b")) {
+        return new Promise((resolve) => {
+          resolveCategoryB = resolve;
+        });
+      }
+      return json({ topics: [topicOne], customTopics: [customOne] });
+    };
+
+    const user = userEvent.setup();
+    render(<SetupForm categories={categories} />);
+
+    // Wait for Category A options to appear.
+    await screen.findByLabelText("Question");
+    expect(screen.getByRole("option", { name: topicOne.text })).toBeInTheDocument();
+
+    // Switch to Category B while its topics request is still pending.
+    await user.selectOptions(screen.getByLabelText("Category"), "b");
+
+    // Previous Category A questions must be cleared immediately.
+    expect(screen.queryByLabelText("Question")).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: topicOne.text })).not.toBeInTheDocument();
+
+    resolveCategoryB(json({ topics: [topicTwo], customTopics: [] }));
+    await screen.findByRole("option", { name: topicTwo.text });
+  });
+
+  it("ignores a stale in-flight topic fetch from an earlier Category after switching Category", async () => {
+    let resolveStaleNext!: (res: Response) => void;
+    handlers.next = (_url, init) => {
+      const body = parseBody(init);
+      if (body.category === "a") {
+        return new Promise((resolve) => {
+          resolveStaleNext = resolve;
+        });
+      }
+      return json({ topic: topicTwo });
+    };
+
+    const user = userEvent.setup();
+    render(<SetupForm categories={categories} />);
+
+    // Start fetching a topic for Category A (in flight).
+    await user.click(screen.getByRole("button", { name: "Get an interview question" }));
+    // Switch to Category B before Category A's fetch settles.
+    await user.selectOptions(screen.getByLabelText("Category"), "b");
+
+    // Resolve the stale Category A fetch; it must NOT populate Category B's topic.
+    resolveStaleNext(json({ topic: topicOne }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Get an interview question" })).toBeEnabled());
+    expect(screen.queryByText(topicOne.text, { selector: "p" })).not.toBeInTheDocument();
+    expect(continueButton()).toBeDisabled();
+  });
+
+  it("shows a server error message rather than 'Check your connection' on non-JSON 5xx responses", async () => {
+    handlers.next = () => new Response("<html>502 Bad Gateway</html>", { status: 502 });
+    handlers.create = () => new Response("<html>500 Internal Server Error</html>", { status: 500 });
+
+    const user = userEvent.setup();
+    render(<SetupForm categories={categories} />);
+
+    await user.click(screen.getByRole("button", { name: "Get an interview question" }));
+    const nextError = await screen.findByText("Couldn't get a question.");
+    expect(nextError).toBeInTheDocument();
+    expect(screen.queryByText(/Check your connection/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Write your own question" }));
+    await user.type(screen.getByLabelText("Your question"), "How do you mentor junior engineers?");
+    await user.click(screen.getByRole("button", { name: "Use this question" }));
+
+    const saveError = await screen.findByText("Couldn't save your question.");
+    expect(saveError).toBeInTheDocument();
+    expect(screen.queryByText(/Check your connection/i)).not.toBeInTheDocument();
   });
 });

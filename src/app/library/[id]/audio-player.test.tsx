@@ -76,4 +76,29 @@ describe("AudioPlayer", () => {
     expect(audio().muted).toBe(false);
     expect(screen.getByRole("slider", { name: "Volume" })).toHaveValue("1");
   });
+
+  it("handles play() rejections without throwing an unhandled rejection", async () => {
+    playSpy.mockRejectedValueOnce(new DOMException("Autoplay blocked", "NotAllowedError"));
+    render(<AudioPlayer src="/a.webm" durationSeconds={120} />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+  });
+
+  it("resets playing state, current time, and known duration when src changes", async () => {
+    const { rerender } = render(<AudioPlayer src="/a.webm" durationSeconds={120} />);
+    await userEvent.click(screen.getByRole("button", { name: "Play" }));
+    Object.defineProperty(audio(), "duration", { value: 95, configurable: true });
+    fireEvent(audio(), new Event("durationchange"));
+    audio().currentTime = 42;
+    fireEvent(audio(), new Event("timeupdate"));
+    expect(screen.getByText("0:42 / 1:35")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+
+    Object.defineProperty(audio(), "duration", { value: Number.NaN, configurable: true });
+    rerender(<AudioPlayer src="/b.webm" durationSeconds={60} />);
+
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+    expect(screen.getByText("0:00 / 1:00")).toBeInTheDocument();
+  });
 });

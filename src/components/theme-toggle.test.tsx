@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { THEME_SCRIPT } from "@/lib/theme";
 
@@ -56,6 +56,28 @@ describe("ThemeToggle", () => {
     for (const name of ["Theme: system", "Theme: light", "Theme: dark"]) {
       expect(screen.getByText(name)).toHaveClass("sr-only");
     }
+  });
+
+  it("registers only one window storage listener even when mounted twice", () => {
+    const addSpy = vi.spyOn(window, "addEventListener");
+    const removeSpy = vi.spyOn(window, "removeEventListener");
+
+    const { unmount } = render(
+      <>
+        <ThemeToggle />
+        <ThemeToggle labelled />
+      </>,
+    );
+
+    const storageAdds = addSpy.mock.calls.filter(([type]) => type === "storage");
+    expect(storageAdds).toHaveLength(1);
+
+    unmount();
+    const storageRemoves = removeSpy.mock.calls.filter(([type]) => type === "storage");
+    expect(storageRemoves).toHaveLength(1);
+
+    addSpy.mockRestore();
+    removeSpy.mockRestore();
   });
 });
 

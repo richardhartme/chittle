@@ -3,15 +3,8 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 
-import {
-  COMPANY_MAX_LENGTH,
-  JOB_DESCRIPTION_MAX_LENGTH,
-  SENIORITY_MAX_LENGTH,
-  SENIORITY_SUGGESTIONS,
-  TITLE_MAX_LENGTH,
-} from "@/lib/roles/types";
-
 import { createTargetRoleAction, type TargetRoleActionState } from "./actions";
+import { TargetRoleFields } from "./target-role-fields";
 
 type Props = {
   hasAnthropicKey: boolean;
@@ -51,59 +44,17 @@ export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
         )}
       </div>
 
-      <div className="role-form-grid">
-        <label>
-          Job title
-          <input
-            name="title"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            maxLength={TITLE_MAX_LENGTH}
-            placeholder="e.g. Staff Platform Engineer"
-            required
-          />
-        </label>
-        <label>
-          Company (optional)
-          <input
-            name="company"
-            value={company}
-            onChange={(event) => setCompany(event.target.value)}
-            maxLength={COMPANY_MAX_LENGTH}
-            placeholder="e.g. Acme"
-          />
-        </label>
-        <label>
-          Seniority level
-          <input
-            name="seniorityLevel"
-            list="seniority-suggestions"
-            value={seniorityLevel}
-            onChange={(event) => setSeniorityLevel(event.target.value)}
-            maxLength={SENIORITY_MAX_LENGTH}
-            placeholder="e.g. Senior, Staff, L5"
-            required
-          />
-          <datalist id="seniority-suggestions">
-            {SENIORITY_SUGGESTIONS.map((level) => (
-              <option key={level} value={level} />
-            ))}
-          </datalist>
-        </label>
-      </div>
-
-      <label>
-        Job description
-        <textarea
-          name="jobDescription"
-          rows={6}
-          value={jobDescription}
-          onChange={(event) => setJobDescription(event.target.value)}
-          maxLength={JOB_DESCRIPTION_MAX_LENGTH}
-          placeholder="Paste the job description in plain text or Markdown…"
-          required
-        />
-      </label>
+      <TargetRoleFields
+        title={title}
+        onTitleChange={setTitle}
+        company={company}
+        onCompanyChange={setCompany}
+        seniorityLevel={seniorityLevel}
+        onSeniorityLevelChange={setSeniorityLevel}
+        jobDescription={jobDescription}
+        onJobDescriptionChange={setJobDescription}
+        showPlaceholders
+      />
 
       {state?.error && <p className="error">{state.error}</p>}
       {state?.extractionError && <p className="error">{state.extractionError}</p>}

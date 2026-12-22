@@ -119,6 +119,20 @@ describe("wpmAxis", () => {
   it("leaves room around a single value", () => {
     expect(wpmAxis([200]).domain).toEqual([150, 250]);
   });
+
+  it("produces a non-degenerate range when all values exceed the upper WPM limit", () => {
+    const axis = wpmAxis([450, 520]);
+    expect(axis.domain[0]).toBeLessThan(axis.domain[1]);
+    expect(axis.domain).toEqual([350, 400]);
+    expect(axis.ticks).toEqual([350, 400]);
+  });
+
+  it("produces a non-degenerate range when all values are at or below zero", () => {
+    const axis = wpmAxis([-20, 0]);
+    expect(axis.domain[0]).toBeLessThan(axis.domain[1]);
+    expect(axis.domain).toEqual([0, 50]);
+    expect(axis.ticks).toEqual([0, 50]);
+  });
 });
 
 describe("timeTicks", () => {

@@ -1,11 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { assessments } from "@/db/schema";
 import type { DimensionKey } from "@/lib/assessment/dimensions";
-import { createAssessedRecording, createCategory, createRecording, createTopic, createUser, resetDb } from "@/test/db";
+import {
+  createAssessedRecording,
+  createCategory,
+  createRecording,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 
-import { dashboardHref, parseDashboardFilters, scoreHistory } from "./dashboard";
+import { eq } from "drizzle-orm";
+
+import { dashboardHref, MAX_ALL_HISTORY, parseDashboardFilters, scoreHistory } from "./dashboard";
 
 describe("parseDashboardFilters", () => {
   it("defaults to all dimensions and the last 7 practices", () => {
@@ -193,5 +204,46 @@ describe("scoreHistory", () => {
     await createRecording(user.id, topic.id);
 
     expect(await scoreHistory(user.id, { dimension: "structure", range: "7" })).toEqual({ columns: [], average: null });
+  });
+
+  it("excludes null dimension scores from single-dimension averages instead of coercing them to zero", async () => {
+    const { user, practice } = await setup();
+    const legacy = await practice(30, { ...SCORES, substance: 100 });
+    await db.update(assessments).set({ substanceScore: null }).where(eq(assessments.recordingId, legacy.id));
+    await practice(20, { ...SCORES, substance: 160 });
+    await practice(10, { ...SCORES, substance: 180 });
+
+    const history = await scoreHistory(user.id, { dimension: "substance", range: "7" });
+
+    expect(history.columns[0].scores.substance).toBeNull();
+    expect(history.average).toEqual({ score: 170, max: 200 });
+  });
+
+  it("returns null average when every practice in range has a null score for the selected dimension", async () => {
+    const { user, practice } = await setup();
+    const legacy = await practice(10, { ...SCORES, substance: 100 });
+    await db.update(assessments).set({ substanceScore: null }).where(eq(assessments.recordingId, legacy.id));
+
+    const history = await scoreHistory(user.id, { dimension: "substance", range: "7" });
+
+    expect(history.columns).toHaveLength(1);
+    expect(history.average).toBeNull();
+  });
+
+  it("caps 'All practices' history at MAX_ALL_HISTORY rows", async () => {
+    const { user, topic } = await setup();
+    const total = MAX_ALL_HISTORY + 5;
+    const baseTime = Date.now() - total * 60_000;
+    const insertedRecordings = await Promise.all(
+      Array.from({ length: total }, (_, i) =>
+        createAssessedRecording(user.id, topic.id, { createdAt: new Date(baseTime + i * 60_000) }),
+      ),
+    );
+
+    const history = await scoreHistory(user.id, { dimension: "all", range: "all" });
+
+    expect(history.columns).toHaveLength(MAX_ALL_HISTORY);
+    expect(history.columns[0].recordingId).toBe(insertedRecordings[5].id);
+    expect(history.columns.at(-1)?.recordingId).toBe(insertedRecordings.at(-1)?.id);
   });
 });

@@ -6,7 +6,7 @@ import { categories } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
 import { parseSetup, sortCategories } from "@/lib/practice";
 import { listTargetRoles } from "@/lib/roles";
-import { getStory, listStories } from "@/lib/stories";
+import { listStories } from "@/lib/stories";
 import { findTopic } from "@/lib/topics/next-topic";
 
 import { type InitialSetup, SetupForm } from "./setup-form";
@@ -24,17 +24,16 @@ async function Practice({ searchParams }: Pick<PageProps<"/practice">, "searchPa
   // Coming back from the record page carries the setup in the query, so the form starts from it.
   const { topicId, speakSeconds, mode, storyId, targetRoleId } = parseSetup(await searchParams);
 
-  const [rows, topic, userStories, initialStory, roles] = await Promise.all([
+  const [rows, topic, userStories, roles] = await Promise.all([
     db.select({ slug: categories.slug, name: categories.name }).from(categories).orderBy(asc(categories.name)),
     // Another user's custom topic is treated as unknown, so the form starts empty.
     topicId ? findTopic(user.id, topicId) : null,
     listStories(user.id),
-    // Another user's story is treated as unknown, so it is never preselected.
-    storyId ? getStory(user.id, storyId) : null,
     listTargetRoles(user.id),
   ]);
 
-  // Another user's Target Role is treated as unknown, so the form falls back to General interview.
+  // Another user's story or Target Role is treated as unknown, so it is never preselected.
+  const initialStory = storyId ? userStories.find((s) => s.id === storyId) : undefined;
   const validRoleId = targetRoleId && roles.some((r) => r.id === targetRoleId) ? targetRoleId : undefined;
 
   const initial: InitialSetup = {

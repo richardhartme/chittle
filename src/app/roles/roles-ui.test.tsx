@@ -11,6 +11,7 @@ import { TargetRoleCard } from "./target-role-card";
 const mockSaveProfile = vi.fn();
 const mockCreateTargetRole = vi.fn();
 const mockUpdateTargetRole = vi.fn();
+const mockUpdateRoleBrief = vi.fn();
 const mockReextractRoleBrief = vi.fn();
 const mockDeleteTargetRole = vi.fn();
 
@@ -18,6 +19,7 @@ vi.mock("./actions", () => ({
   saveProfileAction: (...args: unknown[]) => mockSaveProfile(...args),
   createTargetRoleAction: (...args: unknown[]) => mockCreateTargetRole(...args),
   updateTargetRoleAction: (...args: unknown[]) => mockUpdateTargetRole(...args),
+  updateRoleBriefAction: (...args: unknown[]) => mockUpdateRoleBrief(...args),
   reextractRoleBriefAction: (...args: unknown[]) => mockReextractRoleBrief(...args),
   deleteTargetRoleAction: (...args: unknown[]) => mockDeleteTargetRole(...args),
 }));
@@ -45,6 +47,7 @@ beforeEach(() => {
   mockSaveProfile.mockReset().mockResolvedValue({ saved: true });
   mockCreateTargetRole.mockReset().mockResolvedValue({ saved: true, roleId: sampleRole.id, extracted: true });
   mockUpdateTargetRole.mockReset().mockResolvedValue({ saved: true, extracted: false });
+  mockUpdateRoleBrief.mockReset().mockResolvedValue({ saved: true });
   mockReextractRoleBrief.mockReset().mockResolvedValue({ saved: true, extracted: true });
   mockDeleteTargetRole.mockReset().mockResolvedValue(undefined);
 });
@@ -173,25 +176,40 @@ describe("TargetRoleCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /save role brief/i }));
 
-    await waitFor(() => expect(mockUpdateTargetRole).toHaveBeenCalledTimes(1));
-    const submitted = mockUpdateTargetRole.mock.calls[0][1] as FormData;
+    await waitFor(() => expect(mockUpdateRoleBrief).toHaveBeenCalledTimes(1));
+    expect(mockUpdateTargetRole).not.toHaveBeenCalled();
+    const submitted = mockUpdateRoleBrief.mock.calls[0][1] as FormData;
     expect(submitted.get("roleId")).toBe(sampleRole.id);
+    expect(submitted.get("title")).toBeNull();
     expect(JSON.parse(submitted.get("roleBrief") as string)).toEqual({
       seniorityLevel: "Staff",
       competencies: [{ competencyId: "ownership", barNote: "Drives cross-team delivery without hand-holding." }],
     });
   });
 
-  it("lets a speaker edit an extracted Role Brief's bar note and summary", async () => {
+  it("lets a speaker edit an extracted Role Brief's bar note and summary via updateRoleBriefAction", async () => {
     render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
 
     fireEvent.click(screen.getByRole("button", { name: /edit role brief/i }));
     const noteInput = screen.getByLabelText(/bar note for technical \/ domain depth/i);
+    expect(noteInput).not.toHaveAttribute("aria-label");
+
+    // Competency chips expose aria-pressed.
+    expect(screen.getByRole("button", { name: "Remove Technical / Domain Depth" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Add Conflict & Disagreement" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
     fireEvent.change(noteInput, { target: { value: "Designs resilient distributed systems." } });
     fireEvent.click(screen.getByRole("button", { name: /save role brief/i }));
 
-    await waitFor(() => expect(mockUpdateTargetRole).toHaveBeenCalledTimes(1));
-    const submitted = mockUpdateTargetRole.mock.calls[0][1] as FormData;
+    await waitFor(() => expect(mockUpdateRoleBrief).toHaveBeenCalledTimes(1));
+    expect(mockUpdateTargetRole).not.toHaveBeenCalled();
+    const submitted = mockUpdateRoleBrief.mock.calls[0][1] as FormData;
     const savedBrief = JSON.parse(submitted.get("roleBrief") as string);
     expect(savedBrief.competencies[0]).toEqual({
       competencyId: "technical_depth",
@@ -253,5 +271,70 @@ describe("TargetRoleCard", () => {
     resolveDelete();
     await waitFor(() => expect(mockDeleteTargetRole).toHaveBeenCalledTimes(1));
     confirmSpy.mockRestore();
+  });
+
+  it("clears stale extraction errors after a subsequent save or re-extract succeeds", async () => {
+    mockReextractRoleBrief.mockResolvedValueOnce({
+      saved: false,
+      extracted: false,
+      extractionError: "Anthropic timed out.",
+    });
+
+    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    fireEvent.click(screen.getByRole("button", { name: /re-extract role brief/i }));
+    await waitFor(() => expect(screen.getByText("Anthropic timed out.")).toBeInTheDocument());
+
+    // Subsequent plain save details succeeds -> stale extraction error must clear.
+    fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => expect(mockUpdateTargetRole).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Anthropic timed out.")).not.toBeInTheDocument();
+  });
+
+  it("shows 'Saving…' only on plain save without changing 'Save & re-extract Role Brief' to 'Extracting…'", async () => {
+    let resolveSave!: (value: { saved: boolean; extracted: boolean }) => void;
+    mockUpdateTargetRole.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Save & re-extract Role Brief" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Extracting…" })).not.toBeInTheDocument();
+
+    resolveSave({ saved: true, extracted: false });
+    await waitFor(() => expect(screen.getByRole("button", { name: /edit details/i })).toBeInTheDocument());
+  });
+
+  it("renders its own scoped seniority datalist when editing details and tolerates unknown persisted competency IDs", () => {
+    const roleWithUnknownComp: TargetRole = {
+      ...sampleRole,
+      roleBrief: {
+        seniorityLevel: "Staff",
+        competencies: [
+          {
+            competencyId: "legacy_unknown" as unknown as "ownership",
+            barNote: "Legacy bar note.",
+          },
+        ],
+      },
+    };
+
+    const { container } = render(<TargetRoleCard role={roleWithUnknownComp} hasAnthropicKey={false} />);
+    expect(screen.getByText("legacy_unknown")).toBeInTheDocument();
+    expect(screen.getByText("Legacy bar note.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
+    const seniorityInput = screen.getByLabelText(/seniority level/i);
+    const listId = seniorityInput.getAttribute("list");
+    expect(listId).toBeTruthy();
+    expect(container.querySelector(`datalist[id="${listId}"]`)).toBeInTheDocument();
   });
 });

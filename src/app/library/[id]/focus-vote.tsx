@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 
 import { setFocusVote } from "@/app/library/actions";
 import type { FocusVote } from "@/db/schema";
@@ -23,21 +23,31 @@ export function FocusVoteToggles({
   area: string;
   vote: FocusVote | null;
 }) {
+  const [prevVote, setPrevVote] = useState(vote);
   const [saved, setSaved] = useState(vote);
+  if (vote !== prevVote) {
+    setPrevVote(vote);
+    setSaved(vote);
+  }
+
   const [shown, showVote] = useOptimistic(saved);
   const [failed, setFailed] = useState(false);
   const [, startTransition] = useTransition();
+  const requestIdRef = useRef(0);
 
-  const cast = (next: FocusVote | null) =>
+  const cast = (next: FocusVote | null) => {
+    const requestId = ++requestIdRef.current;
     startTransition(async () => {
       showVote(next);
       // A dropped connection counts as a failed save too.
       const result = await setFocusVote(recordingId, area, next).catch(() => ({ error: "" }));
+      if (requestId !== requestIdRef.current) return;
       startTransition(() => {
         setFailed("error" in result);
         if (!("error" in result)) setSaved(next);
       });
     });
+  };
 
   return (
     <div role="group" aria-label={area} className="focus-vote">

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,5 +56,39 @@ describe("FocusVoteToggles", () => {
     expect(toggles().up).toHaveAttribute("aria-pressed", "true");
     expect(toggles().down).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't save your vote");
+  });
+
+  it("keeps the latest vote when rapid clicks resolve out of order", async () => {
+    let resolveFirst!: (value: { saved: true } | { error: string }) => void;
+    let resolveSecond!: (value: { saved: true } | { error: string }) => void;
+    vi.mocked(setFocusVote)
+      .mockImplementationOnce(() => new Promise((r) => (resolveFirst = r)))
+      .mockImplementationOnce(() => new Promise((r) => (resolveSecond = r)));
+
+    const user = userEvent.setup();
+    render(<FocusVoteToggles recordingId="rec-1" area="Cut the hedges" vote={null} />);
+
+    await user.click(toggles().up);
+    await user.click(toggles().down);
+
+    // Second request resolves first, then first (stale) request resolves later.
+    await act(async () => {
+      resolveSecond({ saved: true });
+    });
+    await act(async () => {
+      resolveFirst({ saved: true });
+    });
+
+    expect(toggles().up).toHaveAttribute("aria-pressed", "false");
+    expect(toggles().down).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("synchronises local state when the vote prop updates from a refresh", () => {
+    const { rerender } = render(<FocusVoteToggles recordingId="rec-1" area="Cut the hedges" vote="up" />);
+    expect(toggles().up).toHaveAttribute("aria-pressed", "true");
+
+    rerender(<FocusVoteToggles recordingId="rec-1" area="Cut the hedges" vote="down" />);
+    expect(toggles().up).toHaveAttribute("aria-pressed", "false");
+    expect(toggles().down).toHaveAttribute("aria-pressed", "true");
   });
 });

@@ -24,8 +24,8 @@ export function OverallResult({
         <div>
           <h2 id="strengths">Strengths</h2>
           <ul aria-labelledby="strengths" className="strengths">
-            {strengths.map((strength) => (
-              <li key={strength}>
+            {strengths.map((strength, index) => (
+              <li key={`${strength}-${index}`}>
                 <span aria-hidden="true">✓</span>
                 {strength}
               </li>
@@ -35,8 +35,8 @@ export function OverallResult({
         <div>
           <h2 id="areas-to-improve">Areas to improve</h2>
           <ul aria-labelledby="areas-to-improve" className="areas-to-improve">
-            {areasToImprove.map((area) => (
-              <li key={area}>
+            {areasToImprove.map((area, index) => (
+              <li key={`${area}-${index}`}>
                 <span>{area}</span>
                 <FocusVoteToggles recordingId={recordingId} area={area} vote={focusVotes[area] ?? null} />
               </li>

@@ -133,4 +133,14 @@ describe("StoryForm", () => {
     resolveSecondSave({ saved: true });
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });
+
+  it("exposes competency descriptions to assistive technology instead of hiding them behind aria-label", () => {
+    render(<StoryForm mode="create" />);
+
+    const checkbox = screen.getByRole("checkbox", { name: "Ownership & Accountability" });
+    expect(checkbox).not.toHaveAttribute("aria-label");
+    expect(checkbox).toHaveAccessibleDescription(
+      "Stepping up beyond your remit, taking responsibility for outcomes and following through.",
+    );
+  });
 });

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { assessRecording } from "@/app/library/actions";
+import { SubmitButton } from "@/components/submit-button";
 import { SCORING_VERSION } from "@/lib/assessment/version";
 
 /**
@@ -32,7 +33,7 @@ export function ReassessPanel({
             <input type="hidden" name="recordingId" value={recordingId} />
             <p>This re-runs the assessment on your Anthropic key and replaces the current results.</p>
             <div className="row">
-              <button className="primary">Re-assess</button>
+              <SubmitButton className="primary" label="Re-assess" pendingLabel="Starting…" />
               <button type="button" className="link-button" onClick={() => setConfirming(false)} autoFocus>
                 Cancel
               </button>

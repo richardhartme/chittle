@@ -2014,6 +2014,10 @@ html:has(dialog.drawer[open]) {
   font-weight: 600;
 }
 
+.chart-scroll {
+  overflow-x: auto;
+}
+
 .table-scroll {
   overflow-x: auto;
   margin-top: 0.5rem;

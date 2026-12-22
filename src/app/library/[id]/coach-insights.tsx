@@ -2,6 +2,7 @@
 
 import { useId, useRef } from "react";
 
+import { ChevronIcon } from "@/components/icons";
 import type { CoachInsights } from "@/lib/assessment/score";
 
 import { coachInsightsFileName, coachInsightsMarkdown } from "./coach-insights-markdown";
@@ -35,15 +36,17 @@ export function CoachInsightsCard({ insights, topic }: { insights?: CoachInsight
         <span id={headingId} className="coach-card-name">
           Coach insights
         </span>
-        <svg className="chevron" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
-          <path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <ChevronIcon />
         <span id={summaryId} className="coach-card-summary">
           {insights.summary ?? <>Try opening with: “{insights.tryOpeningWith}”</>}
         </span>
       </button>
 
-      <dialog {...drawer.dialogProps} className="drawer coach-insights" aria-labelledby="coach-insights-title">
+      <dialog
+        {...drawer.dialogProps}
+        className="drawer coach-insights"
+        aria-labelledby={drawer.value ? "coach-insights-title" : undefined}
+      >
         {drawer.value && <Drawer insights={insights} topic={topic} onClose={drawer.close} />}
       </dialog>
     </>
@@ -129,7 +132,8 @@ function download(fileName: string, markdown: string) {
   link.href = url;
   link.download = fileName;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // Delay revocation so Safari and Firefox finish starting the download before the Blob URL is freed.
+  setTimeout(() => URL.revokeObjectURL(url), 5_000);
 }
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {

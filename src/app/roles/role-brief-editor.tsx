@@ -2,9 +2,9 @@
 
 import { useActionState, useState } from "react";
 
-import { COMPETENCIES, COMPETENCY_BY_ID, type CompetencyId } from "@/lib/competencies";
+import type { CompetencyId } from "@/lib/competencies";
+import type { SaveActionState } from "@/lib/forms";
 import {
-  BAR_NOTE_MAX_LENGTH,
   MAX_BRIEF_COMPETENCIES,
   type RoleBrief,
   type RoleBriefCompetency,
@@ -12,28 +12,33 @@ import {
   SUMMARY_MAX_LENGTH,
 } from "@/lib/roles/types";
 
-import { type TargetRoleActionState, updateTargetRoleAction } from "./actions";
+import { updateRoleBriefAction } from "./actions";
+import { BriefCompetencyList } from "./brief-competency-list";
+import { CompetencyPicker } from "./competency-picker";
 
 type Props = {
   roleId: string;
-  roleDetails: {
-    title: string;
-    company: string | null;
-    seniorityLevel: string;
-    jobDescription: string;
-  };
+  defaultSeniorityLevel: string;
   initialBrief: RoleBrief | null;
   onDone: () => void;
 };
 
-export function RoleBriefEditor({ roleId, roleDetails, initialBrief, onDone }: Props) {
-  const [seniorityLevel, setSeniorityLevel] = useState(initialBrief?.seniorityLevel ?? roleDetails.seniorityLevel);
+export function RoleBriefEditor({ roleId, defaultSeniorityLevel, initialBrief, onDone }: Props) {
+  const [seniorityLevel, setSeniorityLevel] = useState(initialBrief?.seniorityLevel ?? defaultSeniorityLevel);
   const [summary, setSummary] = useState(initialBrief?.summary ?? "");
   const [competencies, setCompetencies] = useState<RoleBriefCompetency[]>(initialBrief?.competencies ?? []);
   const [clientError, setClientError] = useState<string | null>(null);
 
-  const [state, action, pending] = useActionState(async (prev: TargetRoleActionState, formData: FormData) => {
-    const result = await updateTargetRoleAction(prev, formData);
+  const [state, action, pending] = useActionState(async (prev: SaveActionState, formData: FormData) => {
+    formData.set(
+      "roleBrief",
+      JSON.stringify({
+        seniorityLevel: seniorityLevel.trim(),
+        competencies: competencies.map((c) => ({ competencyId: c.competencyId, barNote: c.barNote.trim() })),
+        ...(summary.trim() ? { summary: summary.trim() } : {}),
+      }),
+    );
+    const result = await updateRoleBriefAction(prev, formData);
     if (result?.saved) onDone();
     return result;
   }, undefined);
@@ -66,12 +71,6 @@ export function RoleBriefEditor({ roleId, roleDetails, initialBrief, onDone }: P
     });
   }
 
-  const serialisedBrief = JSON.stringify({
-    seniorityLevel: seniorityLevel.trim(),
-    competencies: competencies.map((c) => ({ competencyId: c.competencyId, barNote: c.barNote.trim() })),
-    ...(summary.trim() ? { summary: summary.trim() } : {}),
-  });
-
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     if (!seniorityLevel.trim()) {
       event.preventDefault();
@@ -94,11 +93,6 @@ export function RoleBriefEditor({ roleId, roleDetails, initialBrief, onDone }: P
   return (
     <form action={action} onSubmit={handleSubmit} className="role-brief-editor stack">
       <input type="hidden" name="roleId" value={roleId} />
-      <input type="hidden" name="title" value={roleDetails.title} />
-      <input type="hidden" name="company" value={roleDetails.company ?? ""} />
-      <input type="hidden" name="seniorityLevel" value={roleDetails.seniorityLevel} />
-      <input type="hidden" name="jobDescription" value={roleDetails.jobDescription} />
-      <input type="hidden" name="roleBrief" value={serialisedBrief} />
 
       <label>
         Brief seniority level
@@ -129,78 +123,19 @@ export function RoleBriefEditor({ roleId, roleDetails, initialBrief, onDone }: P
           <p className="muted">Choose 4–6 competencies from the shared taxonomy and add a role-specific bar note.</p>
         </div>
 
-        <div className="competency-picker">
-          {COMPETENCIES.map((comp) => {
-            const selected = selectedIds.has(comp.id);
-            return (
-              <button
-                key={comp.id}
-                type="button"
-                className={selected ? "tag competency-chip selected" : "tag competency-chip"}
-                disabled={!selected && atLimit}
-                aria-label={selected ? `Remove ${comp.label}` : `Add ${comp.label}`}
-                onClick={() => (selected ? removeCompetency(comp.id) : addCompetency(comp.id))}
-              >
-                {selected ? "✓ " : "+ "}
-                {comp.label}
-              </button>
-            );
-          })}
-        </div>
+        <CompetencyPicker
+          selectedIds={selectedIds}
+          atLimit={atLimit}
+          onAdd={addCompetency}
+          onRemove={removeCompetency}
+        />
 
-        {competencies.length > 0 && (
-          <ol className="brief-edit-list">
-            {competencies.map((item, index) => {
-              const meta = COMPETENCY_BY_ID[item.competencyId];
-              return (
-                <li key={item.competencyId} className="brief-edit-item stack">
-                  <div className="row brief-edit-item-head">
-                    <strong>{meta.label}</strong>
-                    <div className="row">
-                      <button
-                        type="button"
-                        className="link-button"
-                        disabled={index === 0}
-                        aria-label={`Move ${meta.label} up`}
-                        onClick={() => moveCompetency(index, -1)}
-                      >
-                        Up
-                      </button>
-                      <button
-                        type="button"
-                        className="link-button"
-                        disabled={index === competencies.length - 1}
-                        aria-label={`Move ${meta.label} down`}
-                        onClick={() => moveCompetency(index, 1)}
-                      >
-                        Down
-                      </button>
-                      <button
-                        type="button"
-                        className="link-button"
-                        aria-label={`Remove ${meta.label} from brief`}
-                        onClick={() => removeCompetency(item.competencyId)}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                  <label>
-                    <span className="sr-only">Bar note for {meta.label}</span>
-                    <input
-                      aria-label={`Bar note for ${meta.label}`}
-                      value={item.barNote}
-                      onChange={(event) => updateBarNote(item.competencyId, event.target.value)}
-                      maxLength={BAR_NOTE_MAX_LENGTH}
-                      placeholder={`What does "meets the bar" look like for ${meta.label}?`}
-                      required
-                    />
-                  </label>
-                </li>
-              );
-            })}
-          </ol>
-        )}
+        <BriefCompetencyList
+          competencies={competencies}
+          onMove={moveCompetency}
+          onRemove={removeCompetency}
+          onUpdateBarNote={updateBarNote}
+        />
       </div>
 
       {(clientError || state?.error) && <p className="error">{clientError ?? state?.error}</p>}
