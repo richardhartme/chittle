@@ -14,7 +14,7 @@ Job seekers preparing for interviews across seniority levels — behavioural loo
 2. Optionally, the speaker saves their reusable **Speaker profile** (pasted Resume / Background) and creates one or more **Target Roles**, each extracting an editable **Role Brief** mapped to the shared competency taxonomy.
 3. Optionally, the speaker builds their personal **STAR Story Bank** (from scratch or by promoting strong recordings) and filters it by a Target Role to inspect the **Coverage Matrix** for zero-story gaps.
 4. On Practise setup, the speaker picks an interview **category** (Behavioural, Intro & Pitch, Opinion / Case, or Project / Technical Walkthrough), optionally selects a **Target Role** (or "General interview") and/or attaches a **Story** from their Story Bank.
-5. The app serves a **topic** (interview question) for that category. The speaker can ask for **another topic** as often as they like (generating private role-tailored questions when a Target Role is selected), choose one from the list, or write a **custom topic** of their own.
+5. The app serves a **topic** (interview question) for that category. The speaker can ask for **another topic** (generating private role-tailored questions when a Target Role is selected), choose one from the list, or write a **custom topic** of their own.
 6. Speaker picks a **speaking time** of 2, 5 or 10 minutes, or unlimited, and chooses to record **video and audio** or **audio only**, then continues to the record page. Setup never turns on the camera or microphone.
 7. The record page asks only for the devices the chosen mode needs and shows a camera preview or a microphone level meter. When a **Story** is attached, a collapsible **Cue card** shows its core S/T/A/R bullets with a single "Show / Hide notes" toggle usable before and during recording. The speaker prepares for as long as they like, then presses **Start recording**.
 8. While recording, the speaking time counts down. At zero it flashes, then counts the overtime. With unlimited time it counts up instead. It never stops the recording: the speaker stops when they've finished.
@@ -56,12 +56,12 @@ Job seekers preparing for interviews across seniority levels — behavioural loo
   - "Write your own topic" opens a field. The text is trimmed and must be 3–300 characters; nothing else checks it. "Use this topic" saves it in the chosen category straight away and selects it.
   - Each one is judged against its category's framework, like any other topic.
   - Every submission makes a new topic, even when the text matches an existing one.
-  - The setup page's Topic list shows the speaker's private topics in the category first, newest first, under "Your topics", then the shared ones under "All topics".
+  - The setup page's Topic list shows the speaker's own Custom topics in the category first (excluding Story free-rehearsal topics and private role-tailored generated topics), newest first, under "Your topics", then the shared ones under "All topics" (each list capped at 200).
   - Private topics are never served to other speakers and never shown to the shared topic generator.
   - No other user can reach a private topic: the topic list, choosing by id, the setup prefill, the record page and the upload all treat another user's private topic as unknown.
   - Deleting the account deletes all of the speaker's private topics.
 - Each speaker's **seen topics are tracked**; picking and generation exclude topics the speaker has already seen, so questions don't repeat.
-- Asking for another topic is unlimited. Each request may call the LLM, so cost grows with use. A cap can be added later.
+- Topic requests and creation are rate-limited per speaker (`POST /api/topics/next` at 30 requests per minute, shared AI topic generation at 1 batch per 5 minutes per category, and `POST /api/topics` at 20 custom topics per 10 minutes).
 
 ### Speaker Profile & Target Roles
 
@@ -108,7 +108,7 @@ Job seekers preparing for interviews across seniority levels — behavioural loo
 - There's no prep timer: preparation is however long the speaker waits before pressing Start recording.
 - The speaking time counts down, flashes at zero, then shows the overtime (e.g. "+0:23"). With unlimited time it counts up from 0:00. It never cuts the speaker off; the alert is visual only, so nothing is added to the recording.
 - Store whatever format the browser produces (WebM on Chrome/Firefox, MP4 on Safari, for both video and audio) and record its MIME type. Whether a recording is audio only or video is derived from that MIME type. Transcoding is out of scope.
-- No limits on recording length or storage.
+- Uploads are capped at 250 MiB by default (configurable via `MAX_RECORDING_BYTES`, returning HTTP 413 when exceeded) and 24 hours (`86_400` seconds) in duration, and rate-limited to 10 uploads per 10 minutes per speaker.
 
 ### Library
 
@@ -120,7 +120,7 @@ Job seekers preparing for interviews across seniority levels — behavioural loo
 ### Provider keys
 
 - Assessment and Role Brief extraction run on the speaker's own **Deepgram** key (transcription) and **Anthropic** key (scoring, feedback and Role Brief extraction), entered on the Account page. There's no fallback to server keys ([ADR 0002](docs/adr/0002-per-user-provider-keys.md)).
-- Keys are checked with a test call when saved, stored encrypted (AES-256-GCM under `ENCRYPTION_KEY`), shown only masked (last four characters), and can be replaced or removed.
+- Keys are checked with a test call when saved, stored encrypted (AES-256-GCM under `ENCRYPTION_KEY`), shown only masked (last four characters), and can be replaced or removed. Key validation checks are rate-limited to 10 per 10 minutes per speaker.
 
 ### Assessment
 
@@ -206,7 +206,7 @@ Substance & Role Fit, Shape, Brevity and Conviction (650 points) are shown under
 
 ### Authentication
 
-- Passwordless **magic link** by email.
+- Passwordless **magic link** by email. Magic-link requests are rate-limited per IP (15 per 15 minutes) and per email address (5 per 15 minutes).
 - In development, magic links are logged to the console. In production, sent through Resend.
 - Sessions stored in the database, delivered via an HTTP-only cookie.
 
@@ -313,7 +313,7 @@ The local-disk implementation writes under a configurable directory outside the 
 - `/account` — provider keys and account deletion
 - `POST /api/recordings` — upload (raw audio or video body, `topicId`, `durationSeconds`, optional `targetRoleId` and `storyId` in the query string), then starts an assessment; `GET /api/recordings/[id]/file` — authenticated stream with byte-range support; `DELETE /api/recordings/[id]`
 - `GET /api/recordings/[id]/assessment` — the assessment's status, polled by the results page while pending
-- `GET /api/topics?category=<slug>` — the category's shared topics and the speaker's own private topics, as separate lists; `POST /api/topics` — saves a custom topic (`category` and `text`)
+- `GET /api/topics?category=<slug>` — the category's shared topics and the speaker's own Custom topics (excluding Story free-rehearsal topics and private role-tailored generated topics), as separate lists capped at 200 each; `POST /api/topics` — saves a custom topic (`category` and `text`)
 - `POST /api/topics/next` — returns an unseen topic for a category (predefined first, then generated; role-tailored private questions when a Target Role is selected), or the given `topicId` if the speaker can see it
 
 ### Topic selection
@@ -331,7 +331,6 @@ The local-disk implementation writes under a configurable directory outside the 
 ## Known limitations
 
 - MediaRecorder WebM (video or audio) from Chrome/Firefox has no duration header, so the video player can't show a total duration, and neither player can seek reliably, until recordings are transcoded/remuxed (already planned). The audio player shows the stored duration in the meantime.
-- Magic-link requests aren't rate limited yet.
 - Topic generation happens inline in the request that needs it, so the first speaker to exhaust a category waits on the LLM call.
 - An assessment interrupted by a restart isn't resumed; it shows as failed after about 5 minutes and must be retried.
 - Clarity is approximated from transcription confidence, not judged from the sound.

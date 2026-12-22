@@ -130,7 +130,7 @@ From a recording's results page, a speaker can:
 
 ## Deployment
 
-The `Dockerfile` builds a production image that serves on port 3000 and stores recordings in `/data/recordings`. Mount a volume there. The image keeps dev dependencies, so `npm run db:setup` can run inside it. `/api/health` is the health check endpoint.
+The `Dockerfile` builds a production image that serves on port 3000 and stores recordings in `/data/recordings`. Mount a volume there. The image uses Next.js standalone output without dev dependencies and bundles the migration and seed scripts, so `npm run db:setup` can run inside it. `/api/health` is the health check endpoint.
 
 ## Notes
 

@@ -26,18 +26,17 @@ export function TargetRoleCard({ role, hasAnthropicKey }: Props) {
   const [mode, setMode] = useState<Mode>("view");
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [detailsState, detailsAction, detailsPending] = useActionState(
-    async (prev: TargetRoleActionState, formData: FormData) => {
-      setNotice(null);
-      const result = await updateTargetRoleAction(prev, formData);
-      if (result?.saved) {
-        setNotice(result.extractionError ?? null);
-        setMode("view");
-      }
-      return result;
-    },
-    undefined,
-  );
+  const [, detailsAction, detailsPending] = useActionState(async (prev: TargetRoleActionState, formData: FormData) => {
+    setNotice(null);
+    const result = await updateTargetRoleAction(prev, formData);
+    if (result?.saved) {
+      setNotice(result.extractionError ?? null);
+      setMode("view");
+    } else {
+      setNotice(result?.error ?? result?.extractionError ?? null);
+    }
+    return result;
+  }, undefined);
 
   const [, reextractAction, reextractPending] = useActionState(
     async (prev: TargetRoleActionState, formData: FormData) => {
@@ -94,7 +93,7 @@ export function TargetRoleCard({ role, hasAnthropicKey }: Props) {
           hasAnthropicKey={hasAnthropicKey}
           action={detailsAction}
           pending={detailsPending}
-          error={detailsState?.error}
+          error={notice ?? undefined}
           onCancel={() => switchMode("view")}
         />
       )}

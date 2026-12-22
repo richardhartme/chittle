@@ -206,11 +206,15 @@ export async function updateTargetRole(
 
   if (!role) {
     if (!options.reextract) return null;
-    const latest = await getTargetRole(userId, roleId);
-    if (!latest) return null;
-    return { role: latest, extracted: false, conflict: true, extractionError: CONCURRENT_EDIT_MESSAGE };
+    return resolveOptimisticLockConflict(userId, roleId);
   }
   return { role, extracted, ...(extractionError ? { extractionError } : {}) };
+}
+
+async function resolveOptimisticLockConflict(userId: string, roleId: string): Promise<SaveTargetRoleResult | null> {
+  const latest = await getTargetRole(userId, roleId);
+  if (!latest) return null;
+  return { role: latest, extracted: false, conflict: true, extractionError: CONCURRENT_EDIT_MESSAGE };
 }
 
 /** Updates only the Role Brief on a speaker-owned Target Role without requiring job description fields. */
@@ -267,11 +271,7 @@ export async function reextractTargetRoleBrief(userId: string, roleId: string): 
     .where(and(eq(targetRoles.id, roleId), eq(targetRoles.userId, userId), matchesUpdatedAtMs(existing.updatedAt)))
     .returning();
 
-  if (!role) {
-    const latest = await getTargetRole(userId, roleId);
-    if (!latest) return null;
-    return { role: latest, extracted: false, conflict: true, extractionError: CONCURRENT_EDIT_MESSAGE };
-  }
+  if (!role) return resolveOptimisticLockConflict(userId, roleId);
   return { role, extracted: true };
 }
 

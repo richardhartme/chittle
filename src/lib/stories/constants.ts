@@ -26,11 +26,6 @@ export function freeRehearsalTopicText(storyTitle: string): string {
   return `${FREE_REHEARSAL_PREFIX}${storyTitle.trim()}`.slice(0, CUSTOM_TOPIC_LENGTH.max);
 }
 
-/** Whether a topic's text represents a direct free-rehearsal take rather than an interview question angle. */
-export function isFreeRehearsalTopic(topicText: string): boolean {
-  return topicText.startsWith(FREE_REHEARSAL_PREFIX);
-}
-
 const INVALID_COMPETENCIES_MESSAGE = "Choose competencies from the list.";
 const INVALID_READINESS_MESSAGE = "Choose a valid readiness status.";
 

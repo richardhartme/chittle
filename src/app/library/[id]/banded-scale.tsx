@@ -19,7 +19,7 @@ const BANDS: Record<PaceBand, { tone: "outer" | "near" | "ideal"; chip: string }
 
 const SCALE = { bar: 12, pointer: 7, bracket: 26, gap: 2 } as const;
 
-/** The Pace drawer's chip: Active WPM's band, said plainly. */
+/** The Rhythm drawer's chip: Active WPM's band, said plainly. */
 export function PaceChip({ band }: { band: PaceBand }) {
   return <span className={`chip ${BANDS[band].tone}`}>{BANDS[band].chip}</span>;
 }

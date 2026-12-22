@@ -4,25 +4,26 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import { createTargetRoleAction, type TargetRoleActionState } from "./actions";
-import { TargetRoleFields } from "./target-role-fields";
+import { TargetRoleFields, type TargetRoleFieldValues } from "./target-role-fields";
 
 type Props = {
   hasAnthropicKey: boolean;
 };
 
+const EMPTY_FIELDS: TargetRoleFieldValues = {
+  title: "",
+  company: "",
+  seniorityLevel: "",
+  jobDescription: "",
+};
+
 export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
-  const [title, setTitle] = useState("");
-  const [company, setCompany] = useState("");
-  const [seniorityLevel, setSeniorityLevel] = useState("");
-  const [jobDescription, setJobDescription] = useState("");
+  const [fields, setFields] = useState<TargetRoleFieldValues>(EMPTY_FIELDS);
 
   const [state, action, pending] = useActionState(async (prev: TargetRoleActionState, formData: FormData) => {
     const result = await createTargetRoleAction(prev, formData);
     if (result?.saved) {
-      setTitle("");
-      setCompany("");
-      setSeniorityLevel("");
-      setJobDescription("");
+      setFields(EMPTY_FIELDS);
     }
     return result;
   }, undefined);
@@ -45,14 +46,8 @@ export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
       </div>
 
       <TargetRoleFields
-        title={title}
-        onTitleChange={setTitle}
-        company={company}
-        onCompanyChange={setCompany}
-        seniorityLevel={seniorityLevel}
-        onSeniorityLevelChange={setSeniorityLevel}
-        jobDescription={jobDescription}
-        onJobDescriptionChange={setJobDescription}
+        values={fields}
+        onChange={(patch) => setFields((prev) => ({ ...prev, ...patch }))}
         showPlaceholders
       />
 
