@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 
-import { deleteAccount } from "@/app/actions";
 import { requireUser } from "@/lib/auth/session";
 import { getProviderKeyHints, providerDetails, providers } from "@/lib/provider-keys";
 
+import { DeleteAccountForm } from "./delete-account-form";
 import { ProviderKeyForm } from "./provider-key-form";
 
 export default function AccountPage({ searchParams }: PageProps<"/account">) {
@@ -50,20 +50,7 @@ async function Account({ searchParams }: Pick<PageProps<"/account">, "searchPara
         ))}
       </section>
 
-      <form action={deleteAccount} className="card stack">
-        <h2>Delete account</h2>
-        <p className="muted">
-          This deletes your account, Target Roles, Story Bank, recordings and their files. You can&apos;t undo it.
-        </p>
-        <label>
-          Type your email address to confirm
-          <input name="confirm" autoComplete="off" required />
-        </label>
-        {error === "confirm" && <p className="error">That doesn&apos;t match your email address.</p>}
-        <div>
-          <button className="danger">Delete my account</button>
-        </div>
-      </form>
+      <DeleteAccountForm confirmError={error === "confirm"} />
     </div>
   );
 }

@@ -3,8 +3,12 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { provider, providerKeys, type Provider } from "@/db/schema";
 import { canEncrypt, decrypt, encrypt } from "@/lib/crypto";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 import { checkProviderKey } from "./check";
+
+const PROVIDER_KEY_CHECK_LIMIT = 10;
+const PROVIDER_KEY_CHECK_WINDOW_MS = 10 * 60 * 1000;
 
 export const providers = provider.enumValues;
 
@@ -21,6 +25,15 @@ export async function saveProviderKey(userId: string, which: Provider, key: stri
   // Checked before the key goes anywhere, so a misconfigured server never sends it to the provider.
   if (!canEncrypt()) {
     return { error: "This server can't save keys because its ENCRYPTION_KEY is missing or invalid." };
+  }
+
+  const limit = checkRateLimit({
+    key: `provider-key-check:user:${userId}`,
+    limit: PROVIDER_KEY_CHECK_LIMIT,
+    windowMs: PROVIDER_KEY_CHECK_WINDOW_MS,
+  });
+  if (!limit.allowed) {
+    return { error: "Too many key checks. Try again in a few minutes." };
   }
 
   const check = await checkProviderKey(which, key);

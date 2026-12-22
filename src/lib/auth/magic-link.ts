@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { magicLinks, users } from "@/db/schema";
@@ -7,20 +7,27 @@ import { env } from "@/lib/env";
 import { sendMagicLinkEmail } from "./email";
 import { generateToken, hashToken } from "./tokens";
 
-const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
+const MAGIC_LINK_TTL_MINUTES = 15;
 
 export function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/** Removes expired or already-consumed magic-link rows. */
+export async function pruneMagicLinks(): Promise<void> {
+  await db.delete(magicLinks).where(or(lte(magicLinks.expiresAt, sql`now()`), isNotNull(magicLinks.consumedAt)));
+}
+
 export async function requestMagicLink(email: string): Promise<void> {
+  const normalised = normaliseEmail(email);
   const token = generateToken();
+  await pruneMagicLinks();
   await db.insert(magicLinks).values({
-    email,
+    email: normalised,
     tokenHash: hashToken(token),
-    expiresAt: new Date(Date.now() + MAGIC_LINK_TTL_MS),
+    expiresAt: sql`now() + make_interval(mins => ${MAGIC_LINK_TTL_MINUTES})`,
   });
-  await sendMagicLinkEmail(email, `${env.appUrl}/auth/verify?token=${token}`);
+  await sendMagicLinkEmail(normalised, `${env.appUrl}/auth/verify?token=${token}`);
 }
 
 /**
@@ -28,23 +35,30 @@ export async function requestMagicLink(email: string): Promise<void> {
  * account on first use. Returns null if the token is unknown, used or expired.
  */
 export async function consumeMagicLink(token: string) {
-  const [link] = await db
-    .update(magicLinks)
-    .set({ consumedAt: new Date() })
-    .where(
-      and(
-        eq(magicLinks.tokenHash, hashToken(token)),
-        isNull(magicLinks.consumedAt),
-        gt(magicLinks.expiresAt, new Date()),
-      ),
-    )
-    .returning({ email: magicLinks.email });
-  if (!link) return null;
+  if (!token.trim()) return null;
 
-  const [user] = await db
-    .insert(users)
-    .values({ email: link.email })
-    .onConflictDoUpdate({ target: users.email, set: { email: link.email } })
-    .returning();
-  return user;
+  return db.transaction(async (tx) => {
+    const [link] = await tx
+      .update(magicLinks)
+      .set({ consumedAt: sql`now()` })
+      .where(
+        and(
+          eq(magicLinks.tokenHash, hashToken(token)),
+          isNull(magicLinks.consumedAt),
+          gt(magicLinks.expiresAt, sql`now()`),
+        ),
+      )
+      .returning({ email: magicLinks.email });
+    if (!link) return null;
+
+    const [inserted] = await tx
+      .insert(users)
+      .values({ email: link.email })
+      .onConflictDoNothing({ target: users.email })
+      .returning();
+    if (inserted) return inserted;
+
+    const [existing] = await tx.select().from(users).where(eq(users.email, link.email));
+    return existing ?? null;
+  });
 }

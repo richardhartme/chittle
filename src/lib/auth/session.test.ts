@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { sessions } from "@/db/schema";
@@ -9,7 +9,14 @@ vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
 vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 
-import { createSession, destroySession, getCurrentUser, requireUser } from "./session";
+import {
+  clearSessionCookie,
+  createSession,
+  destroySession,
+  getCurrentUser,
+  pruneExpiredSessions,
+  requireUser,
+} from "./session";
 import { hashToken } from "./tokens";
 
 const COOKIE = "chittle_session";
@@ -35,15 +42,26 @@ describe("createSession", () => {
     expect((options.expires as Date).getTime()).toBe(row.expiresAt.getTime());
   });
 
-  it("expires after 30 days", async () => {
+  it("expires after exactly 30 days on the Postgres clock", async () => {
     const user = await createUser();
-    const before = Date.now();
     await createSession(user.id);
 
     const [row] = await db.select().from(sessions);
     const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-    expect(row.expiresAt.getTime() - before).toBeGreaterThanOrEqual(thirtyDays - 1000);
-    expect(row.expiresAt.getTime() - before).toBeLessThanOrEqual(thirtyDays + 5000);
+    expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBe(thirtyDays);
+  });
+
+  it("prunes expired sessions opportunistically when creating a new session", async () => {
+    const oldUser = await createUser();
+    const newUser = await createUser();
+    await createSession(oldUser.id);
+    await db.update(sessions).set({ expiresAt: sql`now() - interval '1 second'` });
+
+    await createSession(newUser.id);
+
+    const remaining = await db.select().from(sessions);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].userId).toBe(newUser.id);
   });
 
   it("marks the cookie secure only in production", async () => {
@@ -140,5 +158,33 @@ describe("destroySession", () => {
   it("is harmless when signed out", async () => {
     await expect(destroySession()).resolves.toBeUndefined();
     expect(cookieStore.delete).toHaveBeenCalledWith(COOKIE);
+  });
+});
+
+describe("clearSessionCookie", () => {
+  it("clears the cookie without touching database session rows", async () => {
+    const user = await createUser();
+    await createSession(user.id);
+
+    await clearSessionCookie();
+
+    expect(cookieJar.has(COOKIE)).toBe(false);
+    expect(await db.select().from(sessions)).toHaveLength(1);
+  });
+});
+
+describe("pruneExpiredSessions", () => {
+  it("removes expired sessions while keeping active ones", async () => {
+    const expiredUser = await createUser();
+    const activeUser = await createUser();
+    await createSession(expiredUser.id);
+    await db.update(sessions).set({ expiresAt: sql`now() - interval '1 second'` });
+    await createSession(activeUser.id);
+
+    await pruneExpiredSessions();
+
+    const remaining = await db.select().from(sessions);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].userId).toBe(activeUser.id);
   });
 });

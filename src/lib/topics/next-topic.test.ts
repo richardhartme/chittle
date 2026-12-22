@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { topics, userSeenTopics } from "@/db/schema";
+import { resetRateLimits } from "@/lib/rate-limit";
 import {
   createCategory,
   createCustomTopic,
@@ -26,6 +27,7 @@ import { categoryTopics, chooseTopic, createCustomTopic as writeTopic, findTopic
 
 beforeEach(async () => {
   await resetDb();
+  resetRateLimits();
   vi.mocked(canGenerateTopics).mockReset().mockReturnValue(false);
   vi.mocked(generateTopics).mockReset();
   vi.mocked(generateRoleTopics).mockReset();

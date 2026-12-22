@@ -8,6 +8,7 @@ import { vi } from "vitest";
  *   vi.mock("next/cache", async () => (await import("@/test/next")).cacheMock);
  */
 export const cookieJar = new Map<string, { value: string; options?: Record<string, unknown> }>();
+export const requestHeaders = new Map<string, string>();
 
 export const cookieStore = {
   get: (name: string) => {
@@ -22,7 +23,10 @@ export const cookieStore = {
   }),
 };
 
-export const headersMock = { cookies: async () => cookieStore };
+export const headersMock = {
+  cookies: async () => cookieStore,
+  headers: async () => new Headers(Object.fromEntries(requestHeaders)),
+};
 
 /** Like the real `redirect`, throws so that code after it doesn't run. */
 export class RedirectError extends Error {
@@ -55,6 +59,7 @@ export async function redirectedTo(fn: () => unknown): Promise<string | null> {
 
 export function resetNextMocks(): void {
   cookieJar.clear();
+  requestHeaders.clear();
   cookieStore.set.mockClear();
   cookieStore.delete.mockClear();
   redirect.mockClear();

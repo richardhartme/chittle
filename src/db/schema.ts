@@ -29,14 +29,18 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
 });
 
-export const magicLinks = pgTable("magic_links", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: text("email").notNull(),
-  tokenHash: text("token_hash").notNull().unique(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  consumedAt: timestamp("consumed_at", { withTimezone: true }),
-  createdAt: createdAt(),
-});
+export const magicLinks = pgTable(
+  "magic_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("magic_links_email_created_idx").on(t.email, t.createdAt)],
+);
 
 export const sessions = pgTable(
   "sessions",

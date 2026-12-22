@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { verifyLoginLink } from "@/app/actions";
+import { VerifyForm } from "./verify-form";
 
 export default function VerifyPage({ searchParams }: PageProps<"/auth/verify">) {
   return (
@@ -25,13 +25,5 @@ async function Verify({ searchParams }: Pick<PageProps<"/auth/verify">, "searchP
     );
   }
 
-  return (
-    <form action={verifyLoginLink} className="card stack">
-      <h1>Finish signing in</h1>
-      <input type="hidden" name="token" value={token} />
-      <div>
-        <button className="primary">Sign in to Chittle</button>
-      </div>
-    </form>
-  );
+  return <VerifyForm token={token} />;
 }
