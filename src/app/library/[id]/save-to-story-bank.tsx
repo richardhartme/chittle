@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 
 import { prepareStoryDraftAction, promoteRecordingToStoryAction } from "@/app/stories/actions";
-import { StoryFields } from "@/app/stories/story-fields";
+import { StoryFields } from "@/components/story-fields";
 import type { StoryInput } from "@/lib/stories/constants";
 
 import { DrawerCloseButton, useDrawer } from "./drawer";

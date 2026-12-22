@@ -210,6 +210,26 @@ describe("the microphone level meter", () => {
     expect(screen.queryByRole("meter")).not.toBeInTheDocument();
     expect(FakeAudioContext.instances).toHaveLength(0);
   });
+
+  it("resumes a suspended AudioContext and catches close() rejections on cleanup", async () => {
+    const resume = vi.fn(() => Promise.resolve());
+    const close = vi.fn(() => Promise.reject(new DOMException("Already closed", "InvalidStateError")));
+
+    class SuspendedAudioContext extends FakeAudioContext {
+      state = "suspended";
+      resume = resume;
+      close = close;
+    }
+
+    vi.stubGlobal("AudioContext", SuspendedAudioContext);
+    const { unmount } = render(<RecordSession topic={topic} speakSeconds={60} mode="audio" />);
+    await waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
+
+    unmount();
+    expect(close).toHaveBeenCalledTimes(1);
+    // Flush microtasks so an unhandled rejection would surface here.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 });
 
 describe("the speaking timer", () => {

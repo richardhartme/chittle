@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useActionState } from "react";
 
+import { StoryFields } from "@/components/story-fields";
 import type { Story } from "@/db/schema";
 import type { CompetencyId } from "@/lib/competencies";
 
 import { createStoryAction, updateStoryAction } from "./actions";
-import { StoryFields } from "./story-fields";
 
 type Props =
   | {

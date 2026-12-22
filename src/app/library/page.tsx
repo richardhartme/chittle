@@ -2,12 +2,12 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { FilterChipGroup } from "@/components/filter-chip-group";
+import { RecordingListItem } from "@/components/recording-list-item";
 import { db } from "@/db";
 import { assessments, recordings, targetRoles, topics } from "@/db/schema";
-import { MAX_TOTAL } from "@/lib/assessment/dimensions";
-import { assessmentStateColumns, toAssessmentState, type AssessmentState } from "@/lib/assessment/status";
+import { assessmentStateColumns, toAssessmentState } from "@/lib/assessment/status";
 import { requireUser } from "@/lib/auth/session";
-import { formatDate, formatDuration } from "@/lib/format";
 import { recordingMode, targetRoleLabel } from "@/lib/practice";
 import { listTargetRoles } from "@/lib/roles";
 
@@ -63,28 +63,24 @@ async function Library({ searchParams }: Pick<PageProps<"/library">, "searchPara
       <h1>Your recordings</h1>
       {roles.length > 0 && (
         <div className="dashboard-filters">
-          <div className="filter-group" role="group" aria-label="Target Role">
-            <Link href="/library" className="filter-chip" aria-current={filter.kind === "all" ? "true" : undefined}>
-              All roles
-            </Link>
-            <Link
-              href="/library?role=general"
-              className="filter-chip"
-              aria-current={filter.kind === "general" ? "true" : undefined}
-            >
-              General interview
-            </Link>
-            {roles.map((role) => (
-              <Link
-                key={role.id}
-                href={`/library?role=${role.id}`}
-                className="filter-chip"
-                aria-current={filter.kind === "role" && filter.roleId === role.id ? "true" : undefined}
-              >
-                {targetRoleLabel(role)}
-              </Link>
-            ))}
-          </div>
+          <FilterChipGroup
+            label="Target Role"
+            options={[
+              { key: "all", label: "All roles", href: "/library", current: filter.kind === "all" },
+              {
+                key: "general",
+                label: "General interview",
+                href: "/library?role=general",
+                current: filter.kind === "general",
+              },
+              ...roles.map((role) => ({
+                key: role.id,
+                label: targetRoleLabel(role),
+                href: `/library?role=${role.id}`,
+                current: filter.kind === "role" && filter.roleId === role.id,
+              })),
+            ]}
+          />
         </div>
       )}
       {rows.length === 0 ? (
@@ -106,33 +102,28 @@ async function Library({ searchParams }: Pick<PageProps<"/library">, "searchPara
         )
       ) : (
         <ul className="recording-list">
-          {rows.map((row) => (
-            <li key={row.id} className="card">
-              <Link href={`/library/${row.id}`}>
-                <strong>{row.topic}</strong>
-                <div className="muted">
-                  <span className="tag">{recordingMode(row.mimeType) === "audio" ? "Audio" : "Video"}</span>
-                  {row.targetRoleTitle && (
-                    <span className="tag">
-                      {targetRoleLabel({ title: row.targetRoleTitle, company: row.targetRoleCompany })}
-                    </span>
-                  )}
-                  {formatDate(row.createdAt)} · {formatDuration(row.durationSeconds)}
-                  {assessmentLabel(toAssessmentState(row.assessment).status, row.totalScore)}
-                </div>
-              </Link>
-            </li>
-          ))}
+          {rows.map((row) => {
+            const tags = [
+              recordingMode(row.mimeType) === "audio" ? "Audio" : "Video",
+              ...(row.targetRoleTitle
+                ? [targetRoleLabel({ title: row.targetRoleTitle, company: row.targetRoleCompany })]
+                : []),
+            ];
+            return (
+              <RecordingListItem
+                key={row.id}
+                href={`/library/${row.id}`}
+                title={row.topic}
+                tags={tags}
+                createdAt={row.createdAt}
+                durationSeconds={row.durationSeconds}
+                assessmentStatus={toAssessmentState(row.assessment).status}
+                totalScore={row.totalScore}
+              />
+            );
+          })}
         </ul>
       )}
     </>
   );
-}
-
-function assessmentLabel(status: AssessmentState["status"], totalScore: number | null) {
-  if (status === "pending") return " · Analysing…";
-  if (status === "none") return " · Not assessed";
-  // Assessments from before judging was added are done without a total.
-  if (status === "done" && totalScore !== null) return ` · ${totalScore}/${MAX_TOTAL}`;
-  return null;
 }

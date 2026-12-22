@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { COMPETENCIES, type CompetencyId } from "@/lib/competencies";
 import {
@@ -26,6 +26,7 @@ export function StoryFields({
   notesHint,
   showPlaceholders = false,
 }: StoryFieldsProps) {
+  const idPrefix = useId();
   const [title, setTitle] = useState(initialValues?.title ?? "");
   const [readiness, setReadiness] = useState<StoryReadiness>(initialValues?.readiness ?? "draft");
   const [competencies, setCompetencies] = useState<Set<CompetencyId>>(() => new Set(initialValues?.competencies ?? []));
@@ -74,22 +75,29 @@ export function StoryFields({
         <legend>Competencies</legend>
         <p className="muted">{competenciesHint}</p>
         <div className="competency-grid">
-          {COMPETENCIES.map((competency) => (
-            <label key={competency.id} className="competency-option">
-              <input
-                type="checkbox"
-                name="competencies"
-                value={competency.id}
-                aria-label={competency.label}
-                checked={competencies.has(competency.id)}
-                onChange={() => toggleCompetency(competency.id)}
-              />
-              <span>
-                <strong>{competency.label}</strong>
-                <span className="muted">{competency.description}</span>
-              </span>
-            </label>
-          ))}
+          {COMPETENCIES.map((competency) => {
+            const labelId = `${idPrefix}-${competency.id}-label`;
+            const descriptionId = `${idPrefix}-${competency.id}-desc`;
+            return (
+              <label key={competency.id} className="competency-option">
+                <input
+                  type="checkbox"
+                  name="competencies"
+                  value={competency.id}
+                  aria-labelledby={labelId}
+                  aria-describedby={descriptionId}
+                  checked={competencies.has(competency.id)}
+                  onChange={() => toggleCompetency(competency.id)}
+                />
+                <span>
+                  <strong id={labelId}>{competency.label}</strong>
+                  <span id={descriptionId} className="muted">
+                    {competency.description}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
         </div>
       </fieldset>
 

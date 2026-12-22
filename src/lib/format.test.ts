@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatDuration, formatTimeAgo } from "./format";
+import { formatAssessmentStatus, formatDate, formatDuration, formatTimeAgo, oneDecimal, whole } from "./format";
 
 describe("formatDuration", () => {
   it.each([
@@ -42,5 +42,24 @@ describe("formatTimeAgo", () => {
     [400 * 86400, "last year"],
   ])("formats %i seconds ago as %s", (seconds, expected) => {
     expect(formatTimeAgo(ago(seconds), now)).toBe(expected);
+  });
+});
+
+describe("formatAssessmentStatus", () => {
+  it("formats pending, failed, none, scored done, and legacy unscored done states", () => {
+    expect(formatAssessmentStatus("pending", null)).toBe("Analysing…");
+    expect(formatAssessmentStatus("failed", null)).toBe("Assessment failed");
+    expect(formatAssessmentStatus("none", null)).toBe("Not assessed");
+    expect(formatAssessmentStatus("done", 740)).toBe("740/1000");
+    expect(formatAssessmentStatus("done", null)).toBeNull();
+  });
+});
+
+describe("number formatting helpers", () => {
+  it("rounds to whole numbers and one decimal place", () => {
+    expect(whole(172.6)).toBe("173");
+    expect(whole(172.4)).toBe("172");
+    expect(oneDecimal(2.46)).toBe("2.5");
+    expect(oneDecimal(17.04)).toBe("17");
   });
 });

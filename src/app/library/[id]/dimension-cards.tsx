@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 
 import { DimensionIcon } from "@/components/dimension-icons";
+import { ChevronIcon } from "@/components/icons";
 import { DIMENSION_GROUPS, DIMENSION_KEYS, DIMENSIONS, type DimensionKey } from "@/lib/assessment/dimensions";
 import { measuredSubScores, type Measurement } from "@/lib/assessment/measure";
 import type { JudgedResult } from "@/lib/assessment/score";
@@ -61,15 +62,7 @@ export function DimensionCards(props: Props) {
                       <span className="dimension-card-name">{DIMENSIONS[key].name}</span>
                       <ScoreOutOf score={scores[key]} max={DIMENSIONS[key].max} as="span" />
                       <CardChange score={scores[key]} previous={previousScores?.[key] ?? null} />
-                      <svg className="chevron" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
-                        <path
-                          d="m9 6 6 6-6 6"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                        />
-                      </svg>
+                      <ChevronIcon />
                     </button>
                   </li>
                 ))}
@@ -79,7 +72,11 @@ export function DimensionCards(props: Props) {
         })}
       </div>
 
-      <dialog {...drawer.dialogProps} className={`drawer ${open ?? ""}`} aria-labelledby="drawer-title">
+      <dialog
+        {...drawer.dialogProps}
+        className={`drawer ${open ?? ""}`}
+        aria-labelledby={open ? "drawer-title" : undefined}
+      >
         {open && <Drawer dimension={open} {...props} onClose={drawer.close} />}
       </dialog>
     </>

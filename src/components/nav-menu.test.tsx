@@ -48,13 +48,15 @@ describe("NavMenu", () => {
     expect(menu()).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("closes on Escape and on a tap outside", async () => {
+  it("closes on Escape and returns focus to the menu button, and closes on a tap outside", async () => {
     const user = userEvent.setup();
     renderMenu();
 
     await user.click(menu());
+    screen.getByRole("link", { name: "Library" }).focus();
     await user.keyboard("{Escape}");
     expect(menu()).toHaveAttribute("aria-expanded", "false");
+    expect(menu()).toHaveFocus();
 
     await user.click(menu());
     await user.click(screen.getByText("Outside"));

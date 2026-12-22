@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -64,5 +64,25 @@ describe("ReassessPanel", () => {
 
     expect(screen.getByText("Assessed with an older scoring version")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Re-assess" })).not.toBeInTheDocument();
+  });
+
+  it("disables the confirm button while re-assessment is being submitted", async () => {
+    let resolveAssess!: () => void;
+    vi.mocked(assessRecording).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveAssess = resolve;
+        }),
+    );
+
+    const user = userEvent.setup();
+    render(<ReassessPanel recordingId="rec-1" scoringVersion={SCORING_VERSION} canReassess />);
+
+    await user.click(screen.getByRole("button", { name: "Re-assess" }));
+    await user.click(screen.getByRole("button", { name: "Re-assess" }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /starting/i })).toBeDisabled());
+    resolveAssess();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Re-assess" })).toBeEnabled());
   });
 });

@@ -5,21 +5,21 @@ import { useId } from "react";
 
 import { useWidth } from "@/components/use-width";
 import { DIMENSIONS } from "@/lib/assessment/dimensions";
-import type { DimensionView, ScoreColumn } from "@/lib/dashboard";
+import type { DimensionView, ScoreColumn } from "@/lib/dashboard-filters";
 
 /**
  * A column as the chart draws it, with its score in the selected view. The date is formatted on the
  * server, so it matches after hydration.
  */
-type ChartColumn = Omit<ScoreColumn, "createdAt"> & { date: string; value: number };
+type ChartColumn = Omit<ScoreColumn, "createdAt"> & { date: string; value: number | null };
 
 /** The dimension view without its `value` function, which can't be passed to a client component. */
 type ChartView = Omit<DimensionView, "value">;
 
 const PLOT = { height: 260, top: 12, bottom: 30, left: 40, right: 4 } as const;
 const BAR = { maxWidth: 24, gap: 2, radius: 4 } as const;
-/** Below this much room per column, the totals underneath would collide, so they're left to the tooltip and table. */
-const MIN_LABEL_BAND = 24;
+/** Minimum band width per column so bars stay clickable and labels stay legible; wider charts scroll horizontally. */
+const MIN_BAND = 24;
 
 /** A rectangle with its top corners rounded (the data end) and its bottom square (the baseline). */
 function roundedTop(x: number, y: number, width: number, height: number, radius: number) {
@@ -34,10 +34,11 @@ function roundedTop(x: number, y: number, width: number, height: number, radius:
  */
 export function ScoreHistoryChart({ columns, view: { keys, max, name } }: { columns: ChartColumn[]; view: ChartView }) {
   const id = useId();
-  const [ref, width] = useWidth<HTMLDivElement>(640);
+  const [ref, containerWidth] = useWidth<HTMLDivElement>(640);
   // A breakdown and a total only add anything when more than one dimension is stacked.
   const showsTotal = keys.length > 1;
 
+  const width = Math.max(containerWidth, columns.length * MIN_BAND + PLOT.left + PLOT.right);
   const bottom = PLOT.height - PLOT.bottom;
   const y = (score: number) => bottom - (score / max) * (bottom - PLOT.top);
   const band = (width - PLOT.left - PLOT.right) / Math.max(columns.length, 1);
@@ -46,7 +47,7 @@ export function ScoreHistoryChart({ columns, view: { keys, max, name } }: { colu
 
   return (
     <div className="stack score-history">
-      <div ref={ref}>
+      <div ref={ref} className="chart-scroll">
         <svg
           className="chart"
           aria-labelledby={`${id}-title`}
@@ -82,19 +83,26 @@ export function ScoreHistoryChart({ columns, view: { keys, max, name } }: { colu
           {columns.map((column, index) => {
             const centre = PLOT.left + band * (index + 0.5);
             const x = centre - barWidth / 2;
-            const scored = keys.filter((key) => column.scores[key] > 0);
+            const scored = keys.filter((key) => {
+              const score = column.scores[key];
+              return score !== null && score > 0;
+            });
             let stacked = 0;
+            const labelValue =
+              column.value !== null
+                ? `${name.toLowerCase()} ${column.value} out of ${max}`
+                : `${name.toLowerCase()} not scored`;
             return (
               <Link
                 key={column.recordingId}
                 href={`/library/${column.recordingId}`}
                 className="score-column"
-                aria-label={`${column.date}: ${name.toLowerCase()} ${column.value} out of ${max}. Open results.`}
+                aria-label={`${column.date}: ${labelValue}. Open results.`}
               >
                 <title>
                   {[
-                    `${column.date}: ${column.value}/${max}`,
-                    ...(showsTotal ? keys.map((key) => `${DIMENSIONS[key].name} ${column.scores[key]}`) : []),
+                    `${column.date}: ${column.value ?? "–"}/${max}`,
+                    ...(showsTotal ? keys.map((key) => `${DIMENSIONS[key].name} ${column.scores[key] ?? "–"}`) : []),
                   ].join("\n")}
                 </title>
                 <rect className="hit" x={centre - band / 2} width={band} y={PLOT.top} height={PLOT.height - PLOT.top} />
@@ -105,7 +113,7 @@ export function ScoreHistoryChart({ columns, view: { keys, max, name } }: { colu
                 />
                 {scored.map((key, i) => {
                   const from = stacked;
-                  stacked += column.scores[key];
+                  stacked += column.scores[key] ?? 0;
                   const top = y(stacked);
                   const isTop = i === scored.length - 1;
                   // A 2px surface gap separates each segment from the one above it.
@@ -129,11 +137,9 @@ export function ScoreHistoryChart({ columns, view: { keys, max, name } }: { colu
                     />
                   );
                 })}
-                {band >= MIN_LABEL_BAND && (
-                  <text className="score-total" x={centre} y={bottom + 18} textAnchor="middle" aria-hidden="true">
-                    {column.value}
-                  </text>
-                )}
+                <text className="score-total" x={centre} y={bottom + 18} textAnchor="middle" aria-hidden="true">
+                  {column.value ?? "–"}
+                </text>
               </Link>
             );
           })}
@@ -168,7 +174,7 @@ export function ScoreHistoryChart({ columns, view: { keys, max, name } }: { colu
                     <Link href={`/library/${column.recordingId}`}>{column.date}</Link>
                   </th>
                   {keys.map((key) => (
-                    <td key={key}>{column.scores[key]}</td>
+                    <td key={key}>{column.scores[key] ?? "–"}</td>
                   ))}
                   {showsTotal && <td>{column.total}</td>}
                 </tr>

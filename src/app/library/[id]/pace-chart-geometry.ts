@@ -75,11 +75,14 @@ const MAX_WPM_TICKS = 6;
  * give more than `MAX_WPM_TICKS` ticks), within `WPM_AXIS_LIMITS`.
  */
 export function wpmAxis(values: readonly number[]): { domain: [number, number]; ticks: number[] } {
+  const clamped = values.map((v) => Math.min(WPM_AXIS_LIMITS[1], Math.max(WPM_AXIS_LIMITS[0], v)));
   const axis = (step: number) => {
-    let lo = Math.floor(Math.min(...values) / step) * step;
-    let hi = Math.ceil(Math.max(...values) / step) * step;
-    if (lo === hi) [lo, hi] = [lo - step, hi + step];
-    [lo, hi] = [Math.max(WPM_AXIS_LIMITS[0], lo), Math.min(WPM_AXIS_LIMITS[1], hi)];
+    let lo = Math.floor(Math.min(...clamped) / step) * step;
+    let hi = Math.ceil(Math.max(...clamped) / step) * step;
+    if (lo === hi) {
+      lo = Math.max(WPM_AXIS_LIMITS[0], lo - step);
+      hi = Math.min(WPM_AXIS_LIMITS[1], hi + step);
+    }
     return { domain: [lo, hi] as [number, number], ticks: stepsBetween(lo, hi, step) };
   };
   const fine = axis(50);

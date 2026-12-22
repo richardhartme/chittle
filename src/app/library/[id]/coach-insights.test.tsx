@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -163,10 +163,53 @@ describe("CoachInsightsCard", () => {
       expect(link.href).toBe("blob:coach-insights");
       expect(blob?.type).toBe("text/markdown;charset=utf-8");
       expect(await blob?.text()).toMatch(/^# Coach insights: Tell me about a project\n/);
+      // Must not revoke synchronously at 0ms (breaks Safari/Firefox downloads).
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(revokeObjectURL).not.toHaveBeenCalled();
     } finally {
       click.mockRestore();
       createObjectURL.mockRestore();
       revokeObjectURL.mockRestore();
     }
+  });
+
+  it("does not close when dragging a selection from inside the drawer onto the backdrop, but closes on a backdrop click", async () => {
+    render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
+    await userEvent.click(card());
+
+    const dialogEl = drawer();
+    const heading = within(dialogEl).getByRole("heading", { name: "Coach insights" });
+
+    // Drag starts inside content and finishes on the dialog backdrop.
+    fireEvent.pointerDown(heading);
+    fireEvent.click(dialogEl);
+    expect(screen.getByRole("dialog", { name: "Coach insights" })).toBeInTheDocument();
+
+    // Pointer starts and finishes on the backdrop itself.
+    fireEvent.pointerDown(dialogEl);
+    fireEvent.click(dialogEl);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("omits dangling aria-labelledby when closed and does not call showModal when already open", async () => {
+    const { container } = render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
+    const dialogEl = container.querySelector("dialog")!;
+    expect(dialogEl).not.toHaveAttribute("aria-labelledby");
+
+    const showModalSpy = vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (
+      this: HTMLDialogElement,
+    ) {
+      if (this.open) throw new DOMException("Already open", "InvalidStateError");
+      this.setAttribute("open", "");
+    });
+
+    await userEvent.click(card());
+    expect(dialogEl).toHaveAttribute("aria-labelledby", "coach-insights-title");
+    expect(showModalSpy).toHaveBeenCalledTimes(1);
+
+    // Calling open again while the dialog is still open must not throw InvalidStateError.
+    fireEvent.click(card());
+    expect(showModalSpy).toHaveBeenCalledTimes(1);
   });
 });

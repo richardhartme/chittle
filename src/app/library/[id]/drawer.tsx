@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+
+import { CloseIcon } from "@/components/icons";
 
 /**
  * A native `<dialog>` drawer's state. `open(value)` shows it with `value` (what to show in it), and
@@ -11,9 +13,12 @@ export function useDrawer<T>(onClosed: (value: T) => void) {
   // A new object on every open, so reopening straight after closing reruns the effect even if a late `close` is pending.
   const [opened, setOpened] = useState<{ value: T } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const pointerDownOnBackdrop = useRef(false);
 
   useEffect(() => {
-    if (opened) dialog.current?.showModal();
+    if (opened && dialog.current && !dialog.current.open) {
+      dialog.current.showModal();
+    }
   }, [opened]);
 
   return {
@@ -23,14 +28,23 @@ export function useDrawer<T>(onClosed: (value: T) => void) {
     dialogProps: {
       ref: dialog,
       onClose() {
+        pointerDownOnBackdrop.current = false;
         // Browsers fire `close` after a task, so it can arrive once the drawer has already been reopened.
         if (dialog.current?.open) return;
         if (opened) onClosed(opened.value);
         setOpened(null);
       },
-      // A click on the dialog itself, not its contents, is a click on the backdrop.
+      onPointerDown(event: PointerEvent<HTMLDialogElement>) {
+        pointerDownOnBackdrop.current = event.target === event.currentTarget;
+      },
+      // Only close on backdrop click when the pointer gesture both started and ended on the backdrop,
+      // so dragging a text selection from inside the drawer onto the backdrop doesn't discard edits.
       onClick(event: MouseEvent<HTMLDialogElement>) {
-        if (event.target === event.currentTarget) event.currentTarget.close();
+        const startedOnBackdrop = pointerDownOnBackdrop.current;
+        pointerDownOnBackdrop.current = false;
+        if (startedOnBackdrop && event.target === event.currentTarget) {
+          event.currentTarget.close();
+        }
       },
     },
   };
@@ -39,9 +53,7 @@ export function useDrawer<T>(onClosed: (value: T) => void) {
 export function DrawerCloseButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" className="drawer-close" aria-label="Close" onClick={onClick}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
-        <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      </svg>
+      <CloseIcon size={20} />
     </button>
   );
 }

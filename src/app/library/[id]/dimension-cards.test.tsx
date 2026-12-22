@@ -359,4 +359,13 @@ describe("DimensionCards", () => {
     expect(subScores[1]).toHaveTextContent("Words per minute39/50");
     expect(within(drawer()).queryByRole("button", { name: "View feedback" })).not.toBeInTheDocument();
   });
+
+  it("omits aria-labelledby on the closed dialog until a dimension drawer is open", async () => {
+    const { container } = renderCards();
+    const dialogEl = container.querySelector("dialog")!;
+
+    expect(dialogEl).not.toHaveAttribute("aria-labelledby");
+    await userEvent.click(card(/^Rhythm/));
+    expect(dialogEl).toHaveAttribute("aria-labelledby", "drawer-title");
+  });
 });

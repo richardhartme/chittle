@@ -168,3 +168,8 @@ export const DIMENSION_GROUPS: { title: string; keys: DimensionKey[] }[] = [
 
 /** The highest score a recording can get, the sum of the dimension maximums: 1000. */
 export const MAX_TOTAL = DIMENSION_KEYS.reduce((sum, key) => sum + DIMENSIONS[key].max, 0);
+
+/** Converts nullable per-dimension scores to numeric scores, substituting 0 for missing legacy dimensions. */
+export function scoredOf(scores: Record<DimensionKey, number | null>): Record<DimensionKey, number> {
+  return Object.fromEntries(DIMENSION_KEYS.map((key) => [key, scores[key] ?? 0])) as Record<DimensionKey, number>;
+}
