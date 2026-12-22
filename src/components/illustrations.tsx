@@ -28,12 +28,24 @@ type BubbleProps = {
   flip?: boolean;
   glasses?: boolean;
   raisedBrow?: boolean;
+  /** Draws the eyes closed mid-blink. */
+  blinking?: boolean;
   /** The outline's width, for drawing the bubble small. */
   outline?: number;
 };
 
 /** One of the interview panel: Chittle's speech bubble with a face. */
-export function Bubble({ shape, mouth, fill, look = "right", flip, glasses, raisedBrow, outline = 3 }: BubbleProps) {
+export function Bubble({
+  shape,
+  mouth,
+  fill,
+  look = "right",
+  flip,
+  glasses,
+  raisedBrow,
+  blinking,
+  outline = 3,
+}: BubbleProps) {
   const gaze = look === "center" ? 0 : look === "right" ? 3 : -3;
   return (
     <svg className="bubble" viewBox="0 0 120 120" aria-hidden="true">
@@ -48,8 +60,17 @@ export function Bubble({ shape, mouth, fill, look = "right", flip, glasses, rais
       <g fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
         {[46, 74].map((x) => (
           <g key={x}>
-            <circle cx={x} cy="47" r={glasses ? 11 : 8.5} fill="#fff" strokeWidth={glasses ? 3.5 : 2.5} />
-            <circle cx={x + gaze} cy="48" r="4" fill="currentColor" stroke="none" />
+            {blinking ? (
+              <>
+                {glasses && <circle cx={x} cy="47" r={11} fill="#fff" strokeWidth={3.5} />}
+                <path d={glasses ? `M${x - 5} 48q5 3 10 0` : `M${x - 6} 48q6 4 12 0`} strokeWidth={glasses ? 3 : 3.5} />
+              </>
+            ) : (
+              <>
+                <circle cx={x} cy="47" r={glasses ? 11 : 8.5} fill="#fff" strokeWidth={glasses ? 3.5 : 2.5} />
+                <circle cx={x + gaze} cy="48" r="4" fill="currentColor" stroke="none" />
+              </>
+            )}
           </g>
         ))}
         {glasses && <path d="M57 46h6" />}

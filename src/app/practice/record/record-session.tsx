@@ -20,6 +20,7 @@ import { readStoredInterviewer, storeInterviewer, subscribeToStorage } from "../
 import { LevelMeter } from "./level-meter";
 import { SpeakingTimer } from "./speaking-timer";
 import { StoryCueCardPanel } from "./story-cue-card-panel";
+import { useMicLevel } from "./use-mic-level";
 import { INTERVIEWERS, pickRandomInterviewerIndex, VirtualInterviewerBackdrop } from "./virtual-interviewer-stage";
 
 type Phase = "ready" | "recording" | "uploading";
@@ -236,6 +237,8 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
 
   const showStage = devices === "ready" && interviewerEnabled;
   const persona = INTERVIEWERS[interviewerIndex];
+  const needsMicLevel = Boolean(stream && devices === "ready" && (mode === "audio" || showStage));
+  const mic = useMicLevel(needsMicLevel ? stream : null);
 
   return (
     <div className="stack">
@@ -259,7 +262,14 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
         )}
         {mode === "video" && (
           <div className={showStage ? "interviewer-stage" : "video-stage"} hidden={devices !== "ready"}>
-            {showStage && <VirtualInterviewerBackdrop persona={persona} company={targetRole?.company} />}
+            {showStage && (
+              <VirtualInterviewerBackdrop
+                persona={persona}
+                company={targetRole?.company}
+                subscribeMicLevel={mic.subscribe}
+                isRecording={phase === "recording"}
+              />
+            )}
             <div
               className={showStage ? "interviewer-pip" : undefined}
               data-self-view-hidden={showStage && selfViewHidden ? "true" : undefined}
@@ -288,9 +298,16 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
         )}
         {mode === "audio" && devices === "ready" && stream && (
           <div className={showStage ? "interviewer-stage" : undefined}>
-            {showStage && <VirtualInterviewerBackdrop persona={persona} company={targetRole?.company} />}
+            {showStage && (
+              <VirtualInterviewerBackdrop
+                persona={persona}
+                company={targetRole?.company}
+                subscribeMicLevel={mic.subscribe}
+                isRecording={phase === "recording"}
+              />
+            )}
             <div className={showStage ? "interviewer-corner-meter" : undefined}>
-              <LevelMeter stream={stream} compact={showStage} />
+              <LevelMeter level={mic.level} compact={showStage} />
             </div>
           </div>
         )}
