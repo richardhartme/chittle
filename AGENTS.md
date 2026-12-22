@@ -8,6 +8,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Design language
+
+Read `docs/design-language.md` before building, modifying, or reviewing any page, UI component, form, drawer, chart, illustration, or CSS. Chittle uses plain semantic CSS in `src/app/globals.css` with its `:root` custom properties and shared UI primitives (black ink, 2px outlines, flat pop-colour panels, hard hover-lift shadows, light/dark themes) — no CSS frameworks or component libraries.
+
 ## Agent skills
 
 ### Issue tracker

@@ -6,6 +6,7 @@ Chittle is a web app for interview practice and story rehearsal. You prepare Tar
 
 - [SPEC.md](SPEC.md) is the product and technical spec.
 - [GLOSSARY.md](GLOSSARY.md) defines the terms the code and docs use, such as speaker, dimension and retake.
+- [docs/design-language.md](docs/design-language.md) codifies the visual design language, UI primitives and copy conventions.
 - [docs/adr](docs/adr) records the design decisions.
 - [docs/diagrams](docs/diagrams/README.md) holds the architecture diagrams.
 
@@ -97,7 +98,7 @@ From a recording's results page, a speaker can:
 ## Layout
 
 - `src/app` holds routes, server actions in `actions.ts` and API route handlers in `api/`. `src/app/library/[id]` is the results page, and `src/app/_landing` is the signed-out home page.
-- `src/app/globals.css` holds the app's styles, with its colour roles at the top. SPEC.md describes the [look](SPEC.md#look).
+- `src/app/globals.css` holds the app's styles, with its colour roles at the top. [docs/design-language.md](docs/design-language.md) codifies the design language and UI primitives.
 - `src/components` holds components shared across pages, such as the site navigation, theme button, progress insight card and illustrations.
 - `src/db` holds the Drizzle schema, client and seed data. Migrations live in `drizzle/`.
 - `src/lib/assessment` holds the assessment pipeline: claiming, Deepgram transcription, measuring, Claude judging, scoring and status.

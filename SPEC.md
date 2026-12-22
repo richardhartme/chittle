@@ -227,6 +227,7 @@ Substance & Role Fit, Shape, Brevity and Conviction (650 points) are shown under
 - Speech-bubble characters stand for the interview panel: around the landing page's headline, on the dashboard, and giving the Interviewer Bar Signal. They're decorative (`src/components/illustrations.tsx`). The yellow one in glasses is Chittle's mark, in the header and the browser icons.
 - Colour carries meaning on the results and Story Bank pages: mint for exceeding the bar, covered competencies and ready Stories; lilac for meeting the bar; coral for below it; yellow for coach insights, cue cards and Stories being practised. Competency gaps have a dashed outline. The words always say it too.
 - The colour roles are at the top of `src/app/globals.css`. Panels keep their colours in the dark theme.
+- See `docs/design-language.md` for the codified design language, component primitives, accessibility rules, and pre-ship UI checklist.
 
 ### Theme
 

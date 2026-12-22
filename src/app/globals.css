@@ -1,3 +1,5 @@
+/* Design language and UI conventions: docs/design-language.md */
+
 /* Each colour role is light-dark(light, dark). The theme is light unless the theme button has set
    data-theme on <html> to dark or system, which sets color-scheme and so which value light-dark() picks. */
 :root {
