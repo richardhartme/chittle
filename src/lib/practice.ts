@@ -13,6 +13,7 @@ type PracticeSetup = {
   mode: Mode;
   storyId?: string;
   targetRoleId?: string | null;
+  interviewer?: boolean;
 };
 
 /** The part of a topic the practice pages show and pass around. */
@@ -68,6 +69,29 @@ export function isMode(value: unknown): value is Mode {
   return value === "video" || value === "audio";
 }
 
+export const VIRTUAL_INTERVIEWER_KEY = "chittle:virtual-interviewer";
+
+/** The last Virtual Interviewer choice remembered in this browser, or null when unset/unavailable. */
+export function readStoredInterviewer(): boolean | null {
+  try {
+    const value = localStorage.getItem(VIRTUAL_INTERVIEWER_KEY);
+    if (value === "1") return true;
+    if (value === "0") return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remembers the speaker's Virtual Interviewer choice in this browser, ignoring storage errors. */
+export function storeInterviewer(enabled: boolean) {
+  try {
+    localStorage.setItem(VIRTUAL_INTERVIEWER_KEY, enabled ? "1" : "0");
+  } catch {
+    // Not remembered; the choice still applies to this session.
+  }
+}
+
 /**
  * Reads a practice setup from the query string. Each field is present only when its value is
  * usable, so callers choose their own fallbacks. A speaking time is "unlimited" or a number of
@@ -75,7 +99,7 @@ export function isMode(value: unknown): value is Mode {
  */
 export function parseSetup(query: SearchParams): Partial<PracticeSetup> {
   const setup: Partial<PracticeSetup> = {};
-  const { topic, speak, mode, story, role } = query;
+  const { topic, speak, mode, story, role, interviewer } = query;
 
   if (isUuid(topic)) setup.topicId = topic;
   if (speak === UNLIMITED) setup.speakSeconds = null;
@@ -85,6 +109,8 @@ export function parseSetup(query: SearchParams): Partial<PracticeSetup> {
   if (isMode(mode)) setup.mode = mode;
   if (isUuid(story)) setup.storyId = story;
   if (isUuid(role)) setup.targetRoleId = role;
+  if (interviewer === "1") setup.interviewer = true;
+  else if (interviewer === "0") setup.interviewer = false;
   return setup;
 }
 
@@ -97,6 +123,7 @@ export function setupHref(path: string, setup: PracticeSetup): string {
   });
   if (setup.storyId) query.set("story", setup.storyId);
   if (setup.targetRoleId) query.set("role", setup.targetRoleId);
+  if (setup.interviewer !== undefined) query.set("interviewer", setup.interviewer ? "1" : "0");
   return `${path}?${query}`;
 }
 

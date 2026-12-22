@@ -7,8 +7,10 @@ import {
   DEFAULT_SPEAK_SECONDS,
   isMode,
   type Mode,
+  readStoredInterviewer,
   type SpeakSeconds,
   setupHref,
+  storeInterviewer,
   type StorySummary,
   targetRoleLabel,
   type TargetRoleSummary,
@@ -26,6 +28,7 @@ export type InitialSetup = {
   mode?: Mode;
   storyId?: string;
   targetRoleId?: string;
+  interviewer?: boolean;
 };
 
 type Props = {
@@ -86,6 +89,10 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
   const [chosenMode, setChosenMode] = useState<Mode | null>(initial.mode ?? null);
   const storedMode = useSyncExternalStore(subscribeToStorage, readStoredMode, () => null);
   const mode = chosenMode ?? storedMode ?? "video";
+  // Virtual Interviewer defaults to off; an explicit setup value wins over browser storage.
+  const [chosenInterviewer, setChosenInterviewer] = useState<boolean | null>(initial.interviewer ?? null);
+  const storedInterviewer = useSyncExternalStore(subscribeToStorage, readStoredInterviewer, () => null);
+  const interviewer = chosenInterviewer ?? storedInterviewer ?? false;
 
   // Tracks in-flight topic mutations (`fetchTopic` / `saveCustomTopic`) so switching Category or
   // unmounting discards stale responses instead of overwriting the current Category's state.
@@ -219,6 +226,11 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
     storeMode(nextMode);
   }
 
+  function handleInterviewerChange(nextInterviewer: boolean) {
+    setChosenInterviewer(nextInterviewer);
+    storeInterviewer(nextInterviewer);
+  }
+
   function continueToRecord() {
     if (!topic) return;
     const setup = {
@@ -227,6 +239,7 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
       mode,
       ...(storyId ? { storyId } : {}),
       targetRoleId: targetRoleId || undefined,
+      interviewer,
     };
     // Save the setup in this page's history entry, so going back restores it even after a reload.
     window.history.replaceState(null, "", setupHref("/practice", setup));
@@ -335,6 +348,8 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
         onSpeakSecondsChange={setSpeakSeconds}
         mode={mode}
         onModeChange={handleModeChange}
+        interviewer={interviewer}
+        onInterviewerChange={handleInterviewerChange}
       />
 
       <div className="row">

@@ -76,7 +76,7 @@ describe("continuing to the record page", () => {
 
     await user.click(continueButton());
 
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&interviewer=0");
   });
 
   it("saves the setup in the setup page's address first, so going back restores it", async () => {
@@ -87,7 +87,9 @@ describe("continuing to the record page", () => {
 
     await user.click(continueButton());
 
-    expect(window.location.pathname + window.location.search).toBe("/practice?topic=t1&speak=120&mode=audio");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/practice?topic=t1&speak=120&mode=audio&interviewer=0",
+    );
   });
 });
 
@@ -136,7 +138,7 @@ describe("choosing a speaking time", () => {
     expect(speakTime(label)).toHaveAttribute("aria-pressed", "true");
     expect(speakTime("2 min")).toHaveAttribute("aria-pressed", "false");
     await user.click(continueButton());
-    expect(push).toHaveBeenCalledWith(`/practice/record?topic=t1&speak=${speak}&mode=video`);
+    expect(push).toHaveBeenCalledWith(`/practice/record?topic=t1&speak=${speak}&mode=video&interviewer=0`);
   });
 });
 
@@ -324,7 +326,7 @@ describe("writing your own topic", () => {
     expect(continueButton()).toBeEnabled();
 
     await user.click(continueButton());
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=c1&speak=120&mode=video");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=c1&speak=120&mode=video&interviewer=0");
   });
 
   it("adds the saved topic to 'Your questions' and selects it there", async () => {
@@ -421,7 +423,7 @@ describe("choosing the recording mode", () => {
     await user.click(screen.getByRole("radio", { name: "Audio only" }));
     await user.click(continueButton());
 
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=audio");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=audio&interviewer=0");
   });
 
   it("remembers the last choice in this browser", async () => {
@@ -450,7 +452,82 @@ describe("choosing the recording mode", () => {
     await user.click(screen.getByRole("radio", { name: "Audio only" }));
     await user.click(continueButton());
 
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=audio");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=audio&interviewer=0");
+  });
+});
+
+describe("Virtual Interviewer", () => {
+  const interviewerToggle = () => screen.getByRole("checkbox", { name: "Virtual Interviewer" });
+
+  it("defaults to off", () => {
+    render(<SetupForm categories={categories} />);
+    expect(interviewerToggle()).not.toBeChecked();
+  });
+
+  it("forwards interviewer=1 to the record page and saves it in history when enabled", async () => {
+    const user = userEvent.setup();
+    render(<SetupForm categories={categories} />);
+    await getTopic(user);
+
+    await user.click(interviewerToggle());
+    expect(interviewerToggle()).toBeChecked();
+    await user.click(continueButton());
+
+    expect(window.location.pathname + window.location.search).toBe(
+      "/practice?topic=t1&speak=120&mode=video&interviewer=1",
+    );
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&interviewer=1");
+  });
+
+  it("remembers the speaker's choice in this browser", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<SetupForm categories={categories} />);
+    await user.click(interviewerToggle());
+    unmount();
+
+    const second = render(<SetupForm categories={categories} />);
+    expect(await screen.findByRole("checkbox", { name: "Virtual Interviewer" })).toBeChecked();
+
+    await user.click(interviewerToggle());
+    second.unmount();
+
+    render(<SetupForm categories={categories} />);
+    expect(await screen.findByRole("checkbox", { name: "Virtual Interviewer" })).not.toBeChecked();
+  });
+
+  it("still works when browser storage is unavailable", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Blocked", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Blocked", "SecurityError");
+    });
+    const user = userEvent.setup();
+    render(<SetupForm categories={categories} />);
+    expect(interviewerToggle()).not.toBeChecked();
+    await getTopic(user);
+
+    await user.click(interviewerToggle());
+    await user.click(continueButton());
+
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&interviewer=1");
+  });
+
+  it("prefers initial.interviewer over the stored browser preference", () => {
+    localStorage.setItem("chittle:virtual-interviewer", "1");
+    const { unmount } = render(<SetupForm categories={categories} initial={{ interviewer: false }} />);
+    expect(interviewerToggle()).not.toBeChecked();
+    unmount();
+
+    localStorage.setItem("chittle:virtual-interviewer", "0");
+    render(<SetupForm categories={categories} initial={{ interviewer: true }} />);
+    expect(interviewerToggle()).toBeChecked();
+  });
+
+  it("uses the stored preference when initial.interviewer is omitted", () => {
+    localStorage.setItem("chittle:virtual-interviewer", "1");
+    render(<SetupForm categories={categories} initial={{ speakSeconds: 600 }} />);
+    expect(interviewerToggle()).toBeChecked();
   });
 });
 
@@ -473,7 +550,7 @@ describe("coming back from the record page", () => {
 
     await user.click(continueButton());
 
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t2&speak=300&mode=audio");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t2&speak=300&mode=audio&interviewer=0");
     expect(fetchMock.mock.calls.some(([url]) => toUrl(url) === "/api/topics/next")).toBe(false);
   });
 
@@ -518,8 +595,10 @@ describe("attaching a story", () => {
     await user.selectOptions(picker, "s1");
     await user.click(continueButton());
 
-    expect(window.location.pathname + window.location.search).toBe("/practice?topic=t1&speak=120&mode=video&story=s1");
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&story=s1");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/practice?topic=t1&speak=120&mode=video&story=s1&interviewer=0",
+    );
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&story=s1&interviewer=0");
   });
 
   it("prefills an initial storyId and lets the speaker clear it back to none", async () => {
@@ -532,7 +611,7 @@ describe("attaching a story", () => {
     await user.selectOptions(picker, "");
     await user.click(continueButton());
 
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&interviewer=0");
   });
 });
 
@@ -566,8 +645,10 @@ describe("choosing a Target Role", () => {
 
     await user.click(continueButton());
 
-    expect(window.location.pathname + window.location.search).toBe("/practice?topic=t1&speak=120&mode=video&role=r1");
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&role=r1");
+    expect(window.location.pathname + window.location.search).toBe(
+      "/practice?topic=t1&speak=120&mode=video&role=r1&interviewer=0",
+    );
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&role=r1&interviewer=0");
   });
 
   it("omits targetRoleId when General interview is selected", async () => {
@@ -581,7 +662,7 @@ describe("choosing a Target Role", () => {
     expect(parseBody(nextCall()[1])).toEqual({ category: "a" });
 
     await user.click(continueButton());
-    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video");
+    expect(push).toHaveBeenCalledWith("/practice/record?topic=t1&speak=120&mode=video&interviewer=0");
   });
 });
 

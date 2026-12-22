@@ -28,6 +28,7 @@ type Props = {
   speakSeconds: SpeakSeconds;
   mode: Mode;
   targetRole?: TargetRoleSummary | null;
+  interviewer?: boolean;
 };
 
 // Preferred first; the browser's default is used if none are supported.
@@ -40,7 +41,7 @@ function pickMimeType(mode: Mode): string | undefined {
   return MIME_CANDIDATES[mode].find((type) => MediaRecorder.isTypeSupported(type));
 }
 
-export function RecordSession({ topic, story = null, speakSeconds, mode, targetRole = null }: Props) {
+export function RecordSession({ topic, story = null, speakSeconds, mode, targetRole = null, interviewer }: Props) {
   const router = useRouter();
 
   const [phase, setPhase] = useState<Phase>("ready");
@@ -264,6 +265,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
                 mode,
                 ...(story ? { storyId: story.id } : {}),
                 targetRoleId: targetRole?.id,
+                ...(interviewer !== undefined ? { interviewer } : {}),
               })}
             >
               Change setup
