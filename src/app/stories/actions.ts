@@ -18,8 +18,8 @@ import {
   type StoryInput,
 } from "@/lib/stories";
 
-export type StoryFormState = { error?: string; saved?: boolean } | undefined;
-export type StoryDraftActionResult = { draft: StoryInput } | { error: string };
+type StoryFormState = { error?: string; saved?: boolean } | undefined;
+type StoryDraftActionResult = { draft: StoryInput } | { error: string };
 
 export async function createStoryAction(_prev: StoryFormState, formData: FormData): Promise<StoryFormState> {
   const user = await requireUser();

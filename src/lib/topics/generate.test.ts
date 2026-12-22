@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { targetRoles, topics } from "@/db/schema";
+import { createMessage as create, resetClaudeMock } from "@/test/claude";
 import {
   createCategory,
   createCustomTopic,
@@ -17,20 +18,13 @@ import {
 import { canGenerateTopics, generateRoleTopics, generateTopics } from "./generate";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
-
-const create = vi.fn();
-vi.mock("@anthropic-ai/sdk", () => ({
-  default: vi.fn(function (this: { messages: { create: typeof create } }) {
-    this.messages = { create };
-  }),
-}));
+vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
 
 const reply = (text: string) => ({ content: [{ type: "text", text }] });
 
 beforeEach(async () => {
   await resetDb();
-  create.mockReset();
-  vi.mocked(Anthropic).mockClear();
+  resetClaudeMock();
   vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
   vi.stubEnv("TOPIC_MODEL", "test-model");
 });
@@ -40,7 +34,6 @@ describe("canGenerateTopics", () => {
     expect(canGenerateTopics()).toBe(true);
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     expect(canGenerateTopics()).toBe(false);
-    vi.unstubAllEnvs();
   });
 });
 
@@ -51,7 +44,6 @@ describe("generateTopics", () => {
 
     expect(await generateTopics(category)).toBe(0);
     expect(Anthropic).not.toHaveBeenCalled();
-    vi.unstubAllEnvs();
   });
 
   it("stores the generated topics as 'generated' in the category", async () => {
@@ -189,7 +181,6 @@ describe("generateRoleTopics", () => {
 
     expect(await generateRoleTopics(user.id, category, role, null, "")).toBe(0);
     expect(Anthropic).not.toHaveBeenCalled();
-    vi.unstubAllEnvs();
   });
 
   it("incorporates the Role Brief and optional Resume using the speaker's key and stores private user-owned topics", async () => {

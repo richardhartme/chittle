@@ -11,7 +11,7 @@ const LISTEN_URL = "https://api.deepgram.com/v1/listen";
 // request is recorded as failed before Retry can start a second one.
 const TIMEOUT_MS = 4 * 60 * 1000;
 
-export type TranscriptData = { text: string; words: TranscriptWord[]; audioSeconds: number };
+type TranscriptData = { text: string; words: TranscriptWord[]; audioSeconds: number };
 
 const responseSchema = z.object({
   metadata: z.object({ duration: z.number() }).partial().optional(),

@@ -120,6 +120,6 @@ export const coachInsightsSchema = z.object({
 });
 
 /** Both replies for a recording, together. */
-export const judgementSchema = scoringSchema.extend({ coachInsights: coachInsightsSchema });
+const judgementSchema = scoringSchema.extend({ coachInsights: coachInsightsSchema });
 
 export type Judgement = z.infer<typeof judgementSchema>;

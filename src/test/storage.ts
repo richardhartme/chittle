@@ -18,7 +18,6 @@ export function withTempStorage() {
 
   afterEach(async () => {
     delete (globalThis as { storage?: unknown }).storage;
-    vi.unstubAllEnvs();
     await rm(state.root, { recursive: true, force: true });
   });
 

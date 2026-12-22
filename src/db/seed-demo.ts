@@ -345,110 +345,137 @@ const SECOND_JUDGEMENT: Judgement = {
 const PROGRESS_INSIGHT =
   "Your Shape score has made the biggest leap: your latest answer sets the scene, names your task and ends on a measured result. Hedges have dropped from seven to one. Next, try leading with the result, which you've voted to work on.";
 
-async function main() {
-  if (process.env.NODE_ENV === "production") throw new Error("The demo account is for local screenshots only.");
+const LOCAL_DB_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
+function assertLocalDemoTarget(databaseUrl: string) {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("The demo account is for local screenshots only.");
+  }
+  const allowRemote = process.argv.includes("--force") || process.env.ALLOW_REMOTE_DEMO_SEED === "1";
+  if (allowRemote) return;
+
+  let hostname: string;
+  try {
+    hostname = new URL(databaseUrl).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  } catch {
+    throw new Error("DATABASE_URL is not a valid URL.");
+  }
+  if (!LOCAL_DB_HOSTS.has(hostname)) {
+    throw new Error(
+      `Refusing to seed demo data into non-local database host "${hostname}". Pass --force or set ALLOW_REMOTE_DEMO_SEED=1 to override.`,
+    );
+  }
+}
+
+async function main() {
   // Imported after dotenv so DATABASE_URL is set when the client is created.
+  const { env } = await import("@/lib/env");
+  assertLocalDemoTarget(env.databaseUrl);
+
   const { eq } = await import("drizzle-orm");
-  const { db } = await import("./index");
+  const { closeDb, db } = await import("./index");
   const { assessments, focusVotes, magicLinks, progressInsights, recordings, topics, transcripts, users } =
     await import("./schema");
   const { measure } = await import("@/lib/assessment/measure");
   const { scoreJudgement } = await import("@/lib/assessment/score");
   const { SCORING_VERSION } = await import("@/lib/assessment/version");
   const { getStorage } = await import("@/lib/storage");
-  const { env } = await import("@/lib/env");
   const { generateToken, hashToken } = await import("@/lib/auth/tokens");
 
-  const [topic] = await db.select().from(topics).where(eq(topics.text, TOPIC));
-  if (!topic) throw new Error(`Topic not found. Run npm run db:seed first. (${TOPIC})`);
+  try {
+    const [topic] = await db.select().from(topics).where(eq(topics.text, TOPIC));
+    if (!topic) throw new Error(`Topic not found. Run npm run db:seed first. (${TOPIC})`);
 
-  // Start again: the user's rows cascade, and their files go with them.
-  const [old] = await db.select().from(users).where(eq(users.email, DEMO_EMAIL));
-  if (old) {
-    await getStorage().deletePrefix(old.id);
-    await db.delete(users).where(eq(users.id, old.id));
+    // Start again: the user's rows cascade, and their files go with them.
+    const [old] = await db.select().from(users).where(eq(users.email, DEMO_EMAIL));
+    if (old) {
+      await getStorage().deletePrefix(old.id);
+      await db.delete(users).where(eq(users.id, old.id));
+    }
+    const [user] = await db.insert(users).values({ email: DEMO_EMAIL }).returning();
+
+    const attempts: { transcript: string; judgement: Judgement; words: WordOptions; createdAt: Date }[] = [
+      {
+        transcript: FIRST_TRANSCRIPT,
+        judgement: FIRST_JUDGEMENT,
+        words: { seed: 7, wordsPerSecond: 2.7, unclear: { 31: 0.72, 58: 0.55 } },
+        createdAt: new Date("2026-11-03T10:12:00Z"),
+      },
+      {
+        transcript: SECOND_TRANSCRIPT,
+        judgement: SECOND_JUDGEMENT,
+        words: { seed: 11, wordsPerSecond: 3.2, unclear: { 92: 0.7, 151: 0.74 } },
+        createdAt: new Date("2026-11-17T18:40:00Z"),
+      },
+    ];
+
+    let latest = "";
+    for (const attempt of attempts) {
+      const words = wordsOf(attempt.transcript, attempt.words);
+      const audioSeconds = round(words[words.length - 1].end + 0.8);
+      const wav = silentWav(audioSeconds);
+      const storageKey = `${user.id}/${crypto.randomUUID()}.wav`;
+      await getStorage().put(storageKey, new Response(wav).body!);
+
+      const [recording] = await db
+        .insert(recordings)
+        .values({
+          userId: user.id,
+          topicId: topic.id,
+          storageKey,
+          mimeType: "audio/wav",
+          sizeBytes: wav.byteLength,
+          durationSeconds: Math.round(audioSeconds),
+          createdAt: attempt.createdAt,
+        })
+        .returning();
+
+      await db.insert(transcripts).values({ recordingId: recording.id, text: attempt.transcript, words, audioSeconds });
+      const measured = measure(words, audioSeconds);
+      const { scores, total, judged } = scoreJudgement({
+        judgement: attempt.judgement,
+        measured,
+        words,
+        durationSeconds: audioSeconds,
+      });
+      await db.insert(assessments).values({
+        recordingId: recording.id,
+        status: "done",
+        startedAt: attempt.createdAt,
+        completedAt: attempt.createdAt,
+        scoringVersion: SCORING_VERSION,
+        totalScore: total,
+        substanceScore: scores.substance,
+        structureScore: scores.structure,
+        concisenessScore: scores.conciseness,
+        confidenceScore: scores.confidence,
+        pronunciationScore: scores.pronunciation,
+        fillerRateScore: scores.fillerRate,
+        paceScore: scores.pace,
+        result: { measured, judged },
+      });
+      console.log(`${attempt.createdAt.toDateString()}: ${total}/1000`, scores);
+      latest = recording.id;
+    }
+
+    await db
+      .insert(focusVotes)
+      .values({ userId: user.id, recordingId: latest, area: "Lead with the result", vote: "up" });
+    await db.insert(progressInsights).values({ userId: user.id, text: PROGRESS_INSIGHT });
+
+    const token = generateToken();
+    await db
+      .insert(magicLinks)
+      .values({ email: DEMO_EMAIL, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 15 * 60 * 1000) });
+    console.log(
+      `\nSign in as ${DEMO_EMAIL}:\n  ${env.appUrl}/auth/verify?token=${token}\nLatest attempt: ${env.appUrl}/library/${latest}`,
+    );
+  } finally {
+    await closeDb();
   }
-  const [user] = await db.insert(users).values({ email: DEMO_EMAIL }).returning();
-
-  const attempts: { transcript: string; judgement: Judgement; words: WordOptions; createdAt: Date }[] = [
-    {
-      transcript: FIRST_TRANSCRIPT,
-      judgement: FIRST_JUDGEMENT,
-      words: { seed: 7, wordsPerSecond: 2.7, unclear: { 31: 0.72, 58: 0.55 } },
-      createdAt: new Date("2026-11-03T10:12:00Z"),
-    },
-    {
-      transcript: SECOND_TRANSCRIPT,
-      judgement: SECOND_JUDGEMENT,
-      words: { seed: 11, wordsPerSecond: 3.2, unclear: { 92: 0.7, 151: 0.74 } },
-      createdAt: new Date("2026-11-17T18:40:00Z"),
-    },
-  ];
-
-  let latest = "";
-  for (const attempt of attempts) {
-    const words = wordsOf(attempt.transcript, attempt.words);
-    const audioSeconds = round(words[words.length - 1].end + 0.8);
-    const [recording] = await db
-      .insert(recordings)
-      .values({
-        userId: user.id,
-        topicId: topic.id,
-        storageKey: `${user.id}/${crypto.randomUUID()}.wav`,
-        mimeType: "audio/wav",
-        sizeBytes: 0,
-        durationSeconds: Math.round(audioSeconds),
-        createdAt: attempt.createdAt,
-      })
-      .returning();
-    const sizeBytes = await getStorage().put(recording.storageKey, new Response(silentWav(audioSeconds)).body!);
-    await db.update(recordings).set({ sizeBytes }).where(eq(recordings.id, recording.id));
-
-    await db.insert(transcripts).values({ recordingId: recording.id, text: attempt.transcript, words, audioSeconds });
-    const measured = measure(words, audioSeconds);
-    const { scores, total, judged } = scoreJudgement({
-      judgement: attempt.judgement,
-      measured,
-      words,
-      durationSeconds: audioSeconds,
-    });
-    await db.insert(assessments).values({
-      recordingId: recording.id,
-      status: "done",
-      startedAt: attempt.createdAt,
-      completedAt: attempt.createdAt,
-      scoringVersion: SCORING_VERSION,
-      totalScore: total,
-      substanceScore: scores.substance,
-      structureScore: scores.structure,
-      concisenessScore: scores.conciseness,
-      confidenceScore: scores.confidence,
-      pronunciationScore: scores.pronunciation,
-      fillerRateScore: scores.fillerRate,
-      paceScore: scores.pace,
-      result: { measured, judged },
-    });
-    console.log(`${attempt.createdAt.toDateString()}: ${total}/1000`, scores);
-    latest = recording.id;
-  }
-
-  await db
-    .insert(focusVotes)
-    .values({ userId: user.id, recordingId: latest, area: "Lead with the result", vote: "up" });
-  await db.insert(progressInsights).values({ userId: user.id, text: PROGRESS_INSIGHT });
-
-  const token = generateToken();
-  await db
-    .insert(magicLinks)
-    .values({ email: DEMO_EMAIL, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 15 * 60 * 1000) });
-  console.log(
-    `\nSign in as ${DEMO_EMAIL}:\n  ${env.appUrl}/auth/verify?token=${token}\nLatest attempt: ${env.appUrl}/library/${latest}`,
-  );
-  process.exit(0);
 }
 
 main().catch((err) => {
   console.error(err);
-  process.exit(1);
+  process.exitCode = 1;
 });

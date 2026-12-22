@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { topics, userSeenTopics } from "@/db/schema";
 import { resetRateLimits, setRateLimitClock } from "@/lib/rate-limit";
 import { signIn } from "@/test/auth";
+import { createMessage, resetClaudeMock } from "@/test/claude";
 import { createCategory, createTargetRole, createTopic, createUser, db, resetDb } from "@/test/db";
 import { saveTestKeys } from "@/test/keys";
 import { cookieJar, resetNextMocks } from "@/test/next";
@@ -10,13 +11,7 @@ import { cookieJar, resetNextMocks } from "@/test/next";
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
 vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
-
-const createMessage = vi.fn();
-vi.mock("@anthropic-ai/sdk", () => ({
-  default: vi.fn(function (this: { messages: { create: typeof createMessage } }) {
-    this.messages = { create: createMessage };
-  }),
-}));
+vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
 
 import { POST } from "./route";
 
@@ -33,16 +28,15 @@ const post = (body: unknown, contentType: string | null = "application/json") =>
 };
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
+  resetClaudeMock();
   resetRateLimits();
-  createMessage.mockReset();
   vi.stubEnv("ANTHROPIC_API_KEY", "");
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
 });
 
 describe("POST /api/topics/next", () => {

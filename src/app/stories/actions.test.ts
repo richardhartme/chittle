@@ -1,8 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { assessments, recordings, stories, topics } from "@/db/schema";
-import type { AssessmentResult } from "@/lib/assessment/result";
+import { recordings, stories, topics } from "@/db/schema";
 import { isCompetencyId } from "@/lib/competencies";
 import { getStoryTakeHistory } from "@/lib/stories";
 import { signIn } from "@/test/auth";
@@ -16,7 +15,7 @@ import {
   db,
   resetDb,
 } from "@/test/db";
-import { judgementFixture } from "@/test/judgement";
+import { formDataOf as form } from "@/test/form";
 import { redirectedTo, refresh, resetNextMocks } from "@/test/next";
 
 import {
@@ -33,21 +32,9 @@ vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
 vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 vi.mock("next/cache", async () => (await import("@/test/next")).cacheMock);
 
-const form = (fields: Record<string, string | string[]>) => {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) {
-    if (Array.isArray(value)) {
-      for (const item of value) data.append(key, item);
-    } else {
-      data.set(key, value);
-    }
-  }
-  return data;
-};
-
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
 });
 
 describe("createStoryAction", () => {
@@ -338,27 +325,14 @@ describe("prepareStoryDraftAction", () => {
     const user = await signIn();
     const category = await createCategory("behavioural", "Behavioural", "star");
     const topic = await createTopic(category.id, "Tell me about a time you handled a major production incident.");
-    const rec = await createAssessedRecording(user.id, topic.id);
-
-    await db
-      .update(assessments)
-      .set({
-        result: {
-          judged: {
-            ...judgementFixture(),
-            coachInsights: {
-              ...judgementFixture().coachInsights,
-              idealVersion: [
-                { step: "Situation", text: "Checkout timed out during Black Friday traffic." },
-                { step: "Task", text: "I was incident commander responsible for restoring payments." },
-                { step: "Action", text: "I rolled back the cache change and added circuit breakers." },
-                { step: "Result", text: "Restored 99.99% availability in 14 minutes." },
-              ],
-            },
-          },
-        } as unknown as AssessmentResult,
-      })
-      .where(eq(assessments.recordingId, rec.id));
+    const rec = await createAssessedRecording(user.id, topic.id, {
+      idealVersion: [
+        { step: "Situation", text: "Checkout timed out during Black Friday traffic." },
+        { step: "Task", text: "I was incident commander responsible for restoring payments." },
+        { step: "Action", text: "I rolled back the cache change and added circuit breakers." },
+        { step: "Result", text: "Restored 99.99% availability in 14 minutes." },
+      ],
+    });
 
     const result = await prepareStoryDraftAction(rec.id);
     expect("draft" in result).toBe(true);

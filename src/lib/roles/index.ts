@@ -9,7 +9,7 @@ import { getProviderKeys } from "@/lib/provider-keys";
 import { extractRoleBrief, type ExtractRoleBriefInput } from "./extract";
 import type { RoleBrief, TargetRoleInput } from "./types";
 
-export type SaveTargetRoleResult = {
+type SaveTargetRoleResult = {
   role: TargetRole;
   extracted: boolean;
   extractionError?: string;

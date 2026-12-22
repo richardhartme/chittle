@@ -1,37 +1,29 @@
-import { notFound } from "next/navigation";
-import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { User } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
 import { findOrCreateRehearsalTopic } from "@/lib/stories";
 import { createAssessedRecording, createCategory, createStory, createTopic, createUser, resetDb } from "@/test/db";
+import { renderServerComponent } from "@/test/dom";
+import { notFound, resetNextMocks } from "@/test/next";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  notFound: vi.fn(() => {
-    throw new Error("NEXT_NOT_FOUND");
-  }),
-}));
+vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 
 import StoryDetailPage from "./page";
 
 let user: User;
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  vi.mocked(notFound).mockClear();
   user = await createUser();
   vi.mocked(requireUser).mockResolvedValue(user);
 });
 
-async function renderStoryDetail(id: string): Promise<string> {
-  const { prelude } = await prerender(
-    StoryDetailPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }),
-    { onError: () => {} },
-  );
-  return new Response(prelude).text();
+function renderStoryDetail(id: string) {
+  return renderServerComponent(StoryDetailPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }));
 }
 
 describe("StoryDetailPage", () => {
@@ -46,16 +38,16 @@ describe("StoryDetailPage", () => {
       readiness: "practising",
     });
 
-    const html = await renderStoryDetail(story.id);
+    const view = await renderStoryDetail(story.id);
 
-    expect(html).toContain("Turning around a missed launch");
-    expect(html).toContain("Practising");
-    expect(html).toContain("Launch slipped two sprints");
-    expect(html).toContain("Save changes");
-    expect(html).toContain("Delete story");
-    expect(html).toContain("Rehearse this story");
-    expect(html).toContain(`/practice?story=${story.id}`);
-    expect(html).toContain("No takes yet");
+    expect(view.getByRole("heading", { level: 1, name: "Turning around a missed launch" })).toBeTruthy();
+    expect(view.getAllByText("Practising").length).toBeGreaterThanOrEqual(1);
+    expect(view.getByDisplayValue("Launch slipped two sprints")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Save changes" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Delete story" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Rehearse this story" })).toBeTruthy();
+    expect(view.getAllByRole("link").some((a) => a.getAttribute("href") === `/practice?story=${story.id}`)).toBe(true);
+    expect(view.getByText(/No takes yet/)).toBeTruthy();
   });
 
   it("lists linked takes labelled by question angle and Free rehearsal with best score and scores over time", async () => {
@@ -86,27 +78,26 @@ describe("StoryDetailPage", () => {
     });
     await createAssessedRecording(user.id, unrelatedTopic.id, { totalScore: 999 });
 
-    const html = await renderStoryDetail(story.id);
+    const view = await renderStoryDetail(story.id);
 
-    expect(html).toContain(`/library/${take1.id}`);
-    expect(html).toContain(`/library/${take2.id}`);
-    expect(html).toContain("Free rehearsal");
-    expect(html).toContain("Describe an architectural trade-off you weighed.");
-    expect(html).toContain("820/1000");
-    expect(html).toContain("690/1000");
-    expect(html).toContain("Best score");
-    expect(html).toContain("690");
-    expect(html).toContain("820");
-    expect(html).not.toContain("Unrelated question");
+    const links = view.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(links).toContain(`/library/${take1.id}`);
+    expect(links).toContain(`/library/${take2.id}`);
+    expect(view.getAllByText("Free rehearsal").length).toBeGreaterThanOrEqual(1);
+    expect(view.getByText("Describe an architectural trade-off you weighed.")).toBeTruthy();
+    expect(view.getAllByText(/820\/1000/).length).toBeGreaterThanOrEqual(1);
+    expect(view.getByText(/690\/1000/)).toBeTruthy();
+    expect(view.getByText(/Best score/)).toBeTruthy();
+    expect(view.queryByText("Unrelated question")).toBeNull();
   });
 
   it("calls notFound when another speaker tries to view the story or the ID is invalid", async () => {
     const other = await createUser("other@example.com");
     const story = await createStory(other.id, { title: "Private story" });
 
-    const html = await renderStoryDetail(story.id);
+    const view = await renderStoryDetail(story.id);
     expect(notFound).toHaveBeenCalledTimes(1);
-    expect(html).not.toContain("Private story");
+    expect(view.queryByText("Private story")).toBeNull();
 
     await renderStoryDetail("not-a-uuid");
     expect(notFound).toHaveBeenCalledTimes(2);

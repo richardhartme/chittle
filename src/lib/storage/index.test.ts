@@ -1,24 +1,34 @@
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LocalStorage } from "./local";
+import { streamOf } from "@/test/storage";
 
 import { getStorage } from "./index";
 
 const globalForStorage = globalThis as unknown as { storage?: unknown };
+const createdDirs: string[] = [];
 
-afterEach(() => {
+afterEach(async () => {
   delete globalForStorage.storage;
-  vi.unstubAllEnvs();
+  for (const dir of createdDirs.splice(0)) {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 describe("getStorage", () => {
-  it("returns a LocalStorage rooted at STORAGE_DIR", () => {
-    vi.stubEnv("STORAGE_DIR", "/tmp/chittle-test-root");
-    const storage = getStorage();
-    expect(storage).toBeInstanceOf(LocalStorage);
-    expect((storage as unknown as { root: string }).root).toBe(path.resolve("/tmp/chittle-test-root"));
+  it("stores files under STORAGE_DIR", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "chittle-storage-root-"));
+    createdDirs.push(dir);
+    vi.stubEnv("STORAGE_DIR", dir);
+
+    const bytes = await getStorage().put("user-1/sample.webm", streamOf("hello"));
+
+    expect(bytes).toBe(5);
+    const info = await stat(path.join(dir, "user-1/sample.webm"));
+    expect(info.size).toBe(5);
   });
 
   it("reuses one instance", () => {

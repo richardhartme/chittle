@@ -1,24 +1,20 @@
-import { randomBytes } from "node:crypto";
-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetRateLimits } from "@/lib/rate-limit";
+import { resetClaudeMock } from "@/test/claude";
 import { createUser, resetDb } from "@/test/db";
+import { TEST_ENCRYPTION_KEY } from "@/test/keys";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
-vi.mock("@anthropic-ai/sdk", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@anthropic-ai/sdk")>()),
-  default: vi.fn(function (this: { models: { list: () => Promise<unknown> } }) {
-    this.models = { list: async () => ({ data: [] }) };
-  }),
-}));
+vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
 
 import { getProviderKeyHints, getProviderKeys, hasProviderKeys, removeProviderKey, saveProviderKey } from ".";
 
 beforeEach(async () => {
   await resetDb();
+  resetClaudeMock();
   resetRateLimits();
-  vi.stubEnv("ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+  vi.stubEnv("ENCRYPTION_KEY", TEST_ENCRYPTION_KEY);
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 200 })));
 });
 

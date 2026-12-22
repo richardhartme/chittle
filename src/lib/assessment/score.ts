@@ -7,18 +7,18 @@ import type { Judgement } from "./judgement";
 import { FILLER_TOKENS, fillerRateScore, measuredSubScores, type FillerCount, type Measurement } from "./measure";
 
 /** At most this many strengths and areas to improve are kept. */
-export const MAX_STRENGTHS = 3;
-export const MAX_AREAS_TO_IMPROVE = 4;
+const MAX_STRENGTHS = 3;
+const MAX_AREAS_TO_IMPROVE = 4;
 /** At most this many shorter ways are kept. */
-export const MAX_SHORTER_WAYS = 4;
+const MAX_SHORTER_WAYS = 4;
 /** At most this many likely follow-up questions are kept. */
-export const MAX_FOLLOW_UP_QUESTIONS = 3;
+const MAX_FOLLOW_UP_QUESTIONS = 3;
 
-export type PhraseCount = { phrase: string; count: number };
+type PhraseCount = { phrase: string; count: number };
 
-export type ScoredSubScore = { score: number; feedback: string };
+type ScoredSubScore = { score: number; feedback: string };
 
-export type ShorterWay = { original: string; shorter: string; savedWords: number };
+type ShorterWay = { original: string; shorter: string; savedWords: number };
 
 export type CoachInsights = Omit<Judgement["coachInsights"], "summary" | "shorterWays"> & {
   /** From scoring version 4. */

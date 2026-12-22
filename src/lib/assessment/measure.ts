@@ -15,20 +15,20 @@ export const FILLER_TOKENS: ReadonlySet<string> = new Set([
 ]);
 
 /** Fluency (out of 125) loses this many points per filler per 100 words: 1.4 per 100 words scores 114. */
-export const FILLER_POINTS_PER_RATE = 8;
+const FILLER_POINTS_PER_RATE = 8;
 
 /** Words heard with at least this confidence count as clear. */
-export const CLEAR_CONFIDENCE = 0.8;
+const CLEAR_CONFIDENCE = 0.8;
 /** Words heard with less than this confidence are flagged as unclear. */
-export const FLAGGED_CONFIDENCE = 0.6;
+const FLAGGED_CONFIDENCE = 0.6;
 /**
  * Clarity scores 125 at 100% clarity, falling in a straight line to 0 at this clarity: 96%
  * clarity scores 111. It's about how clearly words land, never about accent.
  */
-export const ZERO_PRONUNCIATION_CLARITY = 0.65;
+const ZERO_PRONUNCIATION_CLARITY = 0.65;
 
 /** With fewer non-filler words than this there's too little speech to have a pace, so Pace scores nothing. */
-export const MIN_PACE_WORDS = 10;
+const MIN_PACE_WORDS = 10;
 /** Gaps between words of at least this long are thinking pauses, left out of Active WPM's speaking time. */
 export const LONG_GAP_SECONDS = 2;
 /** Words per minute scores full marks for an Active WPM inside this range. */
@@ -37,10 +37,10 @@ export const IDEAL_ACTIVE_WPM = { min: 180, max: 220 } as const;
  * Outside the ideal range, Words per minute falls as `exp(-distance / this)`: 172 Active WPM, 8 below
  * the range, scores 39 of 50.
  */
-export const WPM_SCORE_FALLOFF = 32;
+const WPM_SCORE_FALLOFF = 32;
 
 /** Speech is split into segments at gaps of at least this long. */
-export const SEGMENT_GAP_SECONDS = 0.5;
+const SEGMENT_GAP_SECONDS = 0.5;
 /** A segment with no fillers and at least this many words is fluent, and counts towards the baseline. */
 export const FLUENT_SEGMENT_MIN_WORDS = 4;
 /** Segments faster than the baseline times this are rush zones. */
@@ -51,22 +51,22 @@ export const DRAG_FACTOR = 0.64;
 export const ZONE_MIN_WORDS = 3;
 
 /** A pause of at least this long in the middle of a sentence is a hesitation zone. */
-export const HESITATION_GAP_SECONDS = 1;
+const HESITATION_GAP_SECONDS = 1;
 /**
  * Pause timing (out of 50) loses this many points for each hesitation, plus `HESITATION_POINTS_PER_SECOND`
  * for each second it runs past `HESITATION_GAP_SECONDS`. The loss is per minute of recording (at least
  * one), so the same pauses cost less in a longer answer.
  */
-export const HESITATION_POINTS = 5;
-export const HESITATION_POINTS_PER_SECOND = 3;
+const HESITATION_POINTS = 5;
+const HESITATION_POINTS_PER_SECOND = 3;
 /** A word ending in one of these ends a sentence. */
 const SENTENCE_END = /[.?!]["')\]]*$/;
 
 /** Average sentence length bands (in words) for Brevity: up to 20 is ideal, up to 30 long. */
 export const SENTENCE_LENGTH_BANDS = { idealTo: 20, longTo: 30 } as const;
 /** Sentences of more than this many words count as long. */
-export const LONG_SENTENCE_WORDS = 30;
-export type SentenceBand = "Ideal" | "Long" | "Too long";
+const LONG_SENTENCE_WORDS = 30;
+type SentenceBand = "Ideal" | "Long" | "Too long";
 
 /** WPM over time is measured in windows of about this long. */
 export const WINDOW_SECONDS = 6;
@@ -79,7 +79,7 @@ export const BAND_LABELS = ["Very slow", "Slow", "Ideal", "Fast", "Very fast"] a
 export type PaceBand = (typeof BAND_LABELS)[number];
 
 /** The maximum score of each measured dimension and sub-score. */
-export const MAX_SCORE = {
+const MAX_SCORE = {
   pace: DIMENSIONS.pace.max,
   pauseTiming: DIMENSIONS.pace.subScores.pauseTiming.max,
   wordsPerMinute: DIMENSIONS.pace.subScores.wordsPerMinute.max,
@@ -89,14 +89,14 @@ export const MAX_SCORE = {
 
 export type FillerCount = { word: string; count: number };
 
-export type FlaggedWord = { word: string; start: number; end: number; confidence: number };
+type FlaggedWord = { word: string; start: number; end: number; confidence: number };
 
 /** A run of speech between pauses of at least `SEGMENT_GAP_SECONDS`. */
 export type Segment = { start: number; end: number; words: number; wpm: number };
 
 export type Pause = { start: number; end: number; seconds: number };
 
-export type WpmWindow = { start: number; end: number; wpm: number };
+type WpmWindow = { start: number; end: number; wpm: number };
 
 export type Measurement = {
   fillers: { total: number; perMinute: number; per100Words: number; breakdown: FillerCount[] };

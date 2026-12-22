@@ -2,8 +2,8 @@
 export const FRAMEWORK_IDS = ["star", "present_past_future", "prep", "context_tradeoffs_outcome"] as const;
 export type FrameworkId = (typeof FRAMEWORK_IDS)[number];
 
-export type FrameworkStep = { label: string; description: string };
-export type Framework = { name: string; steps: FrameworkStep[] };
+type FrameworkStep = { label: string; description: string };
+type Framework = { name: string; steps: FrameworkStep[] };
 
 /** Each interview framework's name and its steps, in the order an answer should take them. */
 export const FRAMEWORKS: Record<FrameworkId, Framework> = {

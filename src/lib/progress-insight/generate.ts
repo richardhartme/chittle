@@ -10,7 +10,7 @@ import { FRAMEWORKS } from "@/lib/frameworks";
 import type { ProgressInsightAssessment, ProgressInsightContext } from "./context";
 
 /** The model that writes the progress insight. Not tied to the scoring version, since nothing is scored. */
-export const PROGRESS_INSIGHT_MODEL = "claude-opus-5-5";
+const PROGRESS_INSIGHT_MODEL = "claude-opus-5-5";
 /** A short reply, but with room for adaptive thinking before it. */
 const MAX_TOKENS = 16_000;
 /** The assessment is already stored by now, so this only bounds how long the background work runs. */

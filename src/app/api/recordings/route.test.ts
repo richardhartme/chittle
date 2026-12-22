@@ -35,8 +35,8 @@ const temp = withTempStorage();
 let topicId: string;
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
   resetRateLimits();
   topicId = (await createTopic((await createCategory("a")).id, "A topic")).id;
 });

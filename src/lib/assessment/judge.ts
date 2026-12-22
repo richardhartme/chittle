@@ -16,9 +16,9 @@ import { coachInsightsSchema, scoringSchema, type Judgement } from "./judgement"
 import type { Measurement } from "./measure";
 
 /** Fixed, so assessments stay comparable. Changing it means bumping the scoring version. */
-export const JUDGE_MODEL = "claude-opus-5-5";
+const JUDGE_MODEL = "claude-opus-5-5";
 /** Opus 5.5 defaults to medium; judging an answer against a rubric is worth the deeper thinking. */
-export const JUDGE_EFFORT = "high";
+const JUDGE_EFFORT = "high";
 /** Large enough that a long answer's feedback is never cut off, so the request streams. */
 const MAX_TOKENS = 64_000;
 /**
@@ -28,7 +28,7 @@ const MAX_TOKENS = 64_000;
  */
 const TIMEOUT_MS = 4 * 60 * 1000;
 
-export type JudgeTargetRole = {
+type JudgeTargetRole = {
   title: string;
   company: string | null;
   seniorityLevel: string;
@@ -36,7 +36,7 @@ export type JudgeTargetRole = {
   roleBrief: RoleBrief | null;
 };
 
-export type JudgeStory = {
+type JudgeStory = {
   title: string;
   situation: string;
   task: string;

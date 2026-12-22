@@ -5,13 +5,13 @@ import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Mode } from "@/lib/practice";
+import { resetNextMocks, router } from "@/test/next";
 
-const push = vi.fn();
-// Stable across renders, like the real router: effects may depend on it.
-const router = { push };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 
 import { RecordSession } from "./record-session";
+
+const push = router.push;
 
 const topic = { id: "6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f", text: "Describe your best day." };
 
@@ -103,8 +103,8 @@ const json = (body: unknown, status = 200) =>
 const uploadCalls = () => fetchMock.mock.calls.filter(([url]) => toUrl(url).startsWith("/api/recordings"));
 const uploadQuery = (index = 0) => Object.fromEntries(new URL(toUrl(uploadCalls()[index][0]), "http://x").searchParams);
 
-beforeEach(() => {
-  push.mockReset();
+beforeEach(async () => {
+  await resetNextMocks();
   track.stop.mockClear();
   getUserMedia.mockReset().mockImplementation(() => Promise.resolve(fakeStream()));
   FakeMediaRecorder.instances = [];
@@ -388,7 +388,7 @@ describe("saving", () => {
 
   it("shows a saving message while uploading", async () => {
     let finish!: (res: Response) => void;
-    uploadHandler = () => new Promise<Response>((resolve) => (finish = resolve)) as never;
+    uploadHandler = () => new Promise<Response>((resolve) => (finish = resolve));
     await recordAndStop();
 
     expect(await screen.findByText("Saving your recording…")).toBeInTheDocument();

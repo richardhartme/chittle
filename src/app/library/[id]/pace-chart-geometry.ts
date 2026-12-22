@@ -1,6 +1,6 @@
 import { BAND_LABELS, type PaceBand } from "@/lib/assessment/measure";
 
-export type BandScale = {
+type BandScale = {
   /** The WPM at the scale's two ends. */
   domain: [number, number];
   /** Each band's share of the scale, from 0 (slow end) to 1. */

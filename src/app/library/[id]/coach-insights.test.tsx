@@ -147,18 +147,26 @@ describe("CoachInsightsCard", () => {
 
   it("downloads the coach insights as a Markdown file named after the topic", async () => {
     let blob: Blob | undefined;
-    URL.createObjectURL = (b) => ((blob = b as Blob), "blob:coach-insights");
-    URL.revokeObjectURL = () => {};
+    const createObjectURL = vi
+      .spyOn(URL, "createObjectURL")
+      .mockImplementation((b) => ((blob = b as Blob), "blob:coach-insights"));
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
-    await userEvent.click(card());
+    try {
+      render(<CoachInsightsCard insights={insights} topic="Tell me about a project" />);
+      await userEvent.click(card());
 
-    await userEvent.click(within(drawer()).getByRole("button", { name: "Export as Markdown" }));
+      await userEvent.click(within(drawer()).getByRole("button", { name: "Export as Markdown" }));
 
-    const link = click.mock.contexts[0] as HTMLAnchorElement;
-    expect(link.download).toBe("tell-me-about-a-project-coach-insights.md");
-    expect(link.href).toBe("blob:coach-insights");
-    expect(blob?.type).toBe("text/markdown;charset=utf-8");
-    expect(await blob?.text()).toMatch(/^# Coach insights: Tell me about a project\n/);
+      const link = click.mock.contexts[0] as HTMLAnchorElement;
+      expect(link.download).toBe("tell-me-about-a-project-coach-insights.md");
+      expect(link.href).toBe("blob:coach-insights");
+      expect(blob?.type).toBe("text/markdown;charset=utf-8");
+      expect(await blob?.text()).toMatch(/^# Coach insights: Tell me about a project\n/);
+    } finally {
+      click.mockRestore();
+      createObjectURL.mockRestore();
+      revokeObjectURL.mockRestore();
+    }
   });
 });

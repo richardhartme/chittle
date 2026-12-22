@@ -16,17 +16,21 @@ RUN npm run build
 
 FROM base AS runner
 ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
 ENV STORAGE_DIR=/data/recordings
 
 # Coolify runs its health check inside the container with curl.
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
   && rm -rf /var/lib/apt/lists/*
 
-# Dev dependencies stay in the image so `npm run db:setup` can run against it.
-COPY --from=build /app ./
+# Next standalone output includes only traced runtime files and production dependencies.
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/drizzle ./drizzle
 
-RUN mkdir -p "$STORAGE_DIR" && chown -R node:node "$STORAGE_DIR" /app/.next
+RUN mkdir -p "$STORAGE_DIR" && chown -R node:node "$STORAGE_DIR"
 USER node
 
 EXPOSE 3000
-CMD ["npm", "start"]
+CMD ["node", "server.js"]

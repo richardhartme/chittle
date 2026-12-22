@@ -2,7 +2,15 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { assessments } from "@/db/schema";
-import { createCategory, createRecording, createTopic, createUser, db, resetDb } from "@/test/db";
+import {
+  assessmentResultFixture,
+  createCategory,
+  createRecording,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 
@@ -65,7 +73,7 @@ describe("claimAssessment", () => {
         scoringVersion: 2,
         totalScore: 640,
         paceScore: 90,
-        result: { measured: {} } as never,
+        result: assessmentResultFixture(),
       })
       .where(eq(assessments.recordingId, recordingId));
 

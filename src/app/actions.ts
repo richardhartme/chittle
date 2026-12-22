@@ -19,7 +19,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getStorage } from "@/lib/storage";
 import { createCustomTopic } from "@/lib/topics/next-topic";
 
-export type FormState = { error?: string; sent?: boolean } | undefined;
+type FormState = { error?: string; sent?: boolean } | undefined;
 
 function formField(formData: FormData, name: string): string {
   const value = formData.get(name);

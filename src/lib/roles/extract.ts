@@ -17,7 +17,7 @@ import {
 } from "./types";
 
 /** The model that extracts a Role Brief from a Target Role's job description. */
-export const ROLE_BRIEF_MODEL = "claude-opus-5-5";
+const ROLE_BRIEF_MODEL = "claude-opus-5-5";
 /** Plenty of room for adaptive thinking plus a compact structured Role Brief. */
 const MAX_TOKENS = 16_000;
 const TIMEOUT_MS = 2 * 60 * 1000;

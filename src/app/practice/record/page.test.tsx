@@ -1,18 +1,14 @@
-import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { User } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
 import { createCategory, createStory, createTopic, createUser, resetDb } from "@/test/db";
+import { renderServerComponent } from "@/test/dom";
+import { resetNextMocks } from "@/test/next";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: vi.fn() }));
-vi.mock("next/navigation", () => ({
-  redirect: vi.fn((url: string) => {
-    throw new Error(`NEXT_REDIRECT:${url}`);
-  }),
-  useRouter: () => ({ push: vi.fn() }),
-}));
+vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 
 import RecordPage from "./page";
 
@@ -20,6 +16,7 @@ let user: User;
 let topicId: string;
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
   user = await createUser();
   vi.mocked(requireUser).mockResolvedValue(user);
@@ -28,12 +25,10 @@ beforeEach(async () => {
   topicId = topic.id;
 });
 
-async function renderRecordPage(searchParams: Record<string, string>): Promise<string> {
-  const { prelude } = await prerender(
+function renderRecordPage(searchParams: Record<string, string>) {
+  return renderServerComponent(
     RecordPage({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) }),
-    { onError: () => {} },
   );
-  return new Response(prelude).text();
 }
 
 describe("RecordPage", () => {
@@ -46,23 +41,23 @@ describe("RecordPage", () => {
       result: "Cut billing incidents by 95%.",
     });
 
-    const html = await renderRecordPage({ topic: topicId, story: story.id });
+    const view = await renderRecordPage({ topic: topicId, story: story.id });
 
-    expect(html).toContain("Story cue card");
-    expect(html).toContain("Zero-downtime billing migration");
-    expect(html).toContain("Monolith billing dropped 2% of renewal jobs.");
-    expect(html).toContain("Migrate without pausing customer charges.");
-    expect(html).toContain("Ran dual-writes with automated parity checks.");
-    expect(html).toContain("Cut billing incidents by 95%.");
-    expect(html).toContain("Hide notes");
+    expect(view.getByRole("region", { name: "Story cue card" })).toBeTruthy();
+    expect(view.getByText("Zero-downtime billing migration")).toBeTruthy();
+    expect(view.getByText("Monolith billing dropped 2% of renewal jobs.")).toBeTruthy();
+    expect(view.getByText("Migrate without pausing customer charges.")).toBeTruthy();
+    expect(view.getByText("Ran dual-writes with automated parity checks.")).toBeTruthy();
+    expect(view.getByText("Cut billing incidents by 95%.")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Hide notes" })).toBeTruthy();
   });
 
   it("renders no cue card panel when no story is attached", async () => {
-    const html = await renderRecordPage({ topic: topicId });
+    const view = await renderRecordPage({ topic: topicId });
 
-    expect(html).toContain("Tell me about a time you led a difficult migration.");
-    expect(html).not.toContain("Story cue card");
-    expect(html).not.toContain("Hide notes");
+    expect(view.getByText("Tell me about a time you led a difficult migration.")).toBeTruthy();
+    expect(view.queryByRole("region", { name: "Story cue card" })).toBeNull();
+    expect(view.queryByRole("button", { name: "Hide notes" })).toBeNull();
   });
 
   it("treats another user's story ID as not found and renders no cue card", async () => {
@@ -73,12 +68,12 @@ describe("RecordPage", () => {
       result: "Secret revenue impact.",
     });
 
-    const html = await renderRecordPage({ topic: topicId, story: otherStory.id });
+    const view = await renderRecordPage({ topic: topicId, story: otherStory.id });
 
-    expect(html).toContain("Tell me about a time you led a difficult migration.");
-    expect(html).not.toContain("Story cue card");
-    expect(html).not.toContain("Confidential leadership story");
-    expect(html).not.toContain("Private situation bullet.");
-    expect(html).not.toContain("Secret revenue impact.");
+    expect(view.getByText("Tell me about a time you led a difficult migration.")).toBeTruthy();
+    expect(view.queryByRole("region", { name: "Story cue card" })).toBeNull();
+    expect(view.queryByText("Confidential leadership story")).toBeNull();
+    expect(view.queryByText("Private situation bullet.")).toBeNull();
+    expect(view.queryByText("Secret revenue impact.")).toBeNull();
   });
 });

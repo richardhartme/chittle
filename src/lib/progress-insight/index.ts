@@ -29,7 +29,7 @@ export async function refreshProgressInsight(userId: string, anthropicKey: strin
   }
 }
 
-export type ProgressInsightState = {
+type ProgressInsightState = {
   /** How many scored assessments the speaker has. */
   assessed: number;
   insight: { text: string; generatedAt: Date } | null;

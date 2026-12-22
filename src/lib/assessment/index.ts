@@ -5,7 +5,7 @@ import { getProviderKeys } from "@/lib/provider-keys";
 import { claimAssessment } from "./claim";
 import { runAssessment } from "./run";
 
-export type StartResult = "started" | "already-running" | "missing-keys";
+type StartResult = "started" | "already-running" | "missing-keys";
 
 /**
  * Starts assessing a recording in the background, after the response is sent (see ADR 0003). Used by

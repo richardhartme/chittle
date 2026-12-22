@@ -12,6 +12,7 @@ import {
   db,
   resetDb,
 } from "@/test/db";
+import { formDataOf as form } from "@/test/form";
 
 import { freeRehearsalTopicText, isFreeRehearsalTopic, parseStoryFormData } from "./constants";
 
@@ -33,18 +34,6 @@ beforeEach(async () => {
 });
 
 describe("parseStoryFormData", () => {
-  const form = (fields: Record<string, string | string[]>) => {
-    const data = new FormData();
-    for (const [key, value] of Object.entries(fields)) {
-      if (Array.isArray(value)) {
-        for (const item of value) data.append(key, item);
-      } else {
-        data.set(key, value);
-      }
-    }
-    return data;
-  };
-
   it("parses valid story fields, trims whitespace, and deduplicates competencies", () => {
     const result = parseStoryFormData(
       form({
@@ -226,7 +215,6 @@ describe("stories store", () => {
       competencies: [],
       readiness: "draft",
     });
-    await new Promise((resolve) => setTimeout(resolve, 10));
     const second = await createStory(user.id, {
       title: "Second story",
       situation: "",
@@ -236,10 +224,17 @@ describe("stories store", () => {
       competencies: [],
       readiness: "draft",
     });
+    await db
+      .update(stories)
+      .set({ updatedAt: new Date("2026-01-01T10:00:00Z") })
+      .where(eq(stories.id, first.id));
+    await db
+      .update(stories)
+      .set({ updatedAt: new Date("2026-01-02T10:00:00Z") })
+      .where(eq(stories.id, second.id));
 
     expect((await listStories(user.id)).map((s) => s.id)).toEqual([second.id, first.id]);
 
-    await new Promise((resolve) => setTimeout(resolve, 10));
     await updateStory(user.id, first.id, {
       title: "First story (edited)",
       situation: "",

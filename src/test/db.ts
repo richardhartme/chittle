@@ -6,11 +6,14 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 
 import * as schema from "@/db/schema";
 import type { DimensionKey } from "@/lib/assessment/dimensions";
+import type { Judgement } from "@/lib/assessment/judgement";
+import { measure } from "@/lib/assessment/measure";
 import type { AssessmentResult } from "@/lib/assessment/result";
+import { scoreJudgement } from "@/lib/assessment/score";
 import { SCORING_VERSION } from "@/lib/assessment/version";
 import type { FrameworkId } from "@/lib/frameworks";
 
-import { judgementFixture } from "./judgement";
+import { judgementFixture, wordsOf } from "./judgement";
 
 /**
  * An in-process Postgres (PGlite) with the real migrations applied, so tests exercise the same SQL,
@@ -104,11 +107,43 @@ export const ASSESSED_SCORES: Record<DimensionKey, number> = {
   pace: 60,
 };
 
+const DEFAULT_TRANSCRIPT =
+  "We shipped the checkout redesign on schedule after I split the work into two focused streams and cut non-essential scope.";
+
+/**
+ * Builds a structurally valid `AssessmentResult` through the real `measure()` and `scoreJudgement()`
+ * helpers, with optional judgement or ideal-version overrides.
+ */
+export function assessmentResultFixture({
+  transcript = DEFAULT_TRANSCRIPT,
+  durationSeconds = 60,
+  judgement: judgementOverrides = {},
+  areasToImprove,
+  idealVersion,
+}: {
+  transcript?: string;
+  durationSeconds?: number;
+  judgement?: Partial<Judgement>;
+  areasToImprove?: string[];
+  idealVersion?: Judgement["coachInsights"]["idealVersion"];
+} = {}): AssessmentResult {
+  const words = wordsOf(transcript);
+  const measured = measure(words, durationSeconds);
+  const base = judgementFixture(judgementOverrides);
+  const judgement: Judgement = {
+    ...base,
+    ...(areasToImprove ? { areasToImprove } : {}),
+    ...(idealVersion ? { coachInsights: { ...base.coachInsights, idealVersion } } : {}),
+  };
+  const { judged } = scoreJudgement({ judgement, measured, words, durationSeconds });
+  return { measured, judged };
+}
+
 /**
  * A recording with an assessment. By default it's done under the current scoring version, with
- * `ASSESSED_SCORES`, a total of their sum, and a judgement listing `areasToImprove`. A null
- * `totalScore` gives a done assessment from before judging (scoring version 1: the measured scores,
- * no total). A pending or failed one has no scores.
+ * `ASSESSED_SCORES`, a total of their sum, and a structurally valid `AssessmentResult` built via
+ * `measure()` and `scoreJudgement()`. A null `totalScore` gives a done assessment from before
+ * judging (scoring version 1: the measured scores, no total). A pending or failed one has no scores.
  */
 export async function createAssessedRecording(
   userId: string,
@@ -116,37 +151,55 @@ export async function createAssessedRecording(
   {
     createdAt,
     storyId,
+    targetRoleId,
     status = "done",
     scores = ASSESSED_SCORES,
     totalScore = Object.values(scores).reduce((sum, score) => sum + score, 0),
     areasToImprove = ["Open with your point", "Cut the hedges"],
+    judgement,
+    idealVersion,
+    transcript,
+    error,
   }: {
     createdAt?: Date;
     storyId?: string | null;
+    targetRoleId?: string | null;
     status?: schema.AssessmentStatus;
     scores?: Record<DimensionKey, number>;
     totalScore?: number | null;
     areasToImprove?: string[];
+    judgement?: Partial<Judgement>;
+    idealVersion?: Judgement["coachInsights"]["idealVersion"];
+    transcript?: string;
+    error?: string;
   } = {},
 ) {
   const recording = await createRecording(userId, topicId, {
     ...(createdAt ? { createdAt } : {}),
     ...(storyId !== undefined ? { storyId } : {}),
+    ...(targetRoleId !== undefined ? { targetRoleId } : {}),
   });
   const at = createdAt ?? new Date();
   const done = status === "done";
   const judged = done && totalScore !== null;
+  const result: AssessmentResult | undefined = judged
+    ? assessmentResultFixture({ areasToImprove, judgement, idealVersion, transcript })
+    : done
+      ? { measured: measure(wordsOf(transcript ?? DEFAULT_TRANSCRIPT), 60) }
+      : undefined;
+
   await db.insert(schema.assessments).values({
     recordingId: recording.id,
     status,
     startedAt: at,
-    ...(status === "failed" && { error: "The assessment failed." }),
+    ...(status === "failed" && { error: error ?? "The assessment failed." }),
     ...(done && {
       completedAt: at,
       scoringVersion: 1,
       pronunciationScore: scores.pronunciation,
       fillerRateScore: scores.fillerRate,
       paceScore: scores.pace,
+      result,
     }),
     ...(judged && {
       scoringVersion: SCORING_VERSION,
@@ -155,7 +208,6 @@ export async function createAssessedRecording(
       structureScore: scores.structure,
       concisenessScore: scores.conciseness,
       confidenceScore: scores.confidence,
-      result: { judged: { ...judgementFixture(), areasToImprove } } as unknown as AssessmentResult,
     }),
   });
   return recording;

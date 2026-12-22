@@ -6,7 +6,9 @@ import { GET as getTopics } from "@/app/api/topics/route";
 import { assessments, recordings } from "@/db/schema";
 import { seedCategories, seedCategoriesAndTopics } from "@/db/seed-data";
 import { signIn } from "@/test/auth";
+import { resetClaudeMock } from "@/test/claude";
 import { db, resetDb } from "@/test/db";
+import { deepgramResponse, stubDeepgram } from "@/test/deepgram";
 import { saveTestKeys } from "@/test/keys";
 import { afterSettled, resetNextMocks } from "@/test/next";
 import { withTempStorage } from "@/test/storage";
@@ -20,39 +22,30 @@ vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/cla
 withTempStorage();
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
+  resetClaudeMock();
   await seedCategoriesAndTopics(db);
 });
 
 afterEach(() => vi.restoreAllMocks());
 
-const deepgramSuccess = {
-  metadata: { duration: 15 },
-  results: {
-    channels: [
-      {
-        alternatives: [
-          {
-            transcript:
-              "Today I lead platform reliability. Previously I built distributed queues. Next I want to scale this team.",
-            words: [
-              { word: "today", punctuated_word: "Today", start: 0, end: 0.4, confidence: 0.99 },
-              { word: "i", punctuated_word: "I", start: 0.5, end: 0.7, confidence: 0.99 },
-              { word: "lead", punctuated_word: "lead", start: 0.8, end: 1.1, confidence: 0.99 },
-            ],
-          },
-        ],
-      },
-    ],
-  },
-};
+const deepgramSuccess = deepgramResponse({
+  duration: 15,
+  transcript:
+    "Today I lead platform reliability. Previously I built distributed queues. Next I want to scale this team.",
+  words: [
+    { word: "today", punctuated_word: "Today", start: 0, end: 0.4, confidence: 0.99 },
+    { word: "i", punctuated_word: "I", start: 0.5, end: 0.7, confidence: 0.99 },
+    { word: "lead", punctuated_word: "lead", start: 0.8, end: 1.1, confidence: 0.99 },
+  ],
+});
 
 describe("interview categories end-to-end practice and recording flow", () => {
   it("lists topics, draws an unseen topic, records and assesses against the new interview frameworks", async () => {
     const user = await signIn();
     await saveTestKeys(user.id);
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(deepgramSuccess)));
+    stubDeepgram(deepgramSuccess);
 
     for (const category of seedCategories) {
       const listRes = await getTopics(new Request(`http://localhost/api/topics?category=${category.slug}`));

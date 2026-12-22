@@ -13,7 +13,7 @@ const SHARED_GENERATION_LIMIT = 1;
 const SHARED_GENERATION_WINDOW_MS = 5 * 60 * 1000;
 
 /** Shared topics, and the custom topics this user wrote. Other users' custom topics are never visible. */
-export const visibleTo = (userId: string) => or(isNull(topics.userId), eq(topics.userId, userId));
+const visibleTo = (userId: string) => or(isNull(topics.userId), eq(topics.userId, userId));
 
 async function pickUnseen(userId: string, categoryId: string): Promise<Topic | undefined> {
   const [topic] = await db

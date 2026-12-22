@@ -1,8 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { assessments, recordings, stories, targetRoles, transcripts } from "@/db/schema";
-import type { AssessmentResult } from "@/lib/assessment/result";
+import { recordings, stories, targetRoles, transcripts } from "@/db/schema";
 import { isCompetencyId } from "@/lib/competencies";
 import {
   createAssessedRecording,
@@ -14,7 +13,6 @@ import {
   db,
   resetDb,
 } from "@/test/db";
-import { judgementFixture } from "@/test/judgement";
 
 import { buildStoryDraftFromRecording, prepareStoryDraft, promoteRecordingToStory } from "./promote";
 
@@ -116,27 +114,14 @@ describe("prepareStoryDraft", () => {
     const user = await createUser();
     const category = await createCategory("behavioural", "Behavioural", "star");
     const topic = await createTopic(category.id, "Tell me about a time you mentored a struggling teammate.");
-    const rec = await createAssessedRecording(user.id, topic.id);
-
-    await db
-      .update(assessments)
-      .set({
-        result: {
-          judged: {
-            ...judgementFixture(),
-            coachInsights: {
-              ...judgementFixture().coachInsights,
-              idealVersion: [
-                { step: "Situation", text: "A junior engineer was blocked on debugging production alerts." },
-                { step: "Task", text: "I wanted them to own on-call triage independently within a month." },
-                { step: "Action", text: "I paired weekly and wrote a runbook together with candid feedback." },
-                { step: "Result", text: "They resolved three incidents solo and later mentored new hires." },
-              ],
-            },
-          },
-        } as unknown as AssessmentResult,
-      })
-      .where(eq(assessments.recordingId, rec.id));
+    const rec = await createAssessedRecording(user.id, topic.id, {
+      idealVersion: [
+        { step: "Situation", text: "A junior engineer was blocked on debugging production alerts." },
+        { step: "Task", text: "I wanted them to own on-call triage independently within a month." },
+        { step: "Action", text: "I paired weekly and wrote a runbook together with candid feedback." },
+        { step: "Result", text: "They resolved three incidents solo and later mentored new hires." },
+      ],
+    });
 
     const result = await prepareStoryDraft(user.id, rec.id);
     expect(result.ok).toBe(true);

@@ -5,7 +5,7 @@ export type Mode = "video" | "audio";
 /** How long the speaker means to talk for, in seconds, or null for no time limit. */
 export type SpeakSeconds = number | null;
 
-export type PracticeSetup = {
+type PracticeSetup = {
   topicId: string;
   speakSeconds: SpeakSeconds;
   mode: Mode;
@@ -57,7 +57,7 @@ export const customTopicText = z
   .max(CUSTOM_TOPIC_LENGTH.max, `Keep the topic to ${CUSTOM_TOPIC_LENGTH.max} characters or fewer.`);
 
 /** The timed speaking time on offer nearest to `seconds`. Ties go to the shorter one. */
-export function nearestSpeakTime(seconds: number): number {
+function nearestSpeakTime(seconds: number): number {
   const timed = SPEAK_TIMES.filter((time) => time !== null);
   return timed.reduce((best, time) => (Math.abs(time - seconds) < Math.abs(best - seconds) ? time : best));
 }
@@ -124,7 +124,7 @@ export function practiceAgainHref(recording: {
 }
 
 /** Display order for interview categories on the Practice setup page. */
-export const CATEGORY_DISPLAY_ORDER = ["intro-pitch", "behavioural", "opinion-case", "project-walkthrough"] as const;
+const CATEGORY_DISPLAY_ORDER = ["intro-pitch", "behavioural", "opinion-case", "project-walkthrough"] as const;
 
 /** Sorts categories into the canonical interview flow order, with any unknown slugs alphabetically after. */
 export function sortCategories<T extends { slug: string; name: string }>(rows: readonly T[]): T[] {

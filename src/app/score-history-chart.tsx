@@ -11,10 +11,10 @@ import type { DimensionView, ScoreColumn } from "@/lib/dashboard";
  * A column as the chart draws it, with its score in the selected view. The date is formatted on the
  * server, so it matches after hydration.
  */
-export type ChartColumn = Omit<ScoreColumn, "createdAt"> & { date: string; value: number };
+type ChartColumn = Omit<ScoreColumn, "createdAt"> & { date: string; value: number };
 
 /** The dimension view without its `value` function, which can't be passed to a client component. */
-export type ChartView = Omit<DimensionView, "value">;
+type ChartView = Omit<DimensionView, "value">;
 
 const PLOT = { height: 260, top: 12, bottom: 30, left: 40, right: 4 } as const;
 const BAR = { maxWidth: 24, gap: 2, radius: 4 } as const;

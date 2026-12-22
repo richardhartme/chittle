@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { usePathname } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { resetNextMocks, usePathname } from "@/test/next";
 
 import { NavMenu } from "./nav-menu";
 
-vi.mock("next/navigation", () => ({ usePathname: vi.fn() }));
+vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 
 const menu = () => screen.getByRole("button", { name: "Menu" });
 
@@ -21,7 +22,7 @@ function renderMenu() {
   );
 }
 
-beforeEach(() => vi.mocked(usePathname).mockReturnValue("/"));
+beforeEach(() => resetNextMocks());
 
 describe("NavMenu", () => {
   it("opens and closes from the menu button", async () => {
