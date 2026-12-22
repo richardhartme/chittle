@@ -77,7 +77,7 @@ describe("interview categories end-to-end practice and recording flow", () => {
       new Request(`http://localhost/api/recordings?topicId=${topic.id}&durationSeconds=60`, {
         method: "POST",
         headers: { "Content-Type": "audio/webm" },
-        body: "audio-bytes",
+        body: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81]),
       }),
     );
     expect(uploadRes.status).toBe(201);

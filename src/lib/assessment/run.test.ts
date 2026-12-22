@@ -429,7 +429,7 @@ describe("runAssessment", () => {
 
   it("marks the assessment failed when the recording's file is missing", async () => {
     const fetch = deepgramReplies(success());
-    await temp.storage().deletePrefix("");
+    await temp.storage().deletePrefix(userId);
 
     await runAssessment(recordingId, claim, keys);
 

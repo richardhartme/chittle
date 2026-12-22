@@ -17,7 +17,14 @@ const topic = { id: "6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f", text: "Describe your
 
 // ---- Fakes for the browser APIs the component depends on ------------------------------------
 
-const track = { stop: vi.fn() };
+const track = {
+  stop: vi.fn(() => {
+    // Real browsers end active MediaRecorders (firing ondataavailable/onstop) when their tracks stop.
+    for (const recorder of FakeMediaRecorder.instances) {
+      if (recorder.state === "recording") recorder.stop();
+    }
+  }),
+};
 const fakeStream = (id = "stream") => ({ id, getTracks: () => [track] });
 const getUserMedia = vi.fn();
 
@@ -30,6 +37,7 @@ class FakeMediaRecorder {
   mimeType: string;
   ondataavailable: ((event: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
   start = vi.fn<(timeslice?: number) => void>(() => {
     this.state = "recording";
   });
@@ -38,6 +46,11 @@ class FakeMediaRecorder {
     this.ondataavailable?.({ data: new Blob(["chunk"], { type: this.mimeType }) });
     this.onstop?.();
   });
+
+  emitError() {
+    this.state = "inactive";
+    this.onerror?.(new Event("error"));
+  }
 
   constructor(
     public stream: unknown,
@@ -92,7 +105,7 @@ const uploadQuery = (index = 0) => Object.fromEntries(new URL(toUrl(uploadCalls(
 
 beforeEach(() => {
   push.mockReset();
-  track.stop.mockReset();
+  track.stop.mockClear();
   getUserMedia.mockReset().mockImplementation(() => Promise.resolve(fakeStream()));
   FakeMediaRecorder.instances = [];
   FakeAudioContext.instances = [];
@@ -422,6 +435,25 @@ describe("saving", () => {
     await user.click(startButton());
     expect(FakeMediaRecorder.instances[0].options?.mimeType).toBeUndefined();
   });
+
+  it("recovers from a MediaRecorder error without uploading and lets the speaker start again", async () => {
+    const user = await renderReady();
+    await user.click(startButton());
+    expect(stopButton()).toBeInTheDocument();
+
+    act(() => FakeMediaRecorder.instances[0].emitError());
+
+    expect(screen.getByText(/Recording stopped unexpectedly/i)).toBeInTheDocument();
+    expect(startButton()).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Stop and save" })).not.toBeInTheDocument();
+    expect(uploadCalls()).toHaveLength(0);
+    expect(push).not.toHaveBeenCalled();
+
+    await user.click(startButton());
+    expect(screen.queryByText(/Recording stopped unexpectedly/i)).not.toBeInTheDocument();
+    await user.click(stopButton());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/library/rec-9"));
+  });
 });
 
 describe("cleanup", () => {
@@ -483,6 +515,85 @@ describe("cleanup", () => {
     rerender(page("visible"));
 
     await waitFor(() => expect(FakeAudioContext.instances).toHaveLength(2));
+  });
+
+  it("cancels capture on unmount while recording without uploading, redirecting, or leaking srcObject", async () => {
+    const user = userEvent.setup();
+    const { container, unmount } = render(<RecordSession topic={topic} speakSeconds={60} mode="video" />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    const video = container.querySelector("video")!;
+    await waitFor(() => expect(video.srcObject).not.toBeNull());
+
+    await user.click(startButton());
+    expect(FakeMediaRecorder.instances[0].state).toBe("recording");
+
+    unmount();
+
+    expect(track.stop).toHaveBeenCalled();
+    expect(video.srcObject).toBeNull();
+    expect(uploadCalls()).toHaveLength(0);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("cancels capture when hidden via Activity while recording and resets to ready on return", async () => {
+    const streams = [fakeStream("first"), fakeStream("second")];
+    getUserMedia.mockImplementation(() => Promise.resolve(streams.shift()));
+    const user = userEvent.setup();
+
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <RecordSession topic={topic} speakSeconds={60} mode="video" />
+      </Activity>
+    );
+    const { container, rerender } = render(page("visible"));
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    const video = container.querySelector("video")!;
+    await waitFor(() => expect((video.srcObject as unknown as { id: string } | null)?.id).toBe("first"));
+
+    await user.click(startButton());
+    expect(stopButton()).toBeInTheDocument();
+
+    rerender(page("hidden"));
+
+    expect(track.stop).toHaveBeenCalled();
+    expect(video.srcObject).toBeNull();
+    expect(uploadCalls()).toHaveLength(0);
+    expect(push).not.toHaveBeenCalled();
+
+    rerender(page("visible"));
+
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    await waitFor(() => expect((video.srcObject as unknown as { id: string } | null)?.id).toBe("second"));
+    expect(screen.queryByRole("button", { name: "Stop and save" })).not.toBeInTheDocument();
+  });
+
+  it("aborts an in-flight upload on unmount and never redirects if it resolves late", async () => {
+    let finish!: (res: Response) => void;
+    let capturedSignal: AbortSignal | null | undefined;
+    uploadHandler = (_url, init) => {
+      capturedSignal = init?.signal;
+      return new Promise<Response>((resolve) => (finish = resolve));
+    };
+
+    const user = userEvent.setup();
+    const { unmount } = render(<RecordSession topic={topic} speakSeconds={60} mode="video" />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    await user.click(startButton());
+    await user.click(stopButton());
+
+    await screen.findByText("Saving your recording…");
+    expect(capturedSignal).toBeInstanceOf(AbortSignal);
+    expect(capturedSignal?.aborted).toBe(false);
+
+    unmount();
+
+    expect(capturedSignal?.aborted).toBe(true);
+
+    // Even if the response resolves concurrently with abort, it must not redirect.
+    finish(json({ id: "rec-late" }, 201));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(push).not.toHaveBeenCalled();
   });
 });
 

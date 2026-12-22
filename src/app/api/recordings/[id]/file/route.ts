@@ -4,13 +4,26 @@ import { z } from "zod";
 import { db } from "@/db";
 import { recordings } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getStorage } from "@/lib/storage";
+import { type ByteRange, getStorage } from "@/lib/storage";
 
-/** Parses a single `bytes=start-[end]` range. Returns null if absent or unsupported (e.g. suffix ranges). */
-function parseRange(header: string | null): { start: number; end?: number } | null {
+type ParsedRange = { kind: "none" } | { kind: "range"; range: ByteRange } | { kind: "unsatisfiable" };
+
+/** Parses a single `bytes=start-[end]` or suffix `bytes=-N` range. */
+function parseRange(header: string | null): ParsedRange {
   const match = header?.match(/^bytes=(\d*)-(\d*)$/);
-  if (!match || !match[1]) return null;
-  return { start: Number(match[1]), end: match[2] ? Number(match[2]) : undefined };
+  if (!match || (!match[1] && !match[2])) return { kind: "none" };
+
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return { kind: "unsatisfiable" };
+    return { kind: "range", range: { suffix } };
+  }
+
+  const start = Number(match[1]);
+  const end = match[2] ? Number(match[2]) : undefined;
+  if (!Number.isSafeInteger(start)) return { kind: "unsatisfiable" };
+  if (end !== undefined && (!Number.isSafeInteger(end) || start > end)) return { kind: "unsatisfiable" };
+  return { kind: "range", range: { start, end } };
 }
 
 export async function GET(request: Request, ctx: RouteContext<"/api/recordings/[id]/file">) {
@@ -22,20 +35,32 @@ export async function GET(request: Request, ctx: RouteContext<"/api/recordings/[
 
   // Scoped to the owner, so another user's recording is indistinguishable from a missing one.
   const [recording] = await db
-    .select()
+    .select({
+      storageKey: recordings.storageKey,
+      mimeType: recordings.mimeType,
+      sizeBytes: recordings.sizeBytes,
+    })
     .from(recordings)
     .where(and(eq(recordings.id, id), eq(recordings.userId, user.id)));
   if (!recording) return new Response("Not found", { status: 404 });
 
-  const range = parseRange(request.headers.get("range"));
+  const parsedRange = parseRange(request.headers.get("range"));
   const headers = new Headers({
     "Content-Type": recording.mimeType,
     "Accept-Ranges": "bytes",
     "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
   });
 
+  if (parsedRange.kind === "unsatisfiable") {
+    headers.set("Content-Range", `bytes */${recording.sizeBytes}`);
+    return new Response(null, { status: 416, headers });
+  }
+
+  const range = parsedRange.kind === "range" ? parsedRange.range : undefined;
+
   try {
-    const object = await getStorage().get(recording.storageKey, range ?? undefined);
+    const object = await getStorage().get(recording.storageKey, range);
     headers.set("Content-Length", String(object.end - object.start + 1));
     if (!range) return new Response(object.stream, { headers });
 
@@ -43,6 +68,9 @@ export async function GET(request: Request, ctx: RouteContext<"/api/recordings/[
     return new Response(object.stream, { status: 206, headers });
   } catch (err) {
     if (err instanceof RangeError) {
+      if (!range) {
+        return new Response("Not found", { status: 404, headers: { "X-Content-Type-Options": "nosniff" } });
+      }
       headers.set("Content-Range", `bytes */${recording.sizeBytes}`);
       return new Response(null, { status: 416, headers });
     }

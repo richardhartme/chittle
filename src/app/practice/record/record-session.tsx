@@ -46,6 +46,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
   const [devices, setDevices] = useState<Devices>("pending");
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [recordError, setRecordError] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState(0);
   const [deviceAttempt, setDeviceAttempt] = useState(0);
 
@@ -61,16 +62,22 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const isActiveRef = useRef(false);
   const startedAtRef = useRef(0);
   const finishedRef = useRef<{ blob: Blob; durationSeconds: number } | null>(null);
 
   // Open the devices this mode needs: camera and microphone for video, the microphone alone for audio.
   useEffect(() => {
     let cancelled = false;
+    isActiveRef.current = true;
 
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       queueMicrotask(() => !cancelled && setDevices("unavailable"));
-      return;
+      return () => {
+        cancelled = true;
+        isActiveRef.current = false;
+      };
     }
 
     navigator.mediaDevices
@@ -85,22 +92,48 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
 
     return () => {
       cancelled = true;
+      isActiveRef.current = false;
+
+      uploadAbortRef.current?.abort();
+      uploadAbortRef.current = null;
+
+      const recorder = recorderRef.current;
+      if (recorder) {
+        recorder.ondataavailable = null;
+        recorder.onstop = null;
+        recorder.onerror = null;
+        if (recorder.state !== "inactive") recorder.stop();
+        recorderRef.current = null;
+      }
+
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       setStream(null);
       // With cacheComponents, navigating away hides the page rather than unmounting it, so state survives
-      // while this cleanup runs. Reset it so the stream is re-attached when the page returns.
+      // while this cleanup runs. Reset it so the stream is re-attached and recording state is clean on return.
       setDevices("pending");
+      setPhase("ready");
+      setUploadError(null);
+      setRecordError(null);
     };
   }, [mode, deviceAttempt]);
 
-  // Attach the stream once the <video> exists.
+  // Attach the stream once the <video> exists, and detach it when the stream clears or the view hides.
   useEffect(() => {
-    if (hydrated && devices === "ready" && videoRef.current) videoRef.current.srcObject = streamRef.current;
-  }, [hydrated, devices]);
+    const video = videoRef.current;
+    if (!hydrated || !video) return;
+    video.srcObject = stream;
+    return () => {
+      video.srcObject = null;
+    };
+  }, [hydrated, stream]);
 
   const upload = useCallback(
     async (blob: Blob, durationSeconds: number) => {
+      uploadAbortRef.current?.abort();
+      const controller = new AbortController();
+      uploadAbortRef.current = controller;
+
       setPhase("uploading");
       setUploadError(null);
       try {
@@ -111,29 +144,56 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
           method: "POST",
           headers: { "Content-Type": blob.type || `${mode}/webm` },
           body: blob,
+          signal: controller.signal,
         });
+        if (controller.signal.aborted || !isActiveRef.current) return;
         const data = await res.json().catch(() => ({}));
+        if (controller.signal.aborted || !isActiveRef.current) return;
         if (!res.ok) throw new Error(data.error ?? "The upload failed.");
         router.push(`/library/${data.id}`);
       } catch (err) {
+        if (controller.signal.aborted || !isActiveRef.current) return;
         setUploadError(err instanceof Error ? err.message : "The upload failed.");
+      } finally {
+        if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
       }
     },
     [router, topic.id, story, mode, targetRole],
   );
 
+  const deviceNames = mode === "video" ? "camera and microphone" : "microphone";
+
   function startRecording() {
     const stream = streamRef.current;
     if (!stream) return;
 
+    setRecordError(null);
     const chunks: Blob[] = [];
     const recorder = new MediaRecorder(stream, { mimeType: pickMimeType(mode) });
     recorder.ondataavailable = (event) => event.data.size > 0 && chunks.push(event.data);
     recorder.onstop = () => {
+      if (recorderRef.current === recorder) recorderRef.current = null;
+      if (!isActiveRef.current) return;
       const blob = new Blob(chunks, { type: recorder.mimeType });
       const durationSeconds = Math.round((Date.now() - startedAtRef.current) / 1000);
       finishedRef.current = { blob, durationSeconds };
       void upload(blob, durationSeconds);
+    };
+    recorder.onerror = () => {
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      recorder.onerror = null;
+      if (recorder.state !== "inactive") {
+        try {
+          recorder.stop();
+        } catch {
+          // Ignore stop errors when the recorder has already failed.
+        }
+      }
+      if (recorderRef.current === recorder) recorderRef.current = null;
+      if (!isActiveRef.current) return;
+      setPhase("ready");
+      setRecordError(`Recording stopped unexpectedly. Check your ${deviceNames} and try again.`);
     };
 
     recorderRef.current = recorder;
@@ -147,8 +207,6 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
   function stopRecording() {
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }
-
-  const deviceNames = mode === "video" ? "camera and microphone" : "microphone";
 
   return (
     <div className="stack">
@@ -185,6 +243,8 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
         )}
 
         {phase === "recording" && <SpeakingTimer startedAt={startedAt} speakSeconds={speakSeconds} />}
+
+        {phase === "ready" && recordError && <p className="error">{recordError}</p>}
 
         {phase === "ready" && (
           <div className="row">

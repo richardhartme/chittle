@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { env } from "./env";
+import { env, MAX_RECORDING_BYTES } from "./env";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -88,5 +88,23 @@ describe("env", () => {
     expect(env.isProduction).toBe(true);
     vi.stubEnv("NODE_ENV", "development");
     expect(env.isProduction).toBe(false);
+  });
+
+  describe("maxRecordingBytes", () => {
+    it("defaults to MAX_RECORDING_BYTES when unset or invalid", () => {
+      vi.stubEnv("MAX_RECORDING_BYTES", "");
+      expect(env.maxRecordingBytes).toBe(MAX_RECORDING_BYTES);
+      vi.stubEnv("MAX_RECORDING_BYTES", "not-a-number");
+      expect(env.maxRecordingBytes).toBe(MAX_RECORDING_BYTES);
+      vi.stubEnv("MAX_RECORDING_BYTES", "0");
+      expect(env.maxRecordingBytes).toBe(MAX_RECORDING_BYTES);
+    });
+
+    it("uses a configured positive byte limit and caps it to PostgreSQL int32 max", () => {
+      vi.stubEnv("MAX_RECORDING_BYTES", "1048576");
+      expect(env.maxRecordingBytes).toBe(1_048_576);
+      vi.stubEnv("MAX_RECORDING_BYTES", "9999999999");
+      expect(env.maxRecordingBytes).toBe(2_147_483_647);
+    });
   });
 });
