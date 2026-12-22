@@ -730,6 +730,197 @@ video {
   transition: width 0.1s linear;
 }
 
+/* Virtual Interviewer stage on the Record screen */
+
+.record-media-controls {
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+}
+
+.interviewer-toggle,
+.interviewer-switch {
+  padding: 0.35rem 0.85rem;
+  font-size: 0.92rem;
+  border-color: var(--field);
+}
+
+.interviewer-toggle:hover,
+.interviewer-switch:hover {
+  border-color: var(--line);
+}
+
+.interviewer-toggle[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--pop-lilac);
+  color: var(--pop-ink);
+}
+
+.interviewer-toggle[aria-pressed="true"]:hover {
+  background: var(--pop-lilac);
+  color: var(--pop-ink);
+}
+
+.video-stage[hidden],
+.interviewer-stage[hidden],
+.interviewer-pip-video[hidden] {
+  display: none;
+}
+
+.interviewer-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 30rem;
+  background: var(--well);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.interviewer-figure {
+  width: clamp(8.5rem, 26%, 13.5rem);
+  padding-bottom: 1.5rem;
+}
+
+.interviewer-label {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  z-index: 2;
+  max-width: calc(100% - 14rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.25rem 0.6rem;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.interviewer-pip {
+  position: absolute;
+  bottom: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  width: clamp(7.5rem, 24%, 12.5rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.interviewer-pip[data-self-view-hidden="true"] {
+  width: auto;
+}
+
+.interviewer-pip-video {
+  width: 100%;
+  max-height: none;
+  border-radius: var(--radius-sm);
+  display: block;
+  object-fit: cover;
+}
+
+.interviewer-pip-toggle {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  border-radius: 4px;
+}
+
+.interviewer-corner-meter {
+  position: absolute;
+  bottom: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+}
+
+.interviewer-meter {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.6rem;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.interviewer-meter-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.level-meter-compact {
+  width: 4.5rem;
+  height: 0.6rem;
+  border-width: 1.5px;
+}
+
+@media (max-width: 720px) {
+  .interviewer-pip {
+    width: clamp(6.5rem, 26%, 9.5rem);
+  }
+
+  .interviewer-label {
+    max-width: calc(100% - 11rem);
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .record-media-card {
+    padding: 1rem;
+  }
+
+  .interviewer-figure {
+    width: clamp(6.5rem, 30%, 9rem);
+    padding-bottom: 1.25rem;
+  }
+
+  .interviewer-label {
+    bottom: 0.5rem;
+    left: 0.5rem;
+    max-width: calc(100% - 9rem);
+    padding: 0.2rem 0.45rem;
+    font-size: 0.76rem;
+  }
+
+  .interviewer-pip {
+    bottom: 0.5rem;
+    right: 0.5rem;
+    width: clamp(5.5rem, 28%, 7.5rem);
+    gap: 0.25rem;
+  }
+
+  .interviewer-pip-toggle {
+    padding: 0.15rem 0.4rem;
+    font-size: 0.72rem;
+  }
+
+  .interviewer-corner-meter {
+    bottom: 0.5rem;
+    right: 0.5rem;
+  }
+
+  .interviewer-meter {
+    padding: 0.2rem 0.45rem;
+    gap: 0.35rem;
+  }
+
+  .level-meter-compact {
+    width: 3.5rem;
+  }
+}
+
 /* The audio recording's player: the app's own controls round a hidden <audio>. */
 .audio-player {
   display: flex;
