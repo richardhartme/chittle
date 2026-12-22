@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /** A live input level for the microphone, so a muted or wrong input shows up before recording. */
-export function LevelMeter({ stream }: { stream: MediaStream }) {
+export function LevelMeter({ stream, compact = false }: { stream: MediaStream; compact?: boolean }) {
   const [level, setLevel] = useState(0);
 
   useEffect(() => {
@@ -35,19 +35,34 @@ export function LevelMeter({ stream }: { stream: MediaStream }) {
     };
   }, [stream]);
 
+  const meter = (
+    <div
+      className={compact ? "level-meter level-meter-compact" : "level-meter"}
+      role="meter"
+      aria-label="Microphone level"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={level}
+    >
+      <div className="level-meter-fill" style={{ width: `${level}%` }} />
+    </div>
+  );
+
+  if (compact) {
+    return (
+      <div className="interviewer-meter">
+        <span className="interviewer-meter-label" aria-hidden="true">
+          Mic
+        </span>
+        {meter}
+      </div>
+    );
+  }
+
   return (
     <div className="stack">
       <p className="muted">Microphone ready. Say something to check the level.</p>
-      <div
-        className="level-meter"
-        role="meter"
-        aria-label="Microphone level"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={level}
-      >
-        <div className="level-meter-fill" style={{ width: `${level}%` }} />
-      </div>
+      {meter}
     </div>
   );
 }

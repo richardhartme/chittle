@@ -15,9 +15,12 @@ import {
   type TopicSummary,
 } from "@/lib/practice";
 
+import { readStoredInterviewer, storeInterviewer, subscribeToStorage } from "../preferences";
+
 import { LevelMeter } from "./level-meter";
 import { SpeakingTimer } from "./speaking-timer";
 import { StoryCueCardPanel } from "./story-cue-card-panel";
+import { INTERVIEWERS, pickRandomInterviewerIndex, VirtualInterviewerBackdrop } from "./virtual-interviewer-stage";
 
 type Phase = "ready" | "recording" | "uploading";
 type Devices = "pending" | "ready" | "unavailable";
@@ -51,6 +54,12 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
   const [recordError, setRecordError] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState(0);
   const [deviceAttempt, setDeviceAttempt] = useState(0);
+  const [chosenInterviewer, setChosenInterviewer] = useState<boolean | null>(interviewer ?? null);
+  const storedInterviewer = useSyncExternalStore(subscribeToStorage, readStoredInterviewer, () => null);
+  const resolvedInterviewer = chosenInterviewer ?? storedInterviewer;
+  const interviewerEnabled = resolvedInterviewer ?? false;
+  const [interviewerIndex, setInterviewerIndex] = useState(pickRandomInterviewerIndex);
+  const [selfViewHidden, setSelfViewHidden] = useState(false);
 
   // False during SSR and hydration, true afterwards. The <video> is only rendered once hydrated so
   // browser extensions that inject markup around videos (e.g. Video Speed Controller) can't cause a
@@ -215,13 +224,77 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
     setDeviceAttempt((n) => n + 1);
   }
 
+  function toggleInterviewer() {
+    const next = !interviewerEnabled;
+    setChosenInterviewer(next);
+    storeInterviewer(next);
+  }
+
+  function switchInterviewer() {
+    setInterviewerIndex((index) => (index + 1) % INTERVIEWERS.length);
+  }
+
+  const showStage = devices === "ready" && interviewerEnabled;
+  const persona = INTERVIEWERS[interviewerIndex];
+
   return (
     <div className="stack">
-      <div className="card stack">
-        {mode === "video" && hydrated && (
-          <video ref={videoRef} className="preview" autoPlay muted playsInline hidden={devices !== "ready"} />
+      <div className="card stack record-media-card">
+        {devices === "ready" && phase !== "uploading" && (
+          <div className="row record-media-controls">
+            <button
+              type="button"
+              className="interviewer-toggle"
+              aria-pressed={interviewerEnabled}
+              onClick={toggleInterviewer}
+            >
+              Virtual Interviewer
+            </button>
+            {interviewerEnabled && phase === "ready" && (
+              <button type="button" className="interviewer-switch" onClick={switchInterviewer}>
+                Switch interviewer
+              </button>
+            )}
+          </div>
         )}
-        {mode === "audio" && devices === "ready" && stream && <LevelMeter stream={stream} />}
+        {mode === "video" && (
+          <div className={showStage ? "interviewer-stage" : "video-stage"} hidden={devices !== "ready"}>
+            {showStage && <VirtualInterviewerBackdrop persona={persona} company={targetRole?.company} />}
+            <div
+              className={showStage ? "interviewer-pip" : "video-stage-frame"}
+              data-self-view-hidden={showStage && selfViewHidden ? "true" : undefined}
+            >
+              {hydrated && (
+                <video
+                  ref={videoRef}
+                  className={showStage ? "preview interviewer-pip-video" : "preview"}
+                  autoPlay
+                  muted
+                  playsInline
+                  hidden={devices !== "ready" || (showStage && selfViewHidden)}
+                />
+              )}
+              {showStage && (
+                <button
+                  type="button"
+                  className="interviewer-pip-toggle"
+                  aria-pressed={selfViewHidden}
+                  onClick={() => setSelfViewHidden((hidden) => !hidden)}
+                >
+                  {selfViewHidden ? "Show self-view" : "Hide self-view"}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        {mode === "audio" && devices === "ready" && stream && (
+          <div className={showStage ? "interviewer-stage" : undefined}>
+            {showStage && <VirtualInterviewerBackdrop persona={persona} company={targetRole?.company} />}
+            <div className={showStage ? "interviewer-corner-meter" : undefined}>
+              <LevelMeter stream={stream} compact={showStage} />
+            </div>
+          </div>
+        )}
         {devices === "pending" && <p className="muted">Waiting for {deviceNames} access…</p>}
         {devices === "unavailable" && (
           <div className="stack">
@@ -265,7 +338,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
                 mode,
                 ...(story ? { storyId: story.id } : {}),
                 targetRoleId: targetRole?.id,
-                ...(interviewer !== undefined ? { interviewer } : {}),
+                ...(resolvedInterviewer !== null ? { interviewer: resolvedInterviewer } : {}),
               })}
             >
               Change setup

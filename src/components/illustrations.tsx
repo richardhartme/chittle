@@ -23,7 +23,7 @@ type BubbleProps = {
   /** The bubble's colour, as a CSS value. */
   fill: string;
   /** Which way the eyes look. */
-  look?: "left" | "right";
+  look?: "left" | "right" | "center";
   /** Puts the tail at the bottom right. */
   flip?: boolean;
   glasses?: boolean;
@@ -34,7 +34,7 @@ type BubbleProps = {
 
 /** One of the interview panel: Chittle's speech bubble with a face. */
 export function Bubble({ shape, mouth, fill, look = "right", flip, glasses, raisedBrow, outline = 3 }: BubbleProps) {
-  const gaze = look === "right" ? 3 : -3;
+  const gaze = look === "center" ? 0 : look === "right" ? 3 : -3;
   return (
     <svg className="bubble" viewBox="0 0 120 120" aria-hidden="true">
       <path
