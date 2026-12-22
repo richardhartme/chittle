@@ -5,12 +5,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   DEFAULT_SPEAK_SECONDS,
-  isMode,
   type Mode,
-  readStoredInterviewer,
   type SpeakSeconds,
   setupHref,
-  storeInterviewer,
   type StorySummary,
   targetRoleLabel,
   type TargetRoleSummary,
@@ -18,6 +15,7 @@ import {
 } from "@/lib/practice";
 
 import { CustomTopicWriter } from "./custom-topic-writer";
+import { readStoredInterviewer, readStoredMode, storeInterviewer, storeMode, subscribeToStorage } from "./preferences";
 import { RecordingOptions } from "./recording-options";
 
 /** A setup to start from, e.g. when coming back from the record page. Every field is optional. */
@@ -37,32 +35,6 @@ type Props = {
   targetRoles?: TargetRoleSummary[];
   initial?: InitialSetup;
 };
-
-const MODE_KEY = "chittle:practice-mode";
-
-// The last mode chosen in this browser. Storage can be unavailable (private windows, blocked site
-// data), so every access is guarded and the form falls back to video.
-function readStoredMode(): Mode | null {
-  try {
-    const value = localStorage.getItem(MODE_KEY);
-    return isMode(value) ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function storeMode(mode: Mode) {
-  try {
-    localStorage.setItem(MODE_KEY, mode);
-  } catch {
-    // Not remembered; the choice still applies to this session.
-  }
-}
-
-function subscribeToStorage(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  return () => window.removeEventListener("storage", onChange);
-}
 
 export function SetupForm({ categories, stories = [], targetRoles = [], initial = {} }: Props) {
   const router = useRouter();

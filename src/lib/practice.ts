@@ -69,27 +69,16 @@ export function isMode(value: unknown): value is Mode {
   return value === "video" || value === "audio";
 }
 
-export const VIRTUAL_INTERVIEWER_KEY = "chittle:virtual-interviewer";
-
-/** The last Virtual Interviewer choice remembered in this browser, or null when unset/unavailable. */
-export function readStoredInterviewer(): boolean | null {
-  try {
-    const value = localStorage.getItem(VIRTUAL_INTERVIEWER_KEY);
-    if (value === "1") return true;
-    if (value === "0") return false;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-/** Remembers the speaker's Virtual Interviewer choice in this browser, ignoring storage errors. */
-export function storeInterviewer(enabled: boolean) {
-  try {
-    localStorage.setItem(VIRTUAL_INTERVIEWER_KEY, enabled ? "1" : "0");
-  } catch {
-    // Not remembered; the choice still applies to this session.
-  }
+/** A stable React key for a practice setup, so changing URL parameters remounts the form or session. */
+export function setupKey(setup: Partial<PracticeSetup>): string {
+  return [
+    setup.topicId ?? "",
+    setup.speakSeconds === undefined ? "" : String(setup.speakSeconds),
+    setup.mode ?? "",
+    setup.storyId ?? "",
+    setup.targetRoleId ?? "",
+    setup.interviewer === undefined ? "" : String(setup.interviewer),
+  ].join("|");
 }
 
 /**

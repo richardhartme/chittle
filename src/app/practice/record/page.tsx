@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { requireUser } from "@/lib/auth/session";
-import { DEFAULT_SPEAK_SECONDS, parseSetup } from "@/lib/practice";
+import { DEFAULT_SPEAK_SECONDS, parseSetup, setupKey } from "@/lib/practice";
 import { getTargetRole } from "@/lib/roles";
 import { getStory } from "@/lib/stories";
 import { findTopic } from "@/lib/topics/next-topic";
@@ -54,7 +54,14 @@ async function Record({ searchParams }: Pick<PageProps<"/practice/record">, "sea
       <h1>Record</h1>
       {/* Keyed so a different setup starts a fresh session rather than reusing a hidden one. */}
       <RecordSession
-        key={`${topic.id}-${speakSeconds}-${mode}-${story?.id ?? ""}-${targetRole?.id ?? ""}-${interviewer ?? ""}`}
+        key={setupKey({
+          topicId: topic.id,
+          speakSeconds,
+          mode,
+          storyId: story?.id,
+          targetRoleId: targetRole?.id,
+          interviewer,
+        })}
         topic={topic}
         story={story}
         speakSeconds={speakSeconds}

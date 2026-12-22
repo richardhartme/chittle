@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSetup, practiceAgainHref, recordingMode, setupHref, sortCategories, targetRoleLabel } from "./practice";
+import {
+  parseSetup,
+  practiceAgainHref,
+  recordingMode,
+  setupHref,
+  setupKey,
+  sortCategories,
+  targetRoleLabel,
+} from "./practice";
 
 const topicId = "6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f";
 const storyId = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
@@ -118,6 +126,26 @@ describe("setupHref", () => {
     expect(setupHref("/practice/record", { ...setup, interviewer: undefined })).toBe(
       `/practice/record?topic=${topicId}&speak=300&mode=audio`,
     );
+  });
+});
+
+describe("setupKey", () => {
+  it("produces distinct keys when any setup field changes", () => {
+    const base = {
+      topicId,
+      speakSeconds: 120,
+      mode: "video" as const,
+      storyId,
+      targetRoleId: roleId,
+      interviewer: false,
+    };
+
+    expect(setupKey(base)).toBe(setupKey({ ...base }));
+    expect(setupKey({ ...base, speakSeconds: null })).not.toBe(setupKey({ ...base, speakSeconds: undefined }));
+    expect(setupKey({ ...base, interviewer: true })).not.toBe(setupKey(base));
+    expect(setupKey({ ...base, interviewer: undefined })).not.toBe(setupKey(base));
+    expect(setupKey({ ...base, storyId: undefined })).not.toBe(setupKey(base));
+    expect(setupKey({ ...base, targetRoleId: undefined })).not.toBe(setupKey(base));
   });
 });
 
