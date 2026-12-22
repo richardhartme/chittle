@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { RoleBrief } from "@/lib/roles/types";
-import type { CoverageStory } from "@/lib/stories/coverage";
+import { buildCompetencyCoverage, type CoverageStory } from "@/lib/stories/coverage";
 
 import { CoverageMatrix, type CoverageRole } from "./coverage-matrix";
 
@@ -163,5 +163,39 @@ describe("CoverageMatrix", () => {
     const ownershipRow = screen.getByRole("region", { name: "Ownership & Accountability" });
     expect(within(ownershipRow).getByText("2 takes · Best 840/1000")).toBeInTheDocument();
     expect(within(ownershipRow).getByText("1 take")).toBeInTheDocument();
+  });
+
+  it("resets selected role state when re-keyed on soft navigation and uses initialMatrix until changed", async () => {
+    const user = userEvent.setup();
+    const initialMatrix = buildCompetencyCoverage(stories, staffBrief);
+    const { rerender } = render(
+      <CoverageMatrix
+        key={ROLE_A_ID}
+        stories={stories}
+        targetRoles={roles}
+        initialRoleId={ROLE_A_ID}
+        initialMatrix={initialMatrix}
+      />,
+    );
+
+    expect(screen.getByLabelText("Filter by Target Role")).toHaveValue(ROLE_A_ID);
+    expect(screen.getByText("Owns multi-quarter outcomes end to end.")).toBeInTheDocument();
+
+    rerender(
+      <CoverageMatrix
+        key={ROLE_B_ID}
+        stories={stories}
+        targetRoles={roles}
+        initialRoleId={ROLE_B_ID}
+        initialMatrix={buildCompetencyCoverage(stories, null)}
+      />,
+    );
+
+    expect(screen.getByLabelText("Filter by Target Role")).toHaveValue(ROLE_B_ID);
+    expect(screen.getByText(/doesn't have a Role Brief yet/i)).toBeInTheDocument();
+
+    // Switching back interactively still recomputes coverage for the newly chosen role.
+    await user.selectOptions(screen.getByLabelText("Filter by Target Role"), ROLE_A_ID);
+    expect(screen.getByText("Owns multi-quarter outcomes end to end.")).toBeInTheDocument();
   });
 });

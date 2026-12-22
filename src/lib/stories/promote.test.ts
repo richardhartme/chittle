@@ -107,6 +107,26 @@ describe("buildStoryDraftFromRecording", () => {
     expect(draft.result).toBe("");
     expect(draft.competencies).toEqual(["ambiguity"]);
   });
+
+  it("falls back to transcript when idealVersion contains only blank strings", () => {
+    const draft = buildStoryDraftFromRecording({
+      topic: "Describe a time you recovered from an outage.",
+      idealVersion: [
+        { step: "Situation", text: "   " },
+        { step: "Task", text: "" },
+        { step: "Action", text: "\n\t" },
+        { step: "Result", text: "  " },
+      ],
+      transcript:
+        "Checkout went down during morning traffic. I led the incident response to restore service. I reverted the broken cache rollout and added circuit breakers. Availability recovered to 99.99% within ten minutes.",
+      targetRoleCompetencies: [],
+    });
+
+    expect(draft.situation).toContain("Checkout went down");
+    expect(draft.task).toContain("led the incident response");
+    expect(draft.action).toContain("reverted the broken cache rollout");
+    expect(draft.result).toContain("Availability recovered");
+  });
 });
 
 describe("prepareStoryDraft", () => {
@@ -270,5 +290,45 @@ describe("promoteRecordingToStory", () => {
     const allStories = await db.select().from(stories).where(eq(stories.userId, user.id));
     expect(allStories).toHaveLength(1);
     expect(allStories[0].id).toBe(existing.id);
+  });
+
+  it("serialises concurrent promotions so only one succeeds and no orphan stories are left behind", async () => {
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a time you owned an incident.");
+    const rec = await createRecording(user.id, topic.id);
+
+    const outcomes = await Promise.all([
+      promoteRecordingToStory(user.id, rec.id, {
+        title: "First promotion",
+        situation: "",
+        task: "",
+        action: "",
+        result: "",
+        competencies: ["ownership"],
+        readiness: "draft",
+      }),
+      promoteRecordingToStory(user.id, rec.id, {
+        title: "Second promotion",
+        situation: "",
+        task: "",
+        action: "",
+        result: "",
+        competencies: ["ownership"],
+        readiness: "draft",
+      }),
+    ]);
+
+    const succeeded = outcomes.filter((o) => o.ok);
+    const rejected = outcomes.filter((o) => !o.ok);
+    expect(succeeded).toHaveLength(1);
+    expect(rejected).toEqual([{ ok: false, reason: "already_linked" }]);
+
+    const allStories = await db.select().from(stories).where(eq(stories.userId, user.id));
+    expect(allStories).toHaveLength(1);
+    expect(allStories[0].id).toBe(succeeded[0].story.id);
+
+    const [linkedRec] = await db.select().from(recordings).where(eq(recordings.id, rec.id));
+    expect(linkedRec.storyId).toBe(succeeded[0].story.id);
   });
 });

@@ -158,6 +158,54 @@ describe("buildCompetencyCoverage", () => {
     expect(matrix.coveredCount).toBe(1);
     expect(matrix.gapCount).toBe(9);
   });
+
+  it("deduplicates repeated competencyId entries in a Role Brief", () => {
+    const brief: RoleBrief = {
+      seniorityLevel: "Staff",
+      competencies: [
+        { competencyId: "ownership", barNote: "First ownership bar note." },
+        { competencyId: "conflict", barNote: "Conflict bar note." },
+        { competencyId: "ownership", barNote: "Duplicate ownership bar note." },
+      ],
+    };
+    const stories: CoverageStory[] = [
+      makeStory({ id: "s1", title: "Owned outage", competencies: ["ownership"], readiness: "ready" }),
+    ];
+
+    const matrix = buildCompetencyCoverage(stories, brief);
+
+    expect(matrix.hasRoleBrief).toBe(true);
+    expect(matrix.totalCount).toBe(2);
+    expect(matrix.coveredCount).toBe(1);
+    expect(matrix.gapCount).toBe(1);
+    expect(matrix.rows.map((r) => ({ id: r.competency.id, barNote: r.barNote }))).toEqual([
+      { id: "ownership", barNote: "First ownership bar note." },
+      { id: "conflict", barNote: "Conflict bar note." },
+    ]);
+  });
+
+  it("treats a Role Brief with only invalid competency IDs as having no usable Role Brief", () => {
+    const brief = {
+      seniorityLevel: "Staff",
+      competencies: [
+        { competencyId: "not_a_real_competency", barNote: "Ignored" },
+        { competencyId: "also_unknown", barNote: "Ignored" },
+      ],
+    } as unknown as RoleBrief;
+    const stories: CoverageStory[] = [
+      makeStory({ id: "s1", title: "Owned outage", competencies: ["ownership"], readiness: "ready" }),
+    ];
+
+    const matrix = buildCompetencyCoverage(stories, brief);
+
+    expect(matrix).toEqual({
+      rows: [],
+      coveredCount: 0,
+      gapCount: 0,
+      totalCount: 0,
+      hasRoleBrief: false,
+    });
+  });
 });
 
 describe("coverage action hrefs", () => {

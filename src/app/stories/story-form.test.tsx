@@ -92,4 +92,45 @@ describe("StoryForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Choose competencies from the list.");
     expect(screen.getByLabelText("Title")).toHaveValue("My story");
   });
+
+  it("hides the Saved confirmation while a subsequent save is pending", async () => {
+    let resolveSecondSave: (value: { saved: boolean }) => void = () => {};
+    vi.mocked(updateStoryAction)
+      .mockResolvedValueOnce({ saved: true })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecondSave = resolve;
+          }),
+      );
+
+    const user = userEvent.setup();
+    const story: Story = {
+      id: "11111111-1111-4111-8111-111111111111",
+      userId: "22222222-2222-4222-8222-222222222222",
+      title: "Original story",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+      createdAt: new Date("2026-01-01T00:00:00Z"),
+      updatedAt: new Date("2026-01-02T00:00:00Z"),
+    };
+
+    render(<StoryForm mode="edit" story={story} />);
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Title"), " v2");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(screen.queryByText("Saved.")).not.toBeInTheDocument();
+
+    resolveSecondSave({ saved: true });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+  });
 });

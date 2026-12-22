@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+import { render } from "@testing-library/react";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { User } from "@/db/schema";
@@ -30,6 +33,25 @@ function renderStoriesPage(searchParams: Record<string, string | string[] | unde
   return renderServerComponent(
     StoriesPage({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) }),
   );
+}
+
+/**
+ * Resolves async Server Component elements (like the inner `StoryBank`) into their returned JSX
+ * tree while preserving client components and their React `key` props, so React's client
+ * `render`/`rerender` can exercise real soft-navigation reconciliation.
+ */
+async function resolveServerElements(node: ReactNode): Promise<ReactNode> {
+  if (!isValidElement<{ children?: ReactNode }>(node)) return node;
+  if (typeof node.type === "function" && node.type.constructor.name === "AsyncFunction") {
+    const resolved = await (node.type as (props: unknown) => Promise<ReactNode>)(node.props);
+    return resolveServerElements(resolved);
+  }
+  const { children } = node.props;
+  if (children === undefined) return node;
+  const resolvedChildren = Array.isArray(children)
+    ? await Promise.all(children.map(resolveServerElements))
+    : await resolveServerElements(children);
+  return { ...node, props: { ...node.props, children: resolvedChildren } } as ReactElement;
 }
 
 describe("StoriesPage", () => {
@@ -119,5 +141,51 @@ describe("StoriesPage", () => {
     const isolatedView = await renderStoriesPage({ role: otherRole.id });
     expect(isolatedView.queryByText(/Other user secret bar note/)).toBeNull();
     expect(isolatedView.queryByText(/Secret Director/)).toBeNull();
+  });
+
+  it("updates the selected Target Role in CoverageMatrix when soft-navigating between ?role= URLs", async () => {
+    const roleA = await createTargetRole(user.id, {
+      title: "Staff Engineer",
+      company: "Acme",
+      seniorityLevel: "Staff",
+      roleBrief: {
+        seniorityLevel: "Staff",
+        competencies: [{ competencyId: "ownership", barNote: "Role A ownership bar note." }],
+      },
+    });
+    const roleB = await createTargetRole(user.id, {
+      title: "Principal Engineer",
+      company: "Beta",
+      seniorityLevel: "Principal",
+      roleBrief: {
+        seniorityLevel: "Principal",
+        competencies: [{ competencyId: "conflict", barNote: "Role B conflict bar note." }],
+      },
+    });
+
+    const treeA = await resolveServerElements(
+      StoriesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ role: roleA.id }) }),
+    );
+    const { rerender, getByLabelText, getByText, queryByText } = render(treeA);
+
+    expect(getByLabelText("Filter by Target Role")).toHaveValue(roleA.id);
+    expect(getByText("Role A ownership bar note.")).toBeInTheDocument();
+
+    const treeB = await resolveServerElements(
+      StoriesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ role: roleB.id }) }),
+    );
+    rerender(treeB);
+
+    expect(getByLabelText("Filter by Target Role")).toHaveValue(roleB.id);
+    expect(getByText("Role B conflict bar note.")).toBeInTheDocument();
+    expect(queryByText("Role A ownership bar note.")).not.toBeInTheDocument();
+
+    const treeAll = await resolveServerElements(
+      StoriesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }),
+    );
+    rerender(treeAll);
+
+    expect(getByLabelText("Filter by Target Role")).toHaveValue("");
+    expect(queryByText("Role B conflict bar note.")).not.toBeInTheDocument();
   });
 });

@@ -2,8 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { topics } from "@/db/schema";
 import { resetRateLimits, setRateLimitClock } from "@/lib/rate-limit";
+import { findOrCreateRehearsalTopic } from "@/lib/stories";
 import { signIn } from "@/test/auth";
-import { createCategory, createCustomTopic, createTopic, createUser, db, resetDb } from "@/test/db";
+import {
+  createCategory,
+  createCustomTopic,
+  createStory,
+  createTargetRole,
+  createTopic,
+  createUser,
+  db,
+  resetDb,
+} from "@/test/db";
 import { cookieJar, resetNextMocks } from "@/test/next";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
@@ -63,13 +73,23 @@ describe("GET /api/topics", () => {
     });
   });
 
-  it("lists the user's own custom topics separately, and nobody else's", async () => {
+  it("lists the user's own custom topics separately, excluding other users', role-tailored generated, and rehearsal topics", async () => {
     const user = await signIn();
-    const category = await createCategory("a");
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id);
+    const story = await createStory(user.id, { title: "Rehearsed story" });
     const mine = await createCustomTopic(user.id, category.id, "Mine");
     await createCustomTopic((await createUser()).id, category.id, "Theirs");
+    await findOrCreateRehearsalTopic(user.id, story);
+    await db.insert(topics).values({
+      categoryId: category.id,
+      text: "Private role-tailored question",
+      source: "generated",
+      userId: user.id,
+      targetRoleId: role.id,
+    });
 
-    const res = await get("?category=a");
+    const res = await get("?category=behavioural");
 
     expect(await res.json()).toEqual({ topics: [], customTopics: [{ id: mine.id, text: "Mine" }] });
   });

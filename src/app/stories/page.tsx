@@ -19,7 +19,7 @@ async function StoryBank({ searchParams }: Pick<PageProps<"/stories">, "searchPa
   const user = await requireUser();
   const params = await searchParams;
   const roleParam = typeof params.role === "string" ? params.role : null;
-  const { stories: rows, targetRoles, selectedRole } = await getStoryBankCoverage(user.id, roleParam);
+  const { stories: rows, targetRoles, selectedRole, matrix } = await getStoryBankCoverage(user.id, roleParam);
 
   const coverageStories = rows.map((story) => ({
     id: story.id,
@@ -50,7 +50,13 @@ async function StoryBank({ searchParams }: Pick<PageProps<"/stories">, "searchPa
         </Link>
       </div>
 
-      <CoverageMatrix stories={coverageStories} targetRoles={coverageRoles} initialRoleId={selectedRole?.id ?? null} />
+      <CoverageMatrix
+        key={selectedRole?.id ?? "all"}
+        stories={coverageStories}
+        targetRoles={coverageRoles}
+        initialRoleId={selectedRole?.id ?? null}
+        initialMatrix={matrix}
+      />
 
       <section className="stack" aria-labelledby="all-stories-heading">
         <h2 id="all-stories-heading">Your stories</h2>

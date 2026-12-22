@@ -66,10 +66,11 @@ export function buildCompetencyCoverage(
   } else if (roleBrief === null || roleBrief.competencies.length === 0) {
     rows = [];
   } else {
-    hasRoleBrief = true;
     rows = [];
+    const seen = new Set<CompetencyId>();
     for (const entry of roleBrief.competencies) {
-      if (!isCompetencyId(entry.competencyId)) continue;
+      if (!isCompetencyId(entry.competencyId) || seen.has(entry.competencyId)) continue;
+      seen.add(entry.competencyId);
       const competency = COMPETENCY_BY_ID[entry.competencyId];
       const matched = byCompetency.get(competency.id) ?? [];
       rows.push({
@@ -79,6 +80,7 @@ export function buildCompetencyCoverage(
         isGap: matched.length === 0,
       });
     }
+    hasRoleBrief = rows.length > 0;
   }
 
   const gapCount = rows.filter((row) => row.isGap).length;
