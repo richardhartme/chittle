@@ -126,7 +126,7 @@ export async function findOrCreateRehearsalTopic(userId: string, story: Pick<Sto
   return created;
 }
 
-export type StoryTake = {
+type StoryTake = {
   id: string;
   createdAt: Date;
   durationSeconds: number;
@@ -140,13 +140,13 @@ export type StoryTake = {
   totalScore: number | null;
 };
 
-export type StoryScorePoint = {
+type StoryScorePoint = {
   recordingId: string;
   score: number;
   createdAt: Date;
 };
 
-export type StoryTakeHistory = {
+type StoryTakeHistory = {
   takes: StoryTake[];
   takeCount: number;
   scoredCount: number;
@@ -231,12 +231,12 @@ export async function getStoryTakeHistory(userId: string, storyId: string): Prom
   };
 }
 
-export type StoryWithStats = Story & {
+type StoryWithStats = Story & {
   takeCount: number;
   bestScore: number | null;
 };
 
-export type StoryBankCoverage = {
+type StoryBankCoverage = {
   stories: StoryWithStats[];
   targetRoles: TargetRole[];
   selectedRole: TargetRole | null;

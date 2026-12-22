@@ -9,6 +9,11 @@ services:
     ports:
       # 5433 on the host so it doesn't clash with a locally installed Postgres on 5432
       - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chitter -d chitter"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     volumes:
       - chitter-pgdata:/var/lib/postgresql/data
 

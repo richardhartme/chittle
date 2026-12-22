@@ -18,7 +18,7 @@ export const providerDetails: Record<Provider, { label: string; keysUrl: string 
   anthropic: { label: "Anthropic", keysUrl: "https://platform.claude.com/settings/keys" },
 };
 
-export type SaveResult = { saved: true } | { error: string };
+type SaveResult = { saved: true } | { error: string };
 
 /** Checks a key with its provider and, if it's accepted, stores it encrypted, replacing any earlier one. */
 export async function saveProviderKey(userId: string, which: Provider, key: string): Promise<SaveResult> {

@@ -42,7 +42,7 @@ function parseOptionalRoleBrief(
   return { ok: true, value: parsed.data };
 }
 
-export type ProfileActionState = { saved?: boolean; error?: string } | undefined;
+type ProfileActionState = { saved?: boolean; error?: string } | undefined;
 
 export async function saveProfileAction(_prev: ProfileActionState, formData: FormData): Promise<ProfileActionState> {
   const user = await requireUser();

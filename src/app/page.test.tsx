@@ -1,9 +1,9 @@
-import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { User } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/session";
 import { createAssessedRecording, createCategory, createRecording, createTopic, createUser, resetDb } from "@/test/db";
+import { renderServerComponent } from "@/test/dom";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/server", async () => (await import("@/test/next")).serverMock);
@@ -21,38 +21,39 @@ beforeEach(async () => {
   vi.mocked(getCurrentUser).mockResolvedValue(user);
 });
 
-/** The signed-in home page as HTML, with everything it suspends on rendered. */
-async function dashboard(searchParams: Record<string, string> = {}): Promise<string> {
-  const { prelude } = await prerender(
+/** The signed-in home page rendered into a DOM tree, with everything it suspends on resolved. */
+async function dashboard(searchParams: Record<string, string> = {}) {
+  return renderServerComponent(
     await Home({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) }),
   );
-  return new Response(prelude).text();
 }
 
 describe("the dashboard", () => {
   it("shows the coach's insight card, saying insights come later, when nothing is assessed yet", async () => {
     await createRecording(user.id, topicId);
 
-    const html = await dashboard();
+    const view = await dashboard();
 
-    expect(html).toContain("Coach&#x27;s insight");
-    expect(html).toContain("Your coach&#x27;s insight appears after two assessed practices.");
+    expect(view.getByText("Coach's insight")).toBeTruthy();
+    expect(view.getByText("Your coach's insight appears after two assessed practices.")).toBeTruthy();
   });
 
   it("leaves the coach's insight card out before the first recording and uses interview-focused copy", async () => {
-    const html = await dashboard();
+    const view = await dashboard();
 
-    expect(html).toContain("Interview progress");
-    expect(html).toContain("Record your first interview answer");
-    expect(html).not.toContain("Coach&#x27;s insight");
+    expect(view.getByText("Interview progress")).toBeTruthy();
+    expect(view.getByText(/Record your first interview answer/)).toBeTruthy();
+    expect(view.queryByText("Coach's insight")).toBeNull();
   });
 
   it("includes Substance & Role Fit in the dashboard dimension filter and supports filtering by it", async () => {
     await createAssessedRecording(user.id, topicId);
 
-    const html = await dashboard({ dimension: "substance" });
+    const view = await dashboard({ dimension: "substance" });
 
-    expect(html).toContain('aria-current="true" href="/?dimension=substance">Substance &amp; Role Fit</a>');
-    expect(html).toContain("substance &amp; role fit 120 out of 200");
+    const filterLink = view.getByRole("link", { name: "Substance & Role Fit" });
+    expect(filterLink.getAttribute("href")).toBe("/?dimension=substance");
+    expect(filterLink.getAttribute("aria-current")).toBe("true");
+    expect(view.getByLabelText(/substance & role fit 120 out of 200/i)).toBeTruthy();
   });
 });

@@ -3,11 +3,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const push = vi.fn();
-const router = { push };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+import { resetNextMocks, router } from "@/test/next";
+
+vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 
 import { SetupForm } from "./setup-form";
+
+const push = router.push;
 
 const categories = [
   { slug: "a", name: "Category A" },
@@ -38,8 +40,8 @@ const createCall = () => fetchMock.mock.calls.find(([url, init]) => url === "/ap
 
 const getUserMedia = vi.fn();
 
-beforeEach(() => {
-  push.mockReset();
+beforeEach(async () => {
+  await resetNextMocks();
   getUserMedia.mockReset();
   handlers = {
     topics: () => json({ topics: [topicOne, topicTwo], customTopics: [] }),

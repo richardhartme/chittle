@@ -14,8 +14,9 @@ import {
 } from "@/lib/roles";
 import type { RoleBrief } from "@/lib/roles/types";
 import { signIn } from "@/test/auth";
-import { claudeFails, claudeReplies, stream } from "@/test/claude";
+import { claudeFails, claudeReplies, resetClaudeMock, stream } from "@/test/claude";
 import { createSpeakerProfile, createTargetRole, createUser, db, resetDb } from "@/test/db";
+import { formDataOf as form } from "@/test/form";
 import { saveTestKeys } from "@/test/keys";
 import { redirectedTo, refresh, resetNextMocks } from "@/test/next";
 import { withTempStorage } from "@/test/storage";
@@ -36,12 +37,6 @@ vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/cla
 
 withTempStorage();
 
-const form = (fields: Record<string, string>) => {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) data.set(key, value);
-  return data;
-};
-
 const extractedBrief: RoleBrief = {
   seniorityLevel: "Staff",
   summary: "Cross-squad technical leader raising reliability and architecture standards.",
@@ -54,10 +49,9 @@ const extractedBrief: RoleBrief = {
 };
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
-  stream.mockClear();
-  vi.mocked(Anthropic).mockClear();
+  resetClaudeMock();
   claudeReplies(extractedBrief);
 });
 

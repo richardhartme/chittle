@@ -47,7 +47,7 @@ export async function focusVotesOn(userId: string, recordingId: string): Promise
 }
 
 /** How many of the speaker's focus votes later assessments are given. */
-export const RECENT_FOCUS_VOTES = 20;
+const RECENT_FOCUS_VOTES = 20;
 
 /**
  * The speaker's most recent focus votes across all their recordings, newest first, including votes on

@@ -12,7 +12,7 @@ export type Range = (typeof RANGES)[number];
 /** What the dashboard shows: every dimension stacked, or one on its own, over a range of practices. */
 export type DashboardFilters = { dimension: DimensionKey | "all"; range: Range };
 
-export const DEFAULT_FILTERS: DashboardFilters = { dimension: "all", range: "7" };
+const DEFAULT_FILTERS: DashboardFilters = { dimension: "all", range: "7" };
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -58,7 +58,7 @@ export function dimensionView(dimension: DashboardFilters["dimension"]): Dimensi
   return { keys: [dimension], max, name, value: (column) => column.scores[dimension] };
 }
 
-export type ScoreHistory = {
+type ScoreHistory = {
   /** The assessed recordings in range, oldest first. */
   columns: ScoreColumn[];
   /** The mean total out of 1000, or the selected dimension's mean out of its maximum. Null with nothing in range. */

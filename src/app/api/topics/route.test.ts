@@ -26,8 +26,8 @@ const post = (body: unknown, contentType: string | null = "application/json") =>
 };
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
   resetRateLimits();
 });
 

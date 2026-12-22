@@ -19,13 +19,13 @@ const temp = withTempStorage();
 const get = (id: string, range?: string) =>
   GET(new Request(`http://localhost/api/recordings/${id}/file`, { headers: range ? { Range: range } : {} }), {
     params: Promise.resolve({ id }),
-  } as never);
+  });
 
 let topicId: string;
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
   topicId = (await createTopic((await createCategory("a")).id, "A topic")).id;
 });
 

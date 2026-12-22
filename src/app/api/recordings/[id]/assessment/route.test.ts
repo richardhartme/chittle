@@ -13,13 +13,13 @@ vi.mock("next/navigation", async () => (await import("@/test/next")).navigationM
 import { GET } from "./route";
 
 const get = (id: string) =>
-  GET(new Request(`http://localhost/api/recordings/${id}/assessment`), { params: Promise.resolve({ id }) } as never);
+  GET(new Request(`http://localhost/api/recordings/${id}/assessment`), { params: Promise.resolve({ id }) });
 
 let topicId: string;
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
   topicId = (await createTopic((await createCategory()).id)).id;
 });
 

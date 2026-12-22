@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { assessments, focusVotes, progressInsights, transcripts } from "@/db/schema";
-import { claudeFails, claudeReplies, claudeRepliesInTurn, stream } from "@/test/claude";
+import { claudeFails, claudeReplies, claudeRepliesInTurn, resetClaudeMock, stream } from "@/test/claude";
 import {
   createAssessedRecording,
   createCategory,
@@ -16,6 +16,7 @@ import {
   db,
   resetDb,
 } from "@/test/db";
+import { DEFAULT_DEEPGRAM_WORDS, deepgramResponse, stubDeepgram, type DeepgramWord } from "@/test/deepgram";
 import { judgementFixture } from "@/test/judgement";
 import { streamOf, withTempStorage } from "@/test/storage";
 
@@ -37,9 +38,7 @@ let claim: Date;
 
 beforeEach(async () => {
   await resetDb();
-  vi.mocked(Anthropic).mockClear();
-  stream.mockClear();
-  claudeReplies(judgementFixture());
+  resetClaudeMock();
   const user = await createUser();
   const category = await createCategory("interview", "Interview", "star");
   const topic = await createTopic(category.id, "Tell me about a project you are proud of.");
@@ -51,21 +50,10 @@ beforeEach(async () => {
   claim = (await claimAssessment(recordingId))!;
 });
 
-const deepgramWords = [
-  { word: "um", punctuated_word: "Um,", start: 0.1, end: 0.3, confidence: 0.91 },
-  { word: "hello", punctuated_word: "hello.", start: 0.4, end: 0.9, confidence: 0.99 },
-];
+const deepgramReplies = stubDeepgram;
 
-function deepgramReplies(body: unknown, status = 200) {
-  const fetch = vi.fn().mockResolvedValue(Response.json(body, { status }));
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
-}
-
-const success = (transcript = "Um, hello.", words = deepgramWords) => ({
-  metadata: { duration: 1.25 },
-  results: { channels: [{ alternatives: [{ transcript, confidence: 0.95, words }] }] },
-});
+const success = (transcript = "Um, hello.", words: DeepgramWord[] = DEFAULT_DEEPGRAM_WORDS) =>
+  deepgramResponse({ transcript, words });
 
 const assessment = async () => (await db.select().from(assessments).where(eq(assessments.recordingId, recordingId)))[0];
 const transcript = async () => (await db.select().from(transcripts).where(eq(transcripts.recordingId, recordingId)))[0];
@@ -97,7 +85,7 @@ describe("runAssessment", () => {
 
     await runAssessment(recordingId, claim, keys);
 
-    expect(await transcript()).toMatchObject({ text: "Um, hello.", words: deepgramWords, audioSeconds: 1.25 });
+    expect(await transcript()).toMatchObject({ text: "Um, hello.", words: DEFAULT_DEEPGRAM_WORDS, audioSeconds: 1.25 });
     const row = await assessment();
     expect(row).toMatchObject({ status: "done", error: null });
     expect(row.completedAt).toBeInstanceOf(Date);
@@ -375,7 +363,7 @@ describe("runAssessment", () => {
   });
 
   it("falls back to the plain word when Deepgram leaves out the punctuated one", async () => {
-    deepgramReplies(success("hello", [{ word: "hello", start: 0, end: 0.5, confidence: 0.9 }] as never));
+    deepgramReplies(success("hello", [{ word: "hello", start: 0, end: 0.5, confidence: 0.9 }]));
 
     await runAssessment(recordingId, claim, keys);
 

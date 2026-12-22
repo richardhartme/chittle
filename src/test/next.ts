@@ -39,7 +39,31 @@ export const redirect = vi.fn((location: string): never => {
   throw new RedirectError(location);
 });
 
-export const navigationMock = { redirect, useRouter: () => ({ push: vi.fn() }) };
+/** Like the real `notFound`, throws so that code after it doesn't run. */
+export class NotFoundError extends Error {
+  constructor() {
+    super("NEXT_NOT_FOUND");
+  }
+}
+
+export const notFound = vi.fn((): never => {
+  throw new NotFoundError();
+});
+
+/** Stable across renders, like the real App Router instance: effects may depend on it. */
+export const router = {
+  push: vi.fn(),
+  refresh: vi.fn(),
+};
+
+export const usePathname = vi.fn(() => "/");
+
+export const navigationMock = {
+  redirect,
+  notFound,
+  useRouter: () => router,
+  usePathname,
+};
 
 /** `refresh()` only works inside a real Server Action request, so it's a no-op spy here. */
 export const refresh = vi.fn();
@@ -57,16 +81,6 @@ export async function redirectedTo(fn: () => unknown): Promise<string | null> {
   return null;
 }
 
-export function resetNextMocks(): void {
-  cookieJar.clear();
-  requestHeaders.clear();
-  cookieStore.set.mockClear();
-  cookieStore.delete.mockClear();
-  redirect.mockClear();
-  refresh.mockClear();
-  after.mockClear();
-}
-
 /**
  * Stand-in for `next/server`'s `after()`: callbacks run straight away, and `afterSettled()` waits for them.
  *
@@ -82,5 +96,24 @@ export const after = vi.fn((task: () => unknown) => {
 export const serverMock = { after, connection: async () => {} };
 
 export async function afterSettled(): Promise<void> {
-  await Promise.all(afterTasks.splice(0));
+  while (afterTasks.length > 0) {
+    await Promise.all(afterTasks.splice(0));
+  }
+}
+
+export async function resetNextMocks(): Promise<void> {
+  while (afterTasks.length > 0) {
+    await Promise.allSettled(afterTasks.splice(0));
+  }
+  cookieJar.clear();
+  requestHeaders.clear();
+  cookieStore.set.mockClear();
+  cookieStore.delete.mockClear();
+  redirect.mockClear();
+  notFound.mockClear();
+  router.push.mockClear();
+  router.refresh.mockClear();
+  usePathname.mockReset().mockReturnValue("/");
+  refresh.mockClear();
+  after.mockClear();
 }

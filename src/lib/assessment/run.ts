@@ -16,7 +16,7 @@ import type { AssessmentResult } from "./result";
 import { scoreJudgement } from "./score";
 import { SCORING_VERSION } from "./version";
 
-export type AssessmentKeys = { deepgram: string; anthropic: string };
+type AssessmentKeys = { deepgram: string; anthropic: string };
 
 const UNEXPECTED = "Something went wrong while assessing this recording. Try again.";
 

@@ -2,7 +2,7 @@ import Anthropic, { APIError } from "@anthropic-ai/sdk";
 
 import type { Provider } from "@/db/schema";
 
-export type KeyCheck = "valid" | "rejected" | "unavailable";
+type KeyCheck = "valid" | "rejected" | "unavailable";
 
 const isRejection = (status: number | undefined) => status === 401 || status === 403;
 

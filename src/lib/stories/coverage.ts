@@ -12,7 +12,7 @@ export type CoverageStory = {
   bestScore?: number | null;
 };
 
-export type CoverageRow = {
+type CoverageRow = {
   competency: Competency;
   barNote: string | null;
   stories: CoverageStory[];

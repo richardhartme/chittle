@@ -22,8 +22,8 @@ import { hashToken } from "./tokens";
 const COOKIE = "chittle_session";
 
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
 });
 
 describe("createSession", () => {
@@ -74,7 +74,6 @@ describe("createSession", () => {
     vi.stubEnv("NODE_ENV", "development");
     await createSession(user.id);
     expect(cookieJar.get(COOKIE)!.options!.secure).toBe(false);
-    vi.unstubAllEnvs();
   });
 });
 

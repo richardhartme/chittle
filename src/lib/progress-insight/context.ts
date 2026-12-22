@@ -8,9 +8,9 @@ import { type CastFocusVote, recentFocusVotes } from "@/lib/focus-votes";
 import type { FrameworkId } from "@/lib/frameworks";
 
 /** How many of the speaker's most recent assessments the progress insight looks across. */
-export const RECENT_ASSESSMENTS = 10;
+const RECENT_ASSESSMENTS = 10;
 /** How many of each assessment's areas to improve the progress insight is given. */
-export const TOP_AREAS = 3;
+const TOP_AREAS = 3;
 
 /** One of the speaker's recent assessments, as the progress insight is given it. */
 export type ProgressInsightAssessment = {

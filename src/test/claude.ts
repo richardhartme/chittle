@@ -3,22 +3,32 @@ import { vi } from "vitest";
 import { judgementFixture } from "./judgement";
 
 /**
- * A stand-in for the Anthropic SDK's judging call (`client.beta.messages.stream(...).finalMessage()`),
- * keeping the SDK's real error classes. Use from a `vi.mock` factory:
+ * A stand-in for the Anthropic SDK covering beta message streaming (`beta.messages.stream`),
+ * standard message creation (`messages.create`), and model listing (`models.list`), keeping the
+ * SDK's real error classes. Use from a `vi.mock` factory:
  *
  *   vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
  *
- * It replies with `judgementFixture()` until told otherwise.
+ * `stream` replies with `judgementFixture()` and `listModels` resolves to `{ data: [] }` until told otherwise.
  */
 export const stream = vi.fn();
+export const createMessage = vi.fn();
+export const listModels = vi.fn();
+export const AnthropicMock = vi.fn(function (this: {
+  beta: { messages: { stream: typeof stream } };
+  messages: { create: typeof createMessage };
+  models: { list: typeof listModels };
+}) {
+  this.beta = { messages: { stream } };
+  this.messages = { create: createMessage };
+  this.models = { list: listModels };
+});
 
 export async function anthropicMock(importOriginal: () => Promise<unknown>) {
-  claudeReplies(judgementFixture());
+  resetClaudeMock();
   return {
     ...((await importOriginal()) as object),
-    default: vi.fn(function (this: { beta: unknown }) {
-      this.beta = { messages: { stream } };
-    }),
+    default: AnthropicMock,
   };
 }
 
@@ -47,13 +57,24 @@ function respond(reply: Reply) {
   return { finalMessage: async () => ({ stop_reason: reply.stop_reason, content: [{ type: "text", text }] }) };
 }
 
-stream.mockImplementation((request) => {
+function streamImpl(request: { output_config?: { format?: { schema?: { properties?: object } } } }) {
   if (isCoachRequest(request)) return respond(coachInTurn.shift() ?? coachOf(inTurn.shift() ?? fallback));
   const reply = inTurn.shift();
   if (!reply) return respond(fallback);
   if (hasCoachInsights(reply)) coachInTurn.push(coachOf(reply));
   return respond(reply);
-});
+}
+
+/** Resets all Anthropic SDK spies and restores default streaming/model-listing behaviour. */
+export function resetClaudeMock() {
+  AnthropicMock.mockClear();
+  stream.mockReset().mockImplementation(streamImpl);
+  createMessage.mockReset();
+  listModels.mockReset().mockResolvedValue({ data: [] });
+  claudeReplies(judgementFixture());
+}
+
+resetClaudeMock();
 
 /**
  * Claude's reply to every request, as the stream's final message. A judgement answers both of judging's

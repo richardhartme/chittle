@@ -7,16 +7,18 @@ config({ path: ".env" });
 
 async function main() {
   // Imported after dotenv so DATABASE_URL is set when the client is created.
-  const { db } = await import("./index");
+  const { closeDb, db } = await import("./index");
+  try {
+    await seedCategoriesAndTopics(db);
 
-  await seedCategoriesAndTopics(db);
-
-  const [{ count }] = await db.execute<{ count: string }>(sql`select count(*) from topics`);
-  console.log(`Seeded. ${seedCategories.length} categories, ${count} topics total.`);
-  process.exit(0);
+    const [{ count }] = await db.execute<{ count: string }>(sql`select count(*) from topics`);
+    console.log(`Seeded. ${seedCategories.length} categories, ${count} topics total.`);
+  } finally {
+    await closeDb();
+  }
 }
 
 main().catch((err) => {
   console.error(err);
-  process.exit(1);
+  process.exitCode = 1;
 });

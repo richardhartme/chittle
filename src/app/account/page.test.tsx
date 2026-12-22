@@ -1,8 +1,8 @@
-import { prerender } from "react-dom/static";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireUser } from "@/lib/auth/session";
 import { createUser, resetDb } from "@/test/db";
+import { renderServerComponent } from "@/test/dom";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("@/app/actions", () => ({
@@ -22,14 +22,13 @@ beforeEach(async () => {
 
 describe("AccountPage", () => {
   it("explains provider keys and account deletion using interview domain terminology", async () => {
-    const { prelude } = await prerender(
+    const view = await renderServerComponent(
       <AccountPage params={Promise.resolve({})} searchParams={Promise.resolve({})} />,
     );
-    const html = await new Response(prelude).text();
 
-    expect(html).toContain("interview recordings");
-    expect(html).toContain("Role Briefs");
-    expect(html).toContain("Target Roles");
-    expect(html).toContain("Story Bank");
+    expect(view.getByText(/interview recordings/)).toBeTruthy();
+    expect(view.getByText(/Role Briefs/)).toBeTruthy();
+    expect(view.getByText(/Target Roles/)).toBeTruthy();
+    expect(view.getByText(/Story Bank/)).toBeTruthy();
   });
 });

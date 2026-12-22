@@ -17,7 +17,7 @@ export function Bar({ value, max }: { value: number; max: number }) {
   );
 }
 
-export type ChangeDirection = "up" | "down" | "same";
+type ChangeDirection = "up" | "down" | "same";
 
 export function changeDirection(change: number): ChangeDirection {
   return change > 0 ? "up" : change < 0 ? "down" : "same";

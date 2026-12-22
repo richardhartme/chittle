@@ -26,7 +26,7 @@ import { focusVotesOn } from "@/lib/focus-votes";
 import { getProviderKeys } from "@/lib/provider-keys";
 import { resetRateLimits, setRateLimitClock } from "@/lib/rate-limit";
 import { signIn } from "@/test/auth";
-import { claudeReplies, stream } from "@/test/claude";
+import { claudeReplies, listModels, resetClaudeMock, stream } from "@/test/claude";
 import {
   createCategory,
   createCustomTopic,
@@ -38,6 +38,7 @@ import {
   db,
   resetDb,
 } from "@/test/db";
+import { formDataOf as form } from "@/test/form";
 import { judgementFixture, wordsOf } from "@/test/judgement";
 import { saveTestKeys } from "@/test/keys";
 import { after, afterSettled, cookieJar, redirectedTo, refresh, requestHeaders, resetNextMocks } from "@/test/next";
@@ -62,28 +63,14 @@ vi.mock("next/navigation", async () => (await import("@/test/next")).navigationM
 vi.mock("@/lib/auth/email", () => ({ sendMagicLinkEmail: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("next/cache", async () => (await import("@/test/next")).cacheMock);
 vi.mock("next/server", async () => (await import("@/test/next")).serverMock);
-
-const listModels = vi.fn();
-vi.mock("@anthropic-ai/sdk", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@anthropic-ai/sdk")>()),
-  // Listing models checks a key; streaming a message judges a recording.
-  default: vi.fn(function (this: { models: { list: typeof listModels }; beta: unknown }) {
-    this.models = { list: listModels };
-    this.beta = { messages: { stream } };
-  }),
-}));
+vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
 
 const temp = withTempStorage();
 
-const form = (fields: Record<string, string>) => {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) data.set(key, value);
-  return data;
-};
-
 beforeEach(async () => {
+  await resetNextMocks();
   await resetDb();
-  resetNextMocks();
+  resetClaudeMock();
   resetRateLimits();
   vi.mocked(sendMagicLinkEmail).mockReset().mockResolvedValue(undefined);
 });
@@ -396,7 +383,9 @@ describe("setFocusVote", () => {
     const judged = await judgedRecording(user.id);
 
     expect(await setFocusVote(recording.id, "Cut the hedges", "up")).toEqual({ error: expect.any(String) });
-    expect(await setFocusVote(judged.id, "Cut the hedges", "sideways" as never)).toEqual({ error: expect.any(String) });
+    expect(await setFocusVote(judged.id, "Cut the hedges", "sideways" as Parameters<typeof setFocusVote>[2])).toEqual({
+      error: expect.any(String),
+    });
     expect(await setFocusVote("nope", "Cut the hedges", "up")).toEqual({ error: expect.any(String) });
     expect(await focusVotesOn(user.id, judged.id)).toEqual({});
   });

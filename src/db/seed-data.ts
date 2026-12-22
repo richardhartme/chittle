@@ -77,32 +77,34 @@ export const seedCategories: { slug: string; name: string; framework: FrameworkI
 export async function seedCategoriesAndTopics<T extends PgQueryResultHKT>(
   db: PgDatabase<T, typeof schema>,
 ): Promise<void> {
-  for (const { slug, name, framework, topics: texts } of seedCategories) {
-    const [category] = await db
-      .insert(schema.categories)
-      .values({ slug, name, framework })
-      .onConflictDoUpdate({ target: schema.categories.slug, set: { name, framework } })
-      .returning();
+  await db.transaction(async (tx) => {
+    for (const { slug, name, framework, topics: texts } of seedCategories) {
+      const [category] = await tx
+        .insert(schema.categories)
+        .values({ slug, name, framework })
+        .onConflictDoUpdate({ target: schema.categories.slug, set: { name, framework } })
+        .returning();
 
-    await db
-      .delete(schema.topics)
-      .where(
-        and(
-          eq(schema.topics.categoryId, category.id),
-          eq(schema.topics.source, "predefined"),
-          notInArray(schema.topics.text, texts),
-          notExists(
-            db
-              .select({ id: schema.recordings.id })
-              .from(schema.recordings)
-              .where(eq(schema.recordings.topicId, schema.topics.id)),
+      await tx
+        .delete(schema.topics)
+        .where(
+          and(
+            eq(schema.topics.categoryId, category.id),
+            eq(schema.topics.source, "predefined"),
+            notInArray(schema.topics.text, texts),
+            notExists(
+              tx
+                .select({ id: schema.recordings.id })
+                .from(schema.recordings)
+                .where(eq(schema.recordings.topicId, schema.topics.id)),
+            ),
           ),
-        ),
-      );
+        );
 
-    await db
-      .insert(schema.topics)
-      .values(texts.map((text) => ({ categoryId: category.id, text, source: "predefined" as const })))
-      .onConflictDoNothing();
-  }
+      await tx
+        .insert(schema.topics)
+        .values(texts.map((text) => ({ categoryId: category.id, text, source: "predefined" as const })))
+        .onConflictDoNothing();
+    }
+  });
 }

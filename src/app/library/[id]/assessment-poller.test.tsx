@@ -2,11 +2,13 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const refresh = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+import { resetNextMocks, router } from "@/test/next";
+
+vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 
 import { AssessmentPoller } from "./assessment-poller";
 
+const refresh = router.refresh;
 const fetch = vi.fn();
 
 const replyWith = (status: string, error: string | null = null) =>
@@ -15,9 +17,9 @@ const replyWith = (status: string, error: string | null = null) =>
 /** Moves the clock past one 3-second poll and lets its request resolve. */
 const tick = () => act(() => vi.advanceTimersByTimeAsync(3000));
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetNextMocks();
   vi.useFakeTimers();
-  refresh.mockReset();
   fetch.mockReset();
   vi.stubGlobal("fetch", fetch);
 });

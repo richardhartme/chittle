@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { TargetRole } from "@/db/schema";
 
@@ -48,8 +48,6 @@ beforeEach(() => {
   mockReextractRoleBrief.mockReset().mockResolvedValue({ saved: true, extracted: true });
   mockDeleteTargetRole.mockReset().mockResolvedValue(undefined);
 });
-
-afterEach(() => cleanup());
 
 describe("ProfileForm", () => {
   it("renders existing resume text, submits updates, and shows saved feedback", async () => {

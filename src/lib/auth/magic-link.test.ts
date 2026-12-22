@@ -19,7 +19,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllEnvs();
 });
 
 /** Requests a link and returns the raw token that was emailed. */

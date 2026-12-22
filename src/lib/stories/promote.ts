@@ -7,9 +7,9 @@ import { COMPETENCY_IDS, isCompetencyId, type CompetencyId } from "@/lib/compete
 
 import { STORY_LIMITS, storyInputSchema, type StoryInput } from "./constants";
 
-export type IdealVersionStep = { step: string; text: string };
+type IdealVersionStep = { step: string; text: string };
 
-export type StoryDraftSource = {
+type StoryDraftSource = {
   topic: string;
   idealVersion: readonly IdealVersionStep[] | null;
   transcript: string | null;
@@ -316,9 +316,7 @@ export function buildStoryDraftFromRecording(source: StoryDraftSource): StoryInp
   });
 }
 
-export type PrepareStoryDraftResult =
-  | { ok: true; draft: StoryInput }
-  | { ok: false; reason: "not_found" | "already_linked" };
+type PrepareStoryDraftResult = { ok: true; draft: StoryInput } | { ok: false; reason: "not_found" | "already_linked" };
 
 /**
  * Loads an owned unlinked recording and prepares a pre-filled Story draft from its assessment's
@@ -359,7 +357,7 @@ export async function prepareStoryDraft(userId: string, recordingId: string): Pr
   };
 }
 
-export type PromoteRecordingResult = { ok: true; story: Story } | { ok: false; reason: "not_found" | "already_linked" };
+type PromoteRecordingResult = { ok: true; story: Story } | { ok: false; reason: "not_found" | "already_linked" };
 
 /**
  * Atomically creates a new Story owned by `userId` and links an unlinked owned recording to it.

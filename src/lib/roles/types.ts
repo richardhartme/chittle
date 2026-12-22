@@ -23,7 +23,7 @@ export const SENIORITY_SUGGESTIONS = [
   "Director",
 ] as const;
 
-export const roleBriefCompetencySchema = z.object({
+const roleBriefCompetencySchema = z.object({
   competencyId: competencyIdSchema,
   barNote: z
     .string()
@@ -71,8 +71,6 @@ export const speakerProfileInputSchema = z.object({
       `Resume / background must be ${RESUME_MAX_LENGTH.toLocaleString("en-GB")} characters or fewer.`,
     ),
 });
-
-export type SpeakerProfileInput = z.infer<typeof speakerProfileInputSchema>;
 
 export const targetRoleInputSchema = z.object({
   title: z

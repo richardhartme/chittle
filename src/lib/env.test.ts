@@ -1,10 +1,8 @@
 import path from "node:path";
 
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { env, MAX_RECORDING_BYTES } from "./env";
-
-afterEach(() => vi.unstubAllEnvs());
 
 describe("env", () => {
   describe("databaseUrl", () => {
