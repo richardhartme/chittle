@@ -1,4 +1,4 @@
-import { verifyLoginLink } from "@/app/actions";
+import { verifyLoginLink } from "@/app/auth/actions";
 import { SubmitButton } from "@/components/submit-button";
 
 export function VerifyForm({ token }: { token: string }) {

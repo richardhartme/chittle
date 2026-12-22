@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { assessRecording } from "@/app/actions";
+import { assessRecording } from "@/app/library/actions";
 import { SCORING_VERSION } from "@/lib/assessment/version";
 
 /**

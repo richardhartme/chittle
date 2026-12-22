@@ -2,7 +2,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions", () => ({ logout: vi.fn() }));
+vi.mock("@/app/auth/actions", () => ({ logout: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getCurrentUser: vi.fn() }));
 
 import { getCurrentUser } from "@/lib/auth/session";

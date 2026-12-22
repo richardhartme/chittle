@@ -2,8 +2,9 @@
 
 import { useActionState, useState } from "react";
 
-import { removeProviderKey, saveProviderKey, type ProviderKeyState } from "@/app/actions";
+import { removeProviderKey, saveProviderKey } from "@/app/account/actions";
 import type { Provider } from "@/db/schema";
+import type { SaveActionState } from "@/lib/forms";
 
 type Props = {
   provider: Provider;
@@ -12,13 +13,45 @@ type Props = {
   hint: string | null;
 };
 
-export function ProviderKeyForm({ provider, label, hint }: Props) {
-  const [editing, setEditing] = useState(false);
-  const [state, action, pending] = useActionState(async (prev: ProviderKeyState, formData: FormData) => {
+type EditFormProps = {
+  provider: Provider;
+  label: string;
+  onCancel?: () => void;
+  onSaved: () => void;
+};
+
+function ProviderKeyEditForm({ provider, label, onCancel, onSaved }: EditFormProps) {
+  const [state, action, pending] = useActionState(async (prev: SaveActionState, formData: FormData) => {
     const result = await saveProviderKey(prev, formData);
-    if (result?.saved) setEditing(false);
+    if (result?.saved) onSaved();
     return result;
   }, undefined);
+
+  return (
+    <form action={action} className="provider-key stack">
+      <h3>{label}</h3>
+      <input type="hidden" name="provider" value={provider} />
+      <label>
+        {label} key
+        <input name="key" type="password" autoComplete="off" spellCheck={false} required />
+      </label>
+      {state?.error && <p className="error">{state.error}</p>}
+      <div className="row">
+        <button className="primary" disabled={pending}>
+          {pending ? "Checking…" : "Save"}
+        </button>
+        {onCancel && (
+          <button type="button" className="link-button" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+export function ProviderKeyForm({ provider, label, hint }: Props) {
+  const [editing, setEditing] = useState(false);
 
   if (hint && !editing) {
     return (
@@ -41,24 +74,11 @@ export function ProviderKeyForm({ provider, label, hint }: Props) {
   }
 
   return (
-    <form action={action} className="provider-key stack">
-      <h3>{label}</h3>
-      <input type="hidden" name="provider" value={provider} />
-      <label>
-        {label} key
-        <input name="key" type="password" autoComplete="off" spellCheck={false} required />
-      </label>
-      {state?.error && <p className="error">{state.error}</p>}
-      <div className="row">
-        <button className="primary" disabled={pending}>
-          {pending ? "Checking…" : "Save"}
-        </button>
-        {hint && (
-          <button type="button" className="link-button" onClick={() => setEditing(false)}>
-            Cancel
-          </button>
-        )}
-      </div>
-    </form>
+    <ProviderKeyEditForm
+      provider={provider}
+      label={label}
+      onCancel={hint ? () => setEditing(false) : undefined}
+      onSaved={() => setEditing(false)}
+    />
   );
 }

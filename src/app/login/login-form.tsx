@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { requestLoginLink } from "@/app/actions";
+import { requestLoginLink } from "@/app/auth/actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(requestLoginLink, undefined);

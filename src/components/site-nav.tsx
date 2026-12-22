@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { logout } from "@/app/actions";
+import { logout } from "@/app/auth/actions";
 import { getCurrentUser } from "@/lib/auth/session";
 
 import { NavMenu } from "./nav-menu";

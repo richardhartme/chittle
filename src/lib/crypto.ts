@@ -34,7 +34,10 @@ export function encrypt(plaintext: string): string {
 
 /** Reverses `encrypt`. Throws if the value was tampered with or encrypted under another key. */
 export function decrypt(payload: string): string {
-  const [iv, tag, ciphertext] = payload.split(".").map((part) => Buffer.from(part, "base64"));
+  const parts = payload.split(".");
+  if (parts.length !== 3) throw new Error("Invalid encrypted payload");
+  const [iv, tag, ciphertext] = parts.map((part) => Buffer.from(part, "base64"));
+  if (iv.length !== IV_BYTES || tag.length !== TAG_BYTES) throw new Error("Invalid encrypted payload");
   // Pinning the tag length stops a truncated tag from being accepted, which would weaken the authentication.
   const decipher = createDecipheriv(ALGORITHM, key(), iv, { authTagLength: TAG_BYTES });
   decipher.setAuthTag(tag);

@@ -3,9 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions", () => ({ saveProviderKey: vi.fn(), removeProviderKey: vi.fn() }));
+vi.mock("@/app/account/actions", () => ({ saveProviderKey: vi.fn(), removeProviderKey: vi.fn() }));
 
-import { removeProviderKey, saveProviderKey } from "@/app/actions";
+import { removeProviderKey, saveProviderKey } from "@/app/account/actions";
 
 import { ProviderKeyForm } from "./provider-key-form";
 
@@ -77,6 +77,22 @@ describe("ProviderKeyForm", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText(/Saved, ending in/)).toBeInTheDocument();
+  });
+
+  it("clears a stale validation error when cancelling Replace and reopening", async () => {
+    vi.mocked(saveProviderKey).mockResolvedValue({ error: "The provider rejected that key." });
+    const user = userEvent.setup();
+    render(<ProviderKeyForm {...props} hint="abcd" />);
+
+    await user.click(screen.getByRole("button", { name: "Replace" }));
+    await user.type(screen.getByLabelText("Deepgram key"), "dg-wrong");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("The provider rejected that key.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Replace" }));
+
+    expect(screen.queryByText("The provider rejected that key.")).not.toBeInTheDocument();
   });
 
   it("removes the key for its provider", async () => {

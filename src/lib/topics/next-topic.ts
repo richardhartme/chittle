@@ -2,8 +2,9 @@ import { and, asc, desc, eq, isNull, notExists, or, type SQL, sql } from "drizzl
 
 import { db } from "@/db";
 import { categories, topics, userSeenTopics, type TargetRole, type Topic } from "@/db/schema";
-import type { TopicSummary } from "@/lib/practice";
-import { getProviderKeys } from "@/lib/provider-keys";
+import { isUuid } from "@/lib/forms";
+import { customTopicText, type TopicSummary } from "@/lib/practice";
+import { getProviderKey } from "@/lib/provider-keys";
 import { checkRateLimit, RateLimitError } from "@/lib/rate-limit";
 import { getSpeakerProfile } from "@/lib/roles";
 
@@ -77,10 +78,10 @@ export async function nextTopic(userId: string, categorySlug: string, targetRole
     topic = await pickUnseenForRole(userId, category.id, targetRole.id);
     if (!topic) {
       // Strictly BYOK (ADR 0002): private Role Brief / Resume context is only sent under the speaker's own Anthropic key.
-      const { anthropic: anthropicKey } = await getProviderKeys(userId);
-      if (anthropicKey) {
+      const keyResult = await getProviderKey(userId, "anthropic");
+      if (keyResult.status === "ok") {
         const profile = await getSpeakerProfile(userId);
-        if ((await generateRoleTopics(userId, category, targetRole, profile, anthropicKey)) > 0) {
+        if ((await generateRoleTopics(userId, category, targetRole, profile, keyResult.key)) > 0) {
           topic = await pickUnseenForRole(userId, category.id, targetRole.id);
         }
       } else {
@@ -133,6 +134,8 @@ export async function categoryTopics(
 
 /** Returns a specific topic in the category and marks it as seen, so it isn't served again as new. */
 export async function chooseTopic(userId: string, categorySlug: string, topicId: string): Promise<Topic | null> {
+  if (!isUuid(topicId)) return null;
+
   const [row] = await db
     .select({ topic: topics })
     .from(topics)
@@ -146,12 +149,13 @@ export async function chooseTopic(userId: string, categorySlug: string, topicId:
 
 /** Saves a custom topic the user wrote, in the category. Returns null if the category is unknown. */
 export async function createCustomTopic(userId: string, categorySlug: string, text: string): Promise<Topic | null> {
+  const validatedText = customTopicText.parse(text);
   const [category] = await db.select({ id: categories.id }).from(categories).where(eq(categories.slug, categorySlug));
   if (!category) return null;
 
   const [topic] = await db
     .insert(topics)
-    .values({ categoryId: category.id, text, source: "custom", userId })
+    .values({ categoryId: category.id, text: validatedText, source: "custom", userId })
     .returning();
   return topic;
 }
@@ -161,6 +165,8 @@ export async function findTopic(
   userId: string,
   topicId: string,
 ): Promise<(TopicSummary & { category: string }) | null> {
+  if (!isUuid(topicId)) return null;
+
   const [row] = await db
     .select({ id: topics.id, text: topics.text, category: categories.slug })
     .from(topics)

@@ -3,9 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions", () => ({ deleteAccount: vi.fn() }));
+vi.mock("@/app/account/actions", () => ({ deleteAccount: vi.fn() }));
 
-import { deleteAccount } from "@/app/actions";
+import { deleteAccount } from "@/app/account/actions";
 
 import { DeleteAccountForm } from "./delete-account-form";
 

@@ -1,8 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
-import { z } from "zod";
 
 import { db } from "@/db";
 import { assessments, recordings, stories, targetRoles, topics, transcripts, type Story } from "@/db/schema";
+import { isUuid } from "@/lib/forms";
 
 import { storyInputSchema, type StoryInput } from "./constants";
 import { buildStoryDraftFromRecording, type IdealVersionStep } from "./draft";
@@ -16,7 +16,7 @@ type PrepareStoryDraftResult = { ok: true; draft: StoryInput } | { ok: false; re
  * ideal version (or transcript fallback). Strictly scoped to `userId`.
  */
 export async function prepareStoryDraft(userId: string, recordingId: string): Promise<PrepareStoryDraftResult> {
-  if (!z.uuid().safeParse(recordingId).success) return { ok: false, reason: "not_found" };
+  if (!isUuid(recordingId)) return { ok: false, reason: "not_found" };
 
   const [row] = await db
     .select({
@@ -62,7 +62,7 @@ export async function promoteRecordingToStory(
   recordingId: string,
   input: StoryInput,
 ): Promise<PromoteRecordingResult> {
-  if (!z.uuid().safeParse(recordingId).success) return { ok: false, reason: "not_found" };
+  if (!isUuid(recordingId)) return { ok: false, reason: "not_found" };
 
   const parsed = storyInputSchema.parse(input);
 

@@ -1,4 +1,4 @@
-import { deleteAccount } from "@/app/actions";
+import { deleteAccount } from "@/app/account/actions";
 import { SubmitButton } from "@/components/submit-button";
 
 export function DeleteAccountForm({ confirmError = false }: { confirmError?: boolean }) {

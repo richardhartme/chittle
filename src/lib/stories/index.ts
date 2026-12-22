@@ -1,5 +1,4 @@
 import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
-import { z } from "zod";
 
 import { db } from "@/db";
 import {
@@ -13,6 +12,7 @@ import {
   type Topic,
 } from "@/db/schema";
 import { assessmentStateColumns, toAssessmentState, type AssessmentState } from "@/lib/assessment/status";
+import { isUuid } from "@/lib/forms";
 import { listTargetRoles } from "@/lib/roles";
 
 import { freeRehearsalTopicText, storyInputSchema, type StoryInput } from "./constants";
@@ -33,7 +33,7 @@ export async function listStories(userId: string): Promise<Story[]> {
 
 /** Returns a single Story owned by the speaker, or null if missing, invalid ID, or owned by another user. */
 export async function getStory(userId: string, storyId: string): Promise<Story | null> {
-  if (!z.uuid().safeParse(storyId).success) return null;
+  if (!isUuid(storyId)) return null;
 
   const [story] = await db
     .select()
@@ -63,7 +63,7 @@ export async function createStory(userId: string, input: StoryInput): Promise<St
 
 /** Updates a speaker's Story, or returns null if missing, invalid ID, or owned by another user. */
 export async function updateStory(userId: string, storyId: string, input: StoryInput): Promise<Story | null> {
-  if (!z.uuid().safeParse(storyId).success) return null;
+  if (!isUuid(storyId)) return null;
 
   const parsed = storyInputSchema.parse(input);
   const [story] = await db
@@ -76,7 +76,7 @@ export async function updateStory(userId: string, storyId: string, input: StoryI
       result: parsed.result,
       competencies: parsed.competencies,
       readiness: parsed.readiness,
-      updatedAt: new Date(),
+      updatedAt: sql`now()`,
     })
     .where(and(eq(stories.id, storyId), eq(stories.userId, userId)))
     .returning();
@@ -85,7 +85,7 @@ export async function updateStory(userId: string, storyId: string, input: StoryI
 
 /** Deletes a speaker's Story. Returns true if deleted, false if missing, invalid ID, or owned by another user. */
 export async function deleteStory(userId: string, storyId: string): Promise<boolean> {
-  if (!z.uuid().safeParse(storyId).success) return false;
+  if (!isUuid(storyId)) return false;
 
   const deleted = await db
     .delete(stories)
@@ -177,7 +177,7 @@ function emptyTakeHistory(): StoryTakeHistory {
  * `userId`.
  */
 export async function getStoryTakeHistory(userId: string, storyId: string): Promise<StoryTakeHistory> {
-  if (!z.uuid().safeParse(storyId).success) return emptyTakeHistory();
+  if (!isUuid(storyId)) return emptyTakeHistory();
 
   const rows = await db
     .select({
@@ -290,9 +290,7 @@ export async function getStoryBankCoverage(userId: string, targetRoleId?: string
   });
 
   const selectedRole =
-    targetRoleId && z.uuid().safeParse(targetRoleId).success
-      ? (userRoles.find((role) => role.id === targetRoleId) ?? null)
-      : null;
+    targetRoleId && isUuid(targetRoleId) ? (userRoles.find((role) => role.id === targetRoleId) ?? null) : null;
 
   const matrix = buildCompetencyCoverage(storiesWithStats, selectedRole ? selectedRole.roleBrief : undefined);
   return {

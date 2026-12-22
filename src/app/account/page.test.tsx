@@ -5,7 +5,7 @@ import { createUser, resetDb } from "@/test/db";
 import { renderServerComponent } from "@/test/dom";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
-vi.mock("@/app/actions", () => ({
+vi.mock("@/app/account/actions", () => ({
   deleteAccount: vi.fn(),
   removeProviderKey: vi.fn(),
   saveProviderKey: vi.fn(),

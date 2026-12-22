@@ -3,9 +3,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions", () => ({ setFocusVote: vi.fn() }));
+vi.mock("@/app/library/actions", () => ({ setFocusVote: vi.fn() }));
 
-import { setFocusVote } from "@/app/actions";
+import { setFocusVote } from "@/app/library/actions";
 
 import { FocusVoteToggles } from "./focus-vote";
 

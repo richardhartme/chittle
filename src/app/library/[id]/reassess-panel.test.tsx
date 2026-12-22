@@ -3,9 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions", () => ({ assessRecording: vi.fn() }));
+vi.mock("@/app/library/actions", () => ({ assessRecording: vi.fn() }));
 
-import { assessRecording } from "@/app/actions";
+import { assessRecording } from "@/app/library/actions";
 import { SCORING_VERSION } from "@/lib/assessment/version";
 
 import { ReassessPanel } from "./reassess-panel";
