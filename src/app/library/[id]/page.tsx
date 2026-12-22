@@ -2,9 +2,8 @@ import { and, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { z } from "zod";
 
-import { assessRecording } from "@/app/actions";
+import { assessRecording } from "@/app/library/actions";
 import { db } from "@/db";
 import { assessments, type Recording, recordings, stories, targetRoles, topics, transcripts } from "@/db/schema";
 import { DIMENSION_KEYS, type DimensionKey } from "@/lib/assessment/dimensions";
@@ -18,6 +17,7 @@ import {
 import { requireUser } from "@/lib/auth/session";
 import { focusVotesOn } from "@/lib/focus-votes";
 import { formatDate, formatDuration } from "@/lib/format";
+import { isUuid } from "@/lib/forms";
 import { practiceAgainHref, recordingMode, targetRoleLabel } from "@/lib/practice";
 import { hasProviderKeys } from "@/lib/provider-keys";
 
@@ -44,7 +44,7 @@ export default function RecordingPage({ params }: PageProps<"/library/[id]">) {
 async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">) {
   const user = await requireUser();
   const { id } = await params;
-  if (!z.uuid().safeParse(id).success) notFound();
+  if (!isUuid(id)) notFound();
 
   const [[row], canAssess] = await Promise.all([
     db

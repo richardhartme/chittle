@@ -1,18 +1,25 @@
-import { and, desc, eq } from "drizzle-orm";
-import { z } from "zod";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { type SpeakerProfile, speakerProfiles, type TargetRole, targetRoles } from "@/db/schema";
+import { isUuid } from "@/lib/forms";
 import { redactForLogs } from "@/lib/logging";
-import { getProviderKeys } from "@/lib/provider-keys";
+import { getProviderKey } from "@/lib/provider-keys";
 
 import { extractRoleBrief, type ExtractRoleBriefInput } from "./extract";
-import type { RoleBrief, TargetRoleInput } from "./types";
+import {
+  type RoleBrief,
+  roleBriefSchema,
+  speakerProfileInputSchema,
+  type TargetRoleInput,
+  targetRoleInputSchema,
+} from "./types";
 
 type SaveTargetRoleResult = {
   role: TargetRole;
   extracted: boolean;
   extractionError?: string;
+  conflict?: boolean;
 };
 
 const NO_ANTHROPIC_KEY_MESSAGE =
@@ -24,21 +31,40 @@ const EXTRACTION_FAILED_MESSAGE =
 const REEXTRACTION_FAILED_MESSAGE =
   "Couldn't extract the Role Brief. Check your Anthropic key or edit the brief manually.";
 
+const CONCURRENT_EDIT_MESSAGE =
+  "This Target Role was updated while extracting the Role Brief. Your recent edits were kept — re-extract again if you still want to replace the brief.";
+
+// Truncated to milliseconds so optimistic-lock timestamps survive the round trip through a JS Date.
+const nowMs = () => sql`date_trunc('milliseconds', now())`;
+const nextUpdatedAtMs = () =>
+  sql`greatest(date_trunc('milliseconds', now()), date_trunc('milliseconds', ${targetRoles.updatedAt}) + interval '1 millisecond')`;
+const matchesUpdatedAtMs = (expected: Date) =>
+  sql`date_trunc('milliseconds', ${targetRoles.updatedAt}) = ${expected.toISOString()}::timestamptz`;
+
 async function tryExtractWithUserKey(
   userId: string,
   input: ExtractRoleBriefInput,
   failureMessage: string,
 ): Promise<{ brief?: RoleBrief; extracted: boolean; extractionError?: string; hasKey: boolean }> {
-  // Strictly BYOK (ADR 0002): never fall back to a server key.
-  const keys = await getProviderKeys(userId);
-  const anthropicKey = keys.anthropic;
-  if (!anthropicKey) return { extracted: false, hasKey: false };
+  // Strictly BYOK (ADR 0002): never fall back to a server key, and only decrypt the Anthropic key.
+  let keyLookup;
+  try {
+    keyLookup = await getProviderKey(userId, "anthropic");
+  } catch (err) {
+    console.error("Failed to read Anthropic provider key for Role Brief extraction:", redactForLogs(err, []));
+    return { extracted: false, extractionError: failureMessage, hasKey: true };
+  }
+
+  if (keyLookup.status === "missing") return { extracted: false, hasKey: false };
+  if (keyLookup.status === "unreadable") {
+    return { extracted: false, extractionError: failureMessage, hasKey: true };
+  }
 
   try {
-    const brief = await extractRoleBrief(input, anthropicKey);
+    const brief = await extractRoleBrief(input, keyLookup.key);
     return { brief, extracted: true, hasKey: true };
   } catch (err) {
-    console.error("Role Brief extraction failed:", redactForLogs(err, [anthropicKey]));
+    console.error("Role Brief extraction failed:", redactForLogs(err, [keyLookup.key]));
     return { extracted: false, extractionError: failureMessage, hasKey: true };
   }
 }
@@ -51,13 +77,13 @@ export async function getSpeakerProfile(userId: string): Promise<SpeakerProfile 
 
 /** Saves or updates the speaker's single reusable Resume / Background. */
 export async function saveSpeakerProfile(userId: string, resumeText: string): Promise<SpeakerProfile> {
-  const updatedAt = new Date();
+  const parsed = speakerProfileInputSchema.parse({ resumeText });
   const [profile] = await db
     .insert(speakerProfiles)
-    .values({ userId, resumeText, updatedAt })
+    .values({ userId, resumeText: parsed.resumeText, updatedAt: sql`now()` })
     .onConflictDoUpdate({
       target: speakerProfiles.userId,
-      set: { resumeText, updatedAt },
+      set: { resumeText: parsed.resumeText, updatedAt: sql`now()` },
     })
     .returning();
   return profile;
@@ -74,7 +100,7 @@ export async function listTargetRoles(userId: string): Promise<TargetRole[]> {
 
 /** Loads a single Target Role owned by the speaker, or null if missing, invalid ID, or owned by someone else. */
 export async function getTargetRole(userId: string, roleId: string): Promise<TargetRole | null> {
-  if (!z.uuid().safeParse(roleId).success) return null;
+  if (!isUuid(roleId)) return null;
 
   const [role] = await db
     .select()
@@ -93,26 +119,28 @@ export async function createTargetRole(
   input: TargetRoleInput,
   options: { roleBrief?: RoleBrief | null; extract?: boolean } = {},
 ): Promise<SaveTargetRoleResult> {
-  let roleBrief: RoleBrief | null = options.roleBrief ?? null;
+  const parsedInput = targetRoleInputSchema.parse(input);
+  let roleBrief: RoleBrief | null =
+    options.roleBrief !== undefined && options.roleBrief !== null ? roleBriefSchema.parse(options.roleBrief) : null;
   let extracted = false;
   let extractionError: string | undefined;
 
   if (options.roleBrief === undefined && options.extract !== false) {
-    const attempt = await tryExtractWithUserKey(userId, input, EXTRACTION_FAILED_MESSAGE);
+    const attempt = await tryExtractWithUserKey(userId, parsedInput, EXTRACTION_FAILED_MESSAGE);
     if (attempt.brief) roleBrief = attempt.brief;
     extracted = attempt.extracted;
     extractionError = attempt.extractionError;
   }
 
-  const now = new Date();
+  const now = nowMs();
   const [role] = await db
     .insert(targetRoles)
     .values({
       userId,
-      title: input.title,
-      company: input.company,
-      seniorityLevel: input.seniorityLevel,
-      jobDescription: input.jobDescription,
+      title: parsedInput.title,
+      company: parsedInput.company,
+      seniorityLevel: parsedInput.seniorityLevel,
+      jobDescription: parsedInput.jobDescription,
       roleBrief,
       createdAt: now,
       updatedAt: now,
@@ -124,8 +152,9 @@ export async function createTargetRole(
 
 /**
  * Updates a speaker-owned Target Role. Returns null if the role doesn't exist or belongs to another
- * speaker. When `reextract` is true, runs Role Brief extraction using the speaker's Anthropic key and
- * preserves the previous Role Brief if extraction fails or no key is saved.
+ * speaker. When `reextract` is true, runs Role Brief extraction using the speaker's Anthropic key,
+ * preserves the previous Role Brief if extraction fails or no key is saved, and guards the final
+ * write with an optimistic lock so concurrent manual Role Brief edits are never overwritten.
  */
 export async function updateTargetRole(
   userId: string,
@@ -133,17 +162,21 @@ export async function updateTargetRole(
   input: TargetRoleInput,
   options: { roleBrief?: RoleBrief | null; reextract?: boolean } = {},
 ): Promise<SaveTargetRoleResult | null> {
-  if (!z.uuid().safeParse(roleId).success) return null;
+  const parsedInput = targetRoleInputSchema.parse(input);
+  const validatedBrief =
+    options.roleBrief !== undefined && options.roleBrief !== null
+      ? roleBriefSchema.parse(options.roleBrief)
+      : options.roleBrief;
 
   const existing = await getTargetRole(userId, roleId);
   if (!existing) return null;
 
-  let roleBrief: RoleBrief | null = options.roleBrief !== undefined ? options.roleBrief : existing.roleBrief;
+  let roleBrief: RoleBrief | null = validatedBrief !== undefined ? validatedBrief : existing.roleBrief;
   let extracted = false;
   let extractionError: string | undefined;
 
   if (options.reextract) {
-    const attempt = await tryExtractWithUserKey(userId, input, EXTRACTION_FAILED_MESSAGE);
+    const attempt = await tryExtractWithUserKey(userId, parsedInput, EXTRACTION_FAILED_MESSAGE);
     if (attempt.brief) {
       roleBrief = attempt.brief;
       extracted = true;
@@ -154,30 +187,55 @@ export async function updateTargetRole(
     }
   }
 
+  const whereClause = options.reextract
+    ? and(eq(targetRoles.id, roleId), eq(targetRoles.userId, userId), matchesUpdatedAtMs(existing.updatedAt))
+    : and(eq(targetRoles.id, roleId), eq(targetRoles.userId, userId));
+
   const [role] = await db
     .update(targetRoles)
     .set({
-      title: input.title,
-      company: input.company,
-      seniorityLevel: input.seniorityLevel,
-      jobDescription: input.jobDescription,
+      title: parsedInput.title,
+      company: parsedInput.company,
+      seniorityLevel: parsedInput.seniorityLevel,
+      jobDescription: parsedInput.jobDescription,
       roleBrief,
-      updatedAt: new Date(),
+      updatedAt: nextUpdatedAtMs(),
     })
-    .where(and(eq(targetRoles.id, roleId), eq(targetRoles.userId, userId)))
+    .where(whereClause)
     .returning();
 
-  if (!role) return null;
+  if (!role) {
+    if (!options.reextract) return null;
+    const latest = await getTargetRole(userId, roleId);
+    if (!latest) return null;
+    return { role: latest, extracted: false, conflict: true, extractionError: CONCURRENT_EDIT_MESSAGE };
+  }
   return { role, extracted, ...(extractionError ? { extractionError } : {}) };
+}
+
+/** Updates only the Role Brief on a speaker-owned Target Role without requiring job description fields. */
+export async function updateRoleBrief(
+  userId: string,
+  roleId: string,
+  roleBrief: RoleBrief,
+): Promise<TargetRole | null> {
+  if (!isUuid(roleId)) return null;
+
+  const validatedBrief = roleBriefSchema.parse(roleBrief);
+  const [role] = await db
+    .update(targetRoles)
+    .set({ roleBrief: validatedBrief, updatedAt: nextUpdatedAtMs() })
+    .where(and(eq(targetRoles.id, roleId), eq(targetRoles.userId, userId)))
+    .returning();
+  return role ?? null;
 }
 
 /**
  * Re-extracts the Role Brief for an existing speaker-owned Target Role using their Anthropic key.
- * Returns null if the role doesn't exist or belongs to another speaker.
+ * Returns null if the role doesn't exist or belongs to another speaker. Uses an optimistic lock on
+ * `updatedAt` so a slow extraction never overwrites concurrent manual Role Brief edits.
  */
 export async function reextractTargetRoleBrief(userId: string, roleId: string): Promise<SaveTargetRoleResult | null> {
-  if (!z.uuid().safeParse(roleId).success) return null;
-
   const existing = await getTargetRole(userId, roleId);
   if (!existing) return null;
 
@@ -205,17 +263,21 @@ export async function reextractTargetRoleBrief(userId: string, roleId: string): 
 
   const [role] = await db
     .update(targetRoles)
-    .set({ roleBrief: attempt.brief, updatedAt: new Date() })
-    .where(and(eq(targetRoles.id, roleId), eq(targetRoles.userId, userId)))
+    .set({ roleBrief: attempt.brief, updatedAt: nextUpdatedAtMs() })
+    .where(and(eq(targetRoles.id, roleId), eq(targetRoles.userId, userId), matchesUpdatedAtMs(existing.updatedAt)))
     .returning();
 
-  if (!role) return null;
+  if (!role) {
+    const latest = await getTargetRole(userId, roleId);
+    if (!latest) return null;
+    return { role: latest, extracted: false, conflict: true, extractionError: CONCURRENT_EDIT_MESSAGE };
+  }
   return { role, extracted: true };
 }
 
 /** Deletes a speaker-owned Target Role. Returns true if a row was deleted. */
 export async function deleteTargetRole(userId: string, roleId: string): Promise<boolean> {
-  if (!z.uuid().safeParse(roleId).success) return false;
+  if (!isUuid(roleId)) return false;
 
   const deleted = await db
     .delete(targetRoles)

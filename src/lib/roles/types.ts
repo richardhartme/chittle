@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { competencyIdSchema } from "@/lib/competencies";
+import { formString } from "@/lib/forms";
 
 export const RESUME_MAX_LENGTH = 30_000;
 export const TITLE_MAX_LENGTH = 120;
@@ -56,11 +57,7 @@ export const roleBriefSchema = z.object({
     .optional(),
 });
 
-export type RoleBrief = {
-  seniorityLevel: string;
-  competencies: RoleBriefCompetency[];
-  summary?: string;
-};
+export type RoleBrief = z.infer<typeof roleBriefSchema>;
 
 export const speakerProfileInputSchema = z.object({
   resumeText: z
@@ -82,7 +79,7 @@ export const targetRoleInputSchema = z.object({
     .string()
     .trim()
     .max(COMPANY_MAX_LENGTH, `Company must be ${COMPANY_MAX_LENGTH} characters or fewer.`)
-    .optional()
+    .nullish()
     .transform((value) => (value ? value : null)),
   seniorityLevel: z
     .string()
@@ -100,3 +97,49 @@ export const targetRoleInputSchema = z.object({
 });
 
 export type TargetRoleInput = z.infer<typeof targetRoleInputSchema>;
+
+export function parseTargetRoleFormData(
+  formData: FormData,
+): { success: true; data: TargetRoleInput } | { success: false; error: string } {
+  const parsed = targetRoleInputSchema.safeParse({
+    title: formString(formData, "title"),
+    company: formString(formData, "company"),
+    seniorityLevel: formString(formData, "seniorityLevel"),
+    jobDescription: formString(formData, "jobDescription"),
+  });
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message ?? "Check the role details and try again." };
+  }
+  return { success: true, data: parsed.data };
+}
+
+export function parseOptionalRoleBrief(
+  formData: FormData,
+): { ok: true; value: RoleBrief | null | undefined } | { ok: false; error: string } {
+  const raw = formData.get("roleBrief");
+  if (raw === null) return { ok: true, value: undefined };
+  if (typeof raw !== "string") return { ok: false, error: "Invalid Role Brief data." };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: undefined };
+  if (trimmed === "null") return { ok: true, value: null };
+
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(trimmed);
+  } catch {
+    return { ok: false, error: "Invalid Role Brief format." };
+  }
+
+  const parsed = roleBriefSchema.safeParse(decoded);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid Role Brief." };
+  }
+  return { ok: true, value: parsed.data };
+}
+
+export function parseRoleBrief(formData: FormData): { ok: true; value: RoleBrief } | { ok: false; error: string } {
+  const parsed = parseOptionalRoleBrief(formData);
+  if (!parsed.ok) return parsed;
+  if (!parsed.value) return { ok: false, error: "Invalid Role Brief." };
+  return { ok: true, value: parsed.value };
+}

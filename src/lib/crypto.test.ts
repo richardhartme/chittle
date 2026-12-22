@@ -30,7 +30,17 @@ describe("encrypt and decrypt", () => {
   it("refuses a truncated auth tag", () => {
     const [iv, tag, ciphertext] = encrypt("sk-ant-secret-1234").split(".");
     const short = Buffer.from(tag, "base64").subarray(0, 4).toString("base64");
-    expect(() => decrypt([iv, short, ciphertext].join("."))).toThrow();
+    expect(() => decrypt([iv, short, ciphertext].join("."))).toThrow("Invalid encrypted payload");
+  });
+
+  it.each(["", "not-dotted", "a.b", "a.b.c.d"])("rejects malformed payload %j before invoking crypto", (payload) => {
+    expect(() => decrypt(payload)).toThrow("Invalid encrypted payload");
+  });
+
+  it("rejects a payload with an invalid IV length", () => {
+    const [, tag, ciphertext] = encrypt("sk-ant-secret-1234").split(".");
+    const shortIv = randomBytes(8).toString("base64");
+    expect(() => decrypt([shortIv, tag, ciphertext].join("."))).toThrow("Invalid encrypted payload");
   });
 
   it("refuses to decrypt under a different key", () => {

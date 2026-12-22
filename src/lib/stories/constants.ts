@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { COMPETENCY_IDS, type CompetencyId } from "@/lib/competencies";
+import { formString } from "@/lib/forms";
 import { CUSTOM_TOPIC_LENGTH } from "@/lib/practice";
 
 export const STORY_READINESS_IDS = ["draft", "practising", "ready"] as const;
@@ -69,11 +70,6 @@ export const storyInputSchema = z.object({
 });
 
 export type StoryInput = z.infer<typeof storyInputSchema>;
-
-function formString(formData: FormData, name: string): string {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : "";
-}
 
 export function parseStoryFormData(
   formData: FormData,

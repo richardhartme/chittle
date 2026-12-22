@@ -2,7 +2,7 @@
 
 import type { FormEvent } from "react";
 
-import { deleteRecording } from "@/app/actions";
+import { deleteRecording } from "@/app/library/actions";
 
 export function DeleteForm({ recordingId }: { recordingId: string }) {
   function onSubmit(event: FormEvent<HTMLFormElement>) {

@@ -2,6 +2,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { assessments, type FocusVote, focusVotes, recordings } from "@/db/schema";
+import { isUuid } from "@/lib/forms";
 
 /** A focus vote as later assessments are given it: the area to improve and which way it was voted. */
 export type CastFocusVote = { area: string; vote: FocusVote };
@@ -18,6 +19,8 @@ export async function saveFocusVote(
   area: string,
   vote: FocusVote | null,
 ): Promise<SaveFocusVoteResult> {
+  if (!isUuid(recordingId)) return { error: "That area to improve isn't in this assessment." };
+
   const [row] = await db
     .select({ result: assessments.result })
     .from(recordings)
@@ -27,7 +30,9 @@ export async function saveFocusVote(
     return { error: "That area to improve isn't in this assessment." };
 
   if (vote === null) {
-    await db.delete(focusVotes).where(and(eq(focusVotes.recordingId, recordingId), eq(focusVotes.area, area)));
+    await db
+      .delete(focusVotes)
+      .where(and(eq(focusVotes.userId, userId), eq(focusVotes.recordingId, recordingId), eq(focusVotes.area, area)));
   } else {
     await db
       .insert(focusVotes)
@@ -39,6 +44,8 @@ export async function saveFocusVote(
 
 /** The speaker's focus votes on a recording, by area to improve. */
 export async function focusVotesOn(userId: string, recordingId: string): Promise<Record<string, FocusVote>> {
+  if (!isUuid(recordingId)) return {};
+
   const rows = await db
     .select({ area: focusVotes.area, vote: focusVotes.vote })
     .from(focusVotes)

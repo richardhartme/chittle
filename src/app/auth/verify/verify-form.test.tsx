@@ -3,9 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions", () => ({ verifyLoginLink: vi.fn() }));
+vi.mock("@/app/auth/actions", () => ({ verifyLoginLink: vi.fn() }));
 
-import { verifyLoginLink } from "@/app/actions";
+import { verifyLoginLink } from "@/app/auth/actions";
 
 import { VerifyForm } from "./verify-form";
 

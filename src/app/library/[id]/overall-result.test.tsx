@@ -2,7 +2,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions", () => ({ setFocusVote: vi.fn() }));
+vi.mock("@/app/library/actions", () => ({ setFocusVote: vi.fn() }));
 
 import { OverallResult } from "./overall-result";
 

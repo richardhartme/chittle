@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { topics, userSeenTopics } from "@/db/schema";
+import { providerKeys, topics, userSeenTopics } from "@/db/schema";
 import { resetRateLimits } from "@/lib/rate-limit";
 import { findOrCreateRehearsalTopic } from "@/lib/stories";
 import {
@@ -34,6 +34,8 @@ beforeEach(async () => {
   vi.mocked(generateTopics).mockReset();
   vi.mocked(generateRoleTopics).mockReset();
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 const seenBy = async () => (await db.select().from(userSeenTopics)).map((s) => s.topicId);
 
@@ -290,12 +292,13 @@ describe("chooseTopic", () => {
     expect(await seenBy()).toEqual([]);
   });
 
-  it("returns null for an unknown topic or category", async () => {
+  it("returns null for an unknown topic, malformed UUID, or unknown category", async () => {
     const user = await createUser();
     const category = await createCategory("a");
     const topic = await createTopic(category.id, "x");
 
     expect(await chooseTopic(user.id, "a", "00000000-0000-4000-8000-000000000000")).toBeNull();
+    expect(await chooseTopic(user.id, "a", "not-a-uuid")).toBeNull();
     expect(await chooseTopic(user.id, "nope", topic.id)).toBeNull();
   });
 });
@@ -352,6 +355,18 @@ describe("createCustomTopic", () => {
     expect(await writeTopic(user.id, "nope", "A topic")).toBeNull();
     expect(await db.select().from(topics)).toEqual([]);
   });
+
+  it("trims valid text and rejects invalid custom topic text via customTopicText", async () => {
+    const user = await createUser();
+    await createCategory("a");
+
+    const trimmed = await writeTopic(user.id, "a", "  Valid custom question?  ");
+    expect(trimmed?.text).toBe("Valid custom question?");
+
+    await expect(writeTopic(user.id, "a", "  ")).rejects.toThrow();
+    await expect(writeTopic(user.id, "a", "ab")).rejects.toThrow();
+    await expect(writeTopic(user.id, "a", "x".repeat(301))).rejects.toThrow();
+  });
 });
 
 describe("findTopic", () => {
@@ -371,13 +386,14 @@ describe("findTopic", () => {
     expect(await findTopic(user.id, topic.id)).toEqual({ id: topic.id, text: "Mine", category: "a" });
   });
 
-  it("returns null for another user's custom topic or an unknown id", async () => {
+  it("returns null for another user's custom topic, an unknown id, or a malformed UUID", async () => {
     const user = await createUser();
     const category = await createCategory("a");
     const theirs = await createCustomTopic((await createUser()).id, category.id, "Theirs");
 
     expect(await findTopic(user.id, theirs.id)).toBeNull();
     expect(await findTopic(user.id, "00000000-0000-4000-8000-000000000000")).toBeNull();
+    expect(await findTopic(user.id, "not-a-uuid")).toBeNull();
   });
 });
 
@@ -479,5 +495,45 @@ describe("nextTopic with a Target Role", () => {
       category: "behavioural",
     });
     expect((await categoryTopics(alice.id, "behavioural")).customTopics).toEqual([]);
+  });
+
+  it("still generates role topics when Deepgram key is corrupt, and falls back to shared topics if Anthropic key is unreadable", async () => {
+    const user = await createUser();
+    await saveTestKeys(user.id, { deepgram: "dg-secret-1111", anthropic: "sk-ant-user-byok" });
+    await db
+      .update(providerKeys)
+      .set({ encryptedKey: "corrupt-deepgram" })
+      .where(and(eq(providerKeys.userId, user.id), eq(providerKeys.provider, "deepgram")));
+
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const shared = await createTopic(category.id, "Shared fallback question");
+    const role = await createTargetRole(user.id);
+    vi.mocked(generateRoleTopics).mockImplementation(async (uid, cat, targetRole) => {
+      await db.insert(topics).values({
+        categoryId: cat.id,
+        text: "Tailored despite bad Deepgram key",
+        source: "generated",
+        userId: uid,
+        targetRoleId: targetRole.id,
+      });
+      return 1;
+    });
+
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const tailored = await nextTopic(user.id, "behavioural", role);
+    expect(tailored?.text).toBe("Tailored despite bad Deepgram key");
+    expect(consoleError).not.toHaveBeenCalled();
+
+    // Corrupting the Anthropic key falls back cleanly to shared unseen topics without throwing.
+    await db
+      .update(providerKeys)
+      .set({ encryptedKey: "corrupt-anthropic" })
+      .where(and(eq(providerKeys.userId, user.id), eq(providerKeys.provider, "anthropic")));
+    vi.mocked(generateRoleTopics).mockClear();
+
+    const fallback = await nextTopic(user.id, "behavioural", role);
+    expect(fallback?.id).toBe(shared.id);
+    expect(generateRoleTopics).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalledTimes(1);
   });
 });

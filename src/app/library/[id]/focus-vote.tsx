@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 
-import { setFocusVote } from "@/app/actions";
+import { setFocusVote } from "@/app/library/actions";
 import type { FocusVote } from "@/db/schema";
 
 const TOGGLES = [

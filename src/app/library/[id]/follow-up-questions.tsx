@@ -2,7 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 
-import { practiseFollowUp } from "@/app/actions";
+import { practiseFollowUp } from "@/app/library/actions";
 
 type Props = {
   recordingId: string;

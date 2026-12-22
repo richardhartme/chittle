@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isUuid } from "@/lib/forms";
+
 export type Mode = "video" | "audio";
 
 /** How long the speaker means to talk for, in seconds, or null for no time limit. */
@@ -75,14 +77,14 @@ export function parseSetup(query: SearchParams): Partial<PracticeSetup> {
   const setup: Partial<PracticeSetup> = {};
   const { topic, speak, mode, story, role } = query;
 
-  if (typeof topic === "string" && z.uuid().safeParse(topic).success) setup.topicId = topic;
+  if (isUuid(topic)) setup.topicId = topic;
   if (speak === UNLIMITED) setup.speakSeconds = null;
   else if (typeof speak === "string" && speak.trim() !== "" && Number.isFinite(Number(speak))) {
     setup.speakSeconds = nearestSpeakTime(Number(speak));
   }
   if (isMode(mode)) setup.mode = mode;
-  if (typeof story === "string" && z.uuid().safeParse(story).success) setup.storyId = story;
-  if (typeof role === "string" && z.uuid().safeParse(role).success) setup.targetRoleId = role;
+  if (isUuid(story)) setup.storyId = story;
+  if (isUuid(role)) setup.targetRoleId = role;
   return setup;
 }
 

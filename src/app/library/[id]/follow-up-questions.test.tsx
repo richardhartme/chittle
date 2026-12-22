@@ -3,9 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions", () => ({ practiseFollowUp: vi.fn() }));
+vi.mock("@/app/library/actions", () => ({ practiseFollowUp: vi.fn() }));
 
-import { practiseFollowUp } from "@/app/actions";
+import { practiseFollowUp } from "@/app/library/actions";
 
 import { FollowUpQuestionsCard } from "./follow-up-questions";
 

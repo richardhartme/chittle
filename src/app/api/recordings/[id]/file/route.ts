@@ -1,9 +1,5 @@
-import { and, eq } from "drizzle-orm";
-import { z } from "zod";
-
-import { db } from "@/db";
-import { recordings } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getOwnedRecording } from "@/lib/recordings";
 import { type ByteRange, getStorage } from "@/lib/storage";
 
 type ParsedRange = { kind: "none" } | { kind: "range"; range: ByteRange } | { kind: "unsatisfiable" };
@@ -31,17 +27,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/recordings/[
   if (!user) return new Response("Unauthorised", { status: 401 });
 
   const { id } = await ctx.params;
-  if (!z.uuid().safeParse(id).success) return new Response("Not found", { status: 404 });
-
   // Scoped to the owner, so another user's recording is indistinguishable from a missing one.
-  const [recording] = await db
-    .select({
-      storageKey: recordings.storageKey,
-      mimeType: recordings.mimeType,
-      sizeBytes: recordings.sizeBytes,
-    })
-    .from(recordings)
-    .where(and(eq(recordings.id, id), eq(recordings.userId, user.id)));
+  const recording = await getOwnedRecording(user.id, id);
   if (!recording) return new Response("Not found", { status: 404 });
 
   const parsedRange = parseRange(request.headers.get("range"));

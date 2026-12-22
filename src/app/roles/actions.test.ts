@@ -1,18 +1,23 @@
+import { randomBytes } from "node:crypto";
+
 import Anthropic, { AuthenticationError } from "@anthropic-ai/sdk";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deleteAccount } from "@/app/actions";
-import { speakerProfiles, targetRoles } from "@/db/schema";
+import { deleteAccount } from "@/app/account/actions";
+import { providerKeys, speakerProfiles, targetRoles } from "@/db/schema";
 import {
+  createTargetRole as createTargetRoleDomain,
   deleteTargetRole,
   getSpeakerProfile,
   getTargetRole,
   listTargetRoles,
   reextractTargetRoleBrief,
+  saveSpeakerProfile,
+  updateRoleBrief,
   updateTargetRole,
 } from "@/lib/roles";
-import type { RoleBrief } from "@/lib/roles/types";
+import { RESUME_MAX_LENGTH, type RoleBrief } from "@/lib/roles/types";
 import { signIn } from "@/test/auth";
 import { claudeFails, claudeReplies, resetClaudeMock, stream } from "@/test/claude";
 import { createSpeakerProfile, createTargetRole, createUser, db, resetDb } from "@/test/db";
@@ -26,6 +31,7 @@ import {
   deleteTargetRoleAction,
   reextractRoleBriefAction,
   saveProfileAction,
+  updateRoleBriefAction,
   updateTargetRoleAction,
 } from "./actions";
 
@@ -246,6 +252,63 @@ describe("createTargetRoleAction", () => {
     expect(badBrief).toEqual({ error: expect.any(String) });
     expect(await db.select().from(targetRoles)).toHaveLength(0);
   });
+
+  it("saves the Target Role with null Role Brief and extractionError when the stored Anthropic key cannot be decrypted", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const alice = await signIn("alice@example.com");
+    await saveTestKeys(alice.id, { anthropic: "sk-ant-alice-rotated" });
+    // Simulate server ENCRYPTION_KEY rotation so the stored Anthropic key can no longer be decrypted.
+    vi.stubEnv("ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+
+    const result = await createTargetRoleAction(
+      undefined,
+      form({
+        title: "Staff Platform Engineer",
+        company: "Acme",
+        seniorityLevel: "Staff",
+        jobDescription: "Important pasted job description that must not be lost.",
+      }),
+    );
+
+    expect(result).toMatchObject({
+      saved: true,
+      roleId: expect.any(String),
+      extracted: false,
+      extractionError: expect.stringMatching(/couldn't extract/i),
+    });
+    expect(Anthropic).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalled();
+
+    const saved = await getTargetRole(alice.id, result!.roleId!);
+    expect(saved).toMatchObject({
+      title: "Staff Platform Engineer",
+      jobDescription: "Important pasted job description that must not be lost.",
+      roleBrief: null,
+    });
+  });
+
+  it("extracts the Role Brief normally even when the speaker's Deepgram key is corrupt", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const alice = await signIn("alice@example.com");
+    await saveTestKeys(alice.id, { deepgram: "dg-secret-1111", anthropic: "sk-ant-alice-good" });
+    await db
+      .update(providerKeys)
+      .set({ encryptedKey: "corrupt-deepgram-payload" })
+      .where(and(eq(providerKeys.userId, alice.id), eq(providerKeys.provider, "deepgram")));
+
+    const result = await createTargetRoleAction(
+      undefined,
+      form({
+        title: "Staff Engineer",
+        seniorityLevel: "Staff",
+        jobDescription: "Lead cross-team platform architecture.",
+      }),
+    );
+
+    expect(result).toEqual({ saved: true, roleId: expect.any(String), extracted: true });
+    expect(consoleError).not.toHaveBeenCalled();
+    expect((await getTargetRole(alice.id, result!.roleId!))?.roleBrief).toEqual(extractedBrief);
+  });
 });
 
 describe("updateTargetRoleAction & reextractRoleBriefAction", () => {
@@ -373,6 +436,205 @@ describe("updateTargetRoleAction & reextractRoleBriefAction", () => {
     const stillThere = await getTargetRole(owner.id, ownerRole.id);
     expect(stillThere?.title).toBe("Owner Secret Role");
     expect(stillThere?.roleBrief).toEqual(extractedBrief);
+  });
+
+  it("prevents a slow reextractRoleBriefAction from overwriting a concurrent manual Role Brief save", async () => {
+    const alice = await signIn("alice@example.com");
+    await saveTestKeys(alice.id, { anthropic: "sk-ant-alice-reextract" });
+    const role = await createTargetRole(alice.id, {
+      title: "Staff Engineer",
+      seniorityLevel: "Staff",
+      jobDescription: "Original JD",
+      roleBrief: extractedBrief,
+    });
+
+    const manualBrief: RoleBrief = {
+      seniorityLevel: "Staff",
+      summary: "Manual edit saved while Claude was still running.",
+      competencies: [{ competencyId: "ownership", barNote: "Manual ownership bar note." }],
+    };
+    const slowClaudeBrief: RoleBrief = {
+      seniorityLevel: "Principal",
+      summary: "Stale extracted brief that must not overwrite manual edit.",
+      competencies: [{ competencyId: "leadership", barNote: "Stale bar note." }],
+    };
+
+    stream.mockImplementationOnce(() => ({
+      finalMessage: async () => {
+        // Simulate a concurrent manual Role Brief edit finishing before Claude responds.
+        await updateRoleBrief(alice.id, role.id, manualBrief);
+        return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(slowClaudeBrief) }] };
+      },
+    }));
+
+    const result = await reextractRoleBriefAction(undefined, form({ roleId: role.id }));
+
+    expect(result).toMatchObject({
+      saved: false,
+      extracted: false,
+      extractionError: expect.stringMatching(/updated while extracting/i),
+    });
+    expect((await getTargetRole(alice.id, role.id))?.roleBrief).toEqual(manualBrief);
+  });
+
+  it("prevents updateTargetRoleAction with reextract from overwriting a concurrent manual Role Brief save", async () => {
+    const alice = await signIn("alice@example.com");
+    await saveTestKeys(alice.id, { anthropic: "sk-ant-alice-reextract" });
+    const role = await createTargetRole(alice.id, {
+      title: "Senior Engineer",
+      seniorityLevel: "Senior",
+      jobDescription: "Original JD",
+      roleBrief: extractedBrief,
+    });
+
+    const manualBrief: RoleBrief = {
+      seniorityLevel: "Senior",
+      summary: "Concurrent manual edit.",
+      competencies: [{ competencyId: "impact", barNote: "Manual impact bar note." }],
+    };
+
+    stream.mockImplementationOnce(() => ({
+      finalMessage: async () => {
+        await updateRoleBrief(alice.id, role.id, manualBrief);
+        return { stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(extractedBrief) }] };
+      },
+    }));
+
+    const result = await updateTargetRoleAction(
+      undefined,
+      form({
+        roleId: role.id,
+        title: "Staff Engineer",
+        company: "Acme",
+        seniorityLevel: "Staff",
+        jobDescription: "Updated JD",
+        reextract: "1",
+      }),
+    );
+
+    expect(result).toMatchObject({
+      saved: false,
+      extracted: false,
+      extractionError: expect.stringMatching(/updated while extracting/i),
+    });
+    expect((await getTargetRole(alice.id, role.id))?.roleBrief).toEqual(manualBrief);
+  });
+});
+
+describe("updateRoleBriefAction and domain validation", () => {
+  it("redirects to /login when signed out", async () => {
+    expect(
+      await redirectedTo(() =>
+        updateRoleBriefAction(
+          undefined,
+          form({
+            roleId: "00000000-0000-4000-8000-000000000000",
+            roleBrief: JSON.stringify(extractedBrief),
+          }),
+        ),
+      ),
+    ).toBe("/login");
+  });
+
+  it("updates only the Role Brief without requiring job description fields and enforces ownership", async () => {
+    const owner = await createUser("owner@example.com");
+    const ownerRole = await createTargetRole(owner.id, {
+      title: "Owner Role",
+      jobDescription: "Owner JD",
+      roleBrief: extractedBrief,
+    });
+
+    const alice = await signIn("alice@example.com");
+    const role = await createTargetRole(alice.id, {
+      title: "Staff Engineer",
+      company: "Acme",
+      seniorityLevel: "Staff",
+      jobDescription: "Keep this full JD untouched.",
+      roleBrief: null,
+    });
+
+    const updatedBrief: RoleBrief = {
+      seniorityLevel: "Principal",
+      summary: "Manually edited brief.",
+      competencies: [
+        { competencyId: "ownership", barNote: "Owns multi-quarter reliability initiatives." },
+        { competencyId: "collaboration", barNote: "Aligns product and platform squads." },
+      ],
+    };
+
+    const result = await updateRoleBriefAction(
+      undefined,
+      form({
+        roleId: role.id,
+        roleBrief: JSON.stringify(updatedBrief),
+      }),
+    );
+
+    expect(result).toEqual({ saved: true });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(await getTargetRole(alice.id, role.id)).toMatchObject({
+      title: "Staff Engineer",
+      company: "Acme",
+      seniorityLevel: "Staff",
+      jobDescription: "Keep this full JD untouched.",
+      roleBrief: updatedBrief,
+    });
+
+    // Rejects invalid UUID, missing/invalid brief, and another speaker's role.
+    expect(
+      await updateRoleBriefAction(undefined, form({ roleId: "not-a-uuid", roleBrief: JSON.stringify(updatedBrief) })),
+    ).toEqual({ error: "Target Role not found." });
+    expect(
+      await updateRoleBriefAction(undefined, form({ roleId: ownerRole.id, roleBrief: JSON.stringify(updatedBrief) })),
+    ).toEqual({ error: "Target Role not found." });
+    expect(await updateRoleBriefAction(undefined, form({ roleId: role.id, roleBrief: "not-json" }))).toEqual({
+      error: "Invalid Role Brief format.",
+    });
+    expect(await updateRoleBriefAction(undefined, form({ roleId: role.id }))).toEqual({
+      error: "Invalid Role Brief.",
+    });
+    expect((await getTargetRole(owner.id, ownerRole.id))?.roleBrief).toEqual(extractedBrief);
+  });
+
+  it("enforces Zod validation on direct domain calls to Roles write functions", async () => {
+    const alice = await createUser("alice@example.com");
+    const role = await createTargetRole(alice.id);
+
+    await expect(saveSpeakerProfile(alice.id, "x".repeat(RESUME_MAX_LENGTH + 1))).rejects.toThrow();
+    await expect(
+      createTargetRoleDomain(alice.id, {
+        title: "   ",
+        company: null,
+        seniorityLevel: "Staff",
+        jobDescription: "JD",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      createTargetRoleDomain(
+        alice.id,
+        { title: "Staff Engineer", company: null, seniorityLevel: "Staff", jobDescription: "JD" },
+        {
+          roleBrief: {
+            seniorityLevel: "Staff",
+            competencies: [{ competencyId: "not_real" as never, barNote: "Bad" }],
+          },
+        },
+      ),
+    ).rejects.toThrow();
+    await expect(
+      updateTargetRole(
+        alice.id,
+        role.id,
+        { title: "Staff Engineer", company: null, seniorityLevel: "Staff", jobDescription: "JD" },
+        { roleBrief: { seniorityLevel: "Staff", competencies: [] } },
+      ),
+    ).rejects.toThrow();
+    await expect(
+      updateRoleBrief(alice.id, role.id, {
+        seniorityLevel: "Staff",
+        competencies: [{ competencyId: "ownership", barNote: "   " }],
+      }),
+    ).rejects.toThrow();
   });
 });
 

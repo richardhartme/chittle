@@ -2,12 +2,11 @@ import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
-import { db } from "@/db";
-import { recordings } from "@/db/schema";
 import { startAssessment } from "@/lib/assessment";
 import { getCurrentUser } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { createRecordingRecord } from "@/lib/recordings";
 import { getTargetRole } from "@/lib/roles";
 import { getStorage, PayloadTooLargeError } from "@/lib/storage";
 import { getStory } from "@/lib/stories";
@@ -229,7 +228,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await db.insert(recordings).values({
+    await createRecordingRecord({
       id,
       userId: user.id,
       topicId: topic.id,

@@ -17,11 +17,12 @@ export async function checkProviderKey(provider: Provider, key: string): Promise
         headers: { Authorization: `Token ${key}` },
         signal: AbortSignal.timeout(10_000),
       });
+      await res.body?.cancel().catch(() => {});
       if (res.ok) return "valid";
       return isRejection(res.status) ? "rejected" : "unavailable";
     }
 
-    await new Anthropic({ apiKey: key, maxRetries: 1, timeout: 10_000 }).models.list({ limit: 1 });
+    await new Anthropic({ apiKey: key, maxRetries: 0, timeout: 10_000 }).models.list({ limit: 1 });
     return "valid";
   } catch (err) {
     return err instanceof APIError && isRejection(err.status) ? "rejected" : "unavailable";

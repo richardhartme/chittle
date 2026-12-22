@@ -2,9 +2,9 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 
 import { requireUser } from "@/lib/auth/session";
+import { isUuid, type SaveActionState } from "@/lib/forms";
 import { DEFAULT_SPEAK_SECONDS, setupHref } from "@/lib/practice";
 import {
   createStory,
@@ -18,10 +18,9 @@ import {
   type StoryInput,
 } from "@/lib/stories";
 
-type StoryFormState = { error?: string; saved?: boolean } | undefined;
 type StoryDraftActionResult = { draft: StoryInput } | { error: string };
 
-export async function createStoryAction(_prev: StoryFormState, formData: FormData): Promise<StoryFormState> {
+export async function createStoryAction(_prev: SaveActionState, formData: FormData): Promise<SaveActionState> {
   const user = await requireUser();
   const parsed = parseStoryFormData(formData);
   if (!parsed.success) return { error: parsed.error };
@@ -30,15 +29,15 @@ export async function createStoryAction(_prev: StoryFormState, formData: FormDat
   redirect(`/stories/${story.id}`);
 }
 
-export async function updateStoryAction(_prev: StoryFormState, formData: FormData): Promise<StoryFormState> {
+export async function updateStoryAction(_prev: SaveActionState, formData: FormData): Promise<SaveActionState> {
   const user = await requireUser();
-  const storyId = z.uuid().safeParse(formData.get("storyId"));
-  if (!storyId.success) return { error: "Story not found." };
+  const storyId = formData.get("storyId");
+  if (!isUuid(storyId)) return { error: "Story not found." };
 
   const parsed = parseStoryFormData(formData);
   if (!parsed.success) return { error: parsed.error };
 
-  const updated = await updateStory(user.id, storyId.data, parsed.data);
+  const updated = await updateStory(user.id, storyId, parsed.data);
   if (!updated) return { error: "Story not found." };
 
   refresh();
@@ -47,10 +46,10 @@ export async function updateStoryAction(_prev: StoryFormState, formData: FormDat
 
 export async function deleteStoryAction(formData: FormData) {
   const user = await requireUser();
-  const storyId = z.uuid().safeParse(formData.get("storyId"));
-  if (storyId.success) {
+  const storyId = formData.get("storyId");
+  if (isUuid(storyId)) {
     // Scoped to the signed-in user, so nobody can delete another speaker's story.
-    await deleteStory(user.id, storyId.data);
+    await deleteStory(user.id, storyId);
   }
   redirect("/stories");
 }
@@ -58,10 +57,10 @@ export async function deleteStoryAction(formData: FormData) {
 /** Starts a direct free-rehearsal recording session for one of the speaker's Stories. */
 export async function rehearseStoryAction(formData: FormData) {
   const user = await requireUser();
-  const storyId = z.uuid().safeParse(formData.get("storyId"));
-  if (!storyId.success) redirect("/stories");
+  const storyId = formData.get("storyId");
+  if (!isUuid(storyId)) redirect("/stories");
 
-  const story = await getStory(user.id, storyId.data);
+  const story = await getStory(user.id, storyId);
   if (!story) redirect("/stories");
 
   const topic = await findOrCreateRehearsalTopic(user.id, story);
@@ -85,10 +84,9 @@ export async function rehearseStoryAction(formData: FormData) {
  */
 export async function prepareStoryDraftAction(recordingId: string): Promise<StoryDraftActionResult> {
   const user = await requireUser();
-  const id = z.uuid().safeParse(recordingId);
-  if (!id.success) return { error: "Recording not found." };
+  if (!isUuid(recordingId)) return { error: "Recording not found." };
 
-  const outcome = await prepareStoryDraft(user.id, id.data);
+  const outcome = await prepareStoryDraft(user.id, recordingId);
   if (!outcome.ok) {
     return {
       error:
@@ -103,17 +101,17 @@ export async function prepareStoryDraftAction(recordingId: string): Promise<Stor
  * and redirects to the new Story's detail page.
  */
 export async function promoteRecordingToStoryAction(
-  _prev: StoryFormState,
+  _prev: SaveActionState,
   formData: FormData,
-): Promise<StoryFormState> {
+): Promise<SaveActionState> {
   const user = await requireUser();
-  const recordingId = z.uuid().safeParse(formData.get("recordingId"));
-  if (!recordingId.success) return { error: "Recording not found." };
+  const recordingId = formData.get("recordingId");
+  if (!isUuid(recordingId)) return { error: "Recording not found." };
 
   const parsed = parseStoryFormData(formData);
   if (!parsed.success) return { error: parsed.error };
 
-  const outcome = await promoteRecordingToStory(user.id, recordingId.data, parsed.data);
+  const outcome = await promoteRecordingToStory(user.id, recordingId, parsed.data);
   if (!outcome.ok) {
     return {
       error:
