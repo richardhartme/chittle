@@ -50,8 +50,8 @@ export function LevelMeter({ stream, compact = false }: { stream: MediaStream; c
 
   if (compact) {
     return (
-      <div className="interviewer-meter">
-        <span className="interviewer-meter-label" aria-hidden="true">
+      <div className="level-meter-inline">
+        <span className="level-meter-label" aria-hidden="true">
           Mic
         </span>
         {meter}

@@ -261,7 +261,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
           <div className={showStage ? "interviewer-stage" : "video-stage"} hidden={devices !== "ready"}>
             {showStage && <VirtualInterviewerBackdrop persona={persona} company={targetRole?.company} />}
             <div
-              className={showStage ? "interviewer-pip" : "video-stage-frame"}
+              className={showStage ? "interviewer-pip" : undefined}
               data-self-view-hidden={showStage && selfViewHidden ? "true" : undefined}
             >
               {hydrated && (
@@ -278,7 +278,6 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
                 <button
                   type="button"
                   className="interviewer-pip-toggle"
-                  aria-pressed={selfViewHidden}
                   onClick={() => setSelfViewHidden((hidden) => !hidden)}
                 >
                   {selfViewHidden ? "Show self-view" : "Hide self-view"}

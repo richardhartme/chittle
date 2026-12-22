@@ -730,6 +730,30 @@ video {
   transition: width 0.1s linear;
 }
 
+.level-meter-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.6rem;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.level-meter-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.level-meter-compact {
+  width: 4.5rem;
+  height: 0.6rem;
+  border-width: 1.5px;
+}
+
 /* Virtual Interviewer stage on the Record screen */
 
 .record-media-controls {
@@ -841,30 +865,6 @@ video {
   z-index: 2;
 }
 
-.interviewer-meter {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.3rem 0.6rem;
-  border: 2px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.interviewer-meter-label {
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--muted);
-}
-
-.level-meter-compact {
-  width: 4.5rem;
-  height: 0.6rem;
-  border-width: 1.5px;
-}
-
 @media (max-width: 720px) {
   .interviewer-pip {
     width: clamp(6.5rem, 26%, 9.5rem);
@@ -911,7 +911,7 @@ video {
     right: 0.5rem;
   }
 
-  .interviewer-meter {
+  .level-meter-inline {
     padding: 0.2rem 0.45rem;
     gap: 0.35rem;
   }

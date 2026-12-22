@@ -830,13 +830,13 @@ describe("Virtual Interviewer", () => {
 
     // Hide and show self-view while in ready phase.
     const hideSelfView = screen.getByRole("button", { name: "Hide self-view" });
-    expect(hideSelfView).toHaveAttribute("aria-pressed", "false");
+    expect(hideSelfView).not.toHaveAttribute("aria-pressed");
     await user.click(hideSelfView);
     expect(video).not.toBeVisible();
     expect(video.srcObject).toBe(initialStream);
 
     const showSelfView = screen.getByRole("button", { name: "Show self-view" });
-    expect(showSelfView).toHaveAttribute("aria-pressed", "true");
+    expect(showSelfView).not.toHaveAttribute("aria-pressed");
     await user.click(showSelfView);
     expect(video).toBeVisible();
 

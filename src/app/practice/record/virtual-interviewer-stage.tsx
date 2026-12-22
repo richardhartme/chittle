@@ -1,22 +1,17 @@
 "use client";
 
+import type { ComponentProps } from "react";
+
 import { Bubble } from "@/components/illustrations";
 
-export type InterviewerPersona = {
-  id: string;
-  shape: "round" | "square" | "wide";
-  mouth: "smile" | "flat" | "wry";
-  fill: string;
-  glasses?: boolean;
-  flip?: boolean;
-};
+export type InterviewerPersona = Pick<ComponentProps<typeof Bubble>, "shape" | "mouth" | "fill" | "glasses" | "flip">;
 
 /** Static cast of speech-bubble interviewers, rotated randomly per recording session. */
 export const INTERVIEWERS: readonly InterviewerPersona[] = [
-  { id: "sun-round", shape: "round", mouth: "smile", fill: "var(--pop-sun)", glasses: true },
-  { id: "lilac-square", shape: "square", mouth: "smile", fill: "var(--pop-lilac)", flip: true },
-  { id: "mint-wide", shape: "wide", mouth: "wry", fill: "var(--pop-mint)", glasses: true },
-  { id: "coral-round", shape: "round", mouth: "smile", fill: "var(--pop-coral)", flip: true },
+  { shape: "round", mouth: "smile", fill: "var(--pop-sun)", glasses: true },
+  { shape: "square", mouth: "smile", fill: "var(--pop-lilac)", flip: true },
+  { shape: "wide", mouth: "wry", fill: "var(--pop-mint)", glasses: true },
+  { shape: "round", mouth: "smile", fill: "var(--pop-coral)", flip: true },
 ] as const;
 
 export function pickRandomInterviewerIndex(): number {
@@ -38,7 +33,7 @@ type Props = {
 export function VirtualInterviewerBackdrop({ persona, company }: Props) {
   return (
     <>
-      <div className="interviewer-figure" data-interviewer={persona.id}>
+      <div className="interviewer-figure">
         <Bubble
           shape={persona.shape}
           mouth={persona.mouth}
