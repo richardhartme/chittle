@@ -15,7 +15,7 @@ import {
 import { assessmentStateColumns, toAssessmentState, type AssessmentState } from "@/lib/assessment/status";
 import { listTargetRoles } from "@/lib/roles";
 
-import { freeRehearsalTopicText, isFreeRehearsalTopic, storyInputSchema, type StoryInput } from "./constants";
+import { freeRehearsalTopicText, storyInputSchema, type StoryInput } from "./constants";
 import { buildCompetencyCoverage, type CompetencyCoverageMatrix } from "./coverage";
 
 export * from "./constants";
@@ -95,35 +95,39 @@ export async function deleteStory(userId: string, storyId: string): Promise<bool
 }
 
 /**
- * Finds or creates a private custom topic in the Behavioural (STAR) category for rehearsing a
- * Story directly. Reusing the same topic lets retake comparisons track progress across rehearsals.
+ * Finds or creates a private custom topic in the Behavioural (STAR) category structurally linked
+ * to a Story via `topics.story_id`. Reusing the same topic keeps retake comparisons connected even
+ * after renaming the Story, and avoids collisions or races across concurrent clicks.
  */
-export async function findOrCreateRehearsalTopic(userId: string, story: Pick<Story, "title">): Promise<Topic | null> {
+export async function findOrCreateRehearsalTopic(
+  userId: string,
+  story: Pick<Story, "id" | "title">,
+): Promise<Topic | null> {
   const [behavioural] = await db.select().from(categories).where(eq(categories.slug, "behavioural"));
   const category = behavioural ?? (await db.select().from(categories).orderBy(asc(categories.name)).limit(1))[0];
   if (!category) return null;
 
   const text = freeRehearsalTopicText(story.title);
+  const [inserted] = await db
+    .insert(topics)
+    .values({ categoryId: category.id, text, source: "custom", userId, storyId: story.id })
+    .onConflictDoNothing({
+      target: [topics.userId, topics.storyId],
+      where: sql`${topics.storyId} is not null`,
+    })
+    .returning();
+  if (inserted) return inserted;
+
   const [existing] = await db
     .select()
     .from(topics)
-    .where(
-      and(
-        eq(topics.categoryId, category.id),
-        eq(topics.userId, userId),
-        eq(topics.source, "custom"),
-        eq(topics.text, text),
-      ),
-    )
-    .orderBy(desc(topics.createdAt))
+    .where(and(eq(topics.userId, userId), eq(topics.storyId, story.id)))
     .limit(1);
-  if (existing) return existing;
+  if (!existing) return null;
+  if (existing.text === text) return existing;
 
-  const [created] = await db
-    .insert(topics)
-    .values({ categoryId: category.id, text, source: "custom", userId })
-    .returning();
-  return created;
+  const [updated] = await db.update(topics).set({ text }).where(eq(topics.id, existing.id)).returning();
+  return updated ?? existing;
 }
 
 type StoryTake = {
@@ -156,14 +160,16 @@ type StoryTakeHistory = {
   scoreProgression: StoryScorePoint[];
 };
 
-const EMPTY_TAKE_HISTORY: StoryTakeHistory = {
-  takes: [],
-  takeCount: 0,
-  scoredCount: 0,
-  bestScore: null,
-  latestScore: null,
-  scoreProgression: [],
-};
+function emptyTakeHistory(): StoryTakeHistory {
+  return {
+    takes: [],
+    takeCount: 0,
+    scoredCount: 0,
+    bestScore: null,
+    latestScore: null,
+    scoreProgression: [],
+  };
+}
 
 /**
  * Lists all recordings linked to a speaker's Story, newest first, labelled by question/angle (or
@@ -171,7 +177,7 @@ const EMPTY_TAKE_HISTORY: StoryTakeHistory = {
  * `userId`.
  */
 export async function getStoryTakeHistory(userId: string, storyId: string): Promise<StoryTakeHistory> {
-  if (!z.uuid().safeParse(storyId).success) return EMPTY_TAKE_HISTORY;
+  if (!z.uuid().safeParse(storyId).success) return emptyTakeHistory();
 
   const rows = await db
     .select({
@@ -181,6 +187,7 @@ export async function getStoryTakeHistory(userId: string, storyId: string): Prom
       mimeType: recordings.mimeType,
       topicId: recordings.topicId,
       topicText: topics.text,
+      topicStoryId: topics.storyId,
       categoryName: categories.name,
       assessment: assessmentStateColumns,
       totalScore: assessments.totalScore,
@@ -192,11 +199,11 @@ export async function getStoryTakeHistory(userId: string, storyId: string): Prom
     .where(and(eq(recordings.userId, userId), eq(recordings.storyId, storyId)))
     .orderBy(desc(recordings.createdAt));
 
-  if (rows.length === 0) return EMPTY_TAKE_HISTORY;
+  if (rows.length === 0) return emptyTakeHistory();
 
   const takes: StoryTake[] = rows.map((row) => {
     const assessmentStatus = toAssessmentState(row.assessment).status;
-    const freeRehearsal = isFreeRehearsalTopic(row.topicText);
+    const freeRehearsal = row.topicStoryId === storyId;
     return {
       id: row.id,
       createdAt: row.createdAt,

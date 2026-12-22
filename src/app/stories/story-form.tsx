@@ -53,7 +53,7 @@ export function StoryForm(props: Props) {
           {state.error}
         </p>
       )}
-      {state?.saved && (
+      {state?.saved && !pending && (
         <p className="story-saved" role="status">
           Saved.
         </p>

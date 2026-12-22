@@ -2,9 +2,11 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { recordings, stories, topics } from "@/db/schema";
+import { CUSTOM_TOPIC_LENGTH } from "@/lib/practice";
 import {
   createAssessedRecording,
   createCategory,
+  createCustomTopic,
   createRecording,
   createTargetRole,
   createTopic,
@@ -14,7 +16,7 @@ import {
 } from "@/test/db";
 import { formDataOf as form } from "@/test/form";
 
-import { freeRehearsalTopicText, isFreeRehearsalTopic, parseStoryFormData } from "./constants";
+import { freeRehearsalTopicText, isFreeRehearsalTopic, parseStoryFormData, storyInputSchema } from "./constants";
 
 import {
   createStory,
@@ -85,7 +87,7 @@ describe("parseStoryFormData", () => {
     });
   });
 
-  it("rejects invalid competency IDs", () => {
+  it("rejects invalid competency IDs with the same message in both schema and form parser", () => {
     expect(
       parseStoryFormData(
         form({
@@ -97,6 +99,15 @@ describe("parseStoryFormData", () => {
       success: false,
       error: "Choose competencies from the list.",
     });
+
+    const schemaResult = storyInputSchema.safeParse({
+      title: "Valid title",
+      competencies: ["ownership", "not_a_real_competency"],
+    });
+    expect(schemaResult.success).toBe(false);
+    if (!schemaResult.success) {
+      expect(schemaResult.error.issues[0]?.message).toBe("Choose competencies from the list.");
+    }
   });
 
   it("rejects invalid readiness values", () => {
@@ -280,14 +291,17 @@ describe("stories store", () => {
 });
 
 describe("free rehearsal helpers", () => {
-  it("formats and recognises free rehearsal topic text", () => {
+  it("formats and recognises free rehearsal topic text capped at CUSTOM_TOPIC_LENGTH.max", () => {
     const text = freeRehearsalTopicText("Migrating payments without downtime");
     expect(text).toBe("Free rehearsal: Migrating payments without downtime");
     expect(isFreeRehearsalTopic(text)).toBe(true);
     expect(isFreeRehearsalTopic("Tell me about a time you led a migration.")).toBe(false);
+
+    const longText = freeRehearsalTopicText("x".repeat(CUSTOM_TOPIC_LENGTH.max + 50));
+    expect(longText).toHaveLength(CUSTOM_TOPIC_LENGTH.max);
   });
 
-  it("creates and reuses a private custom topic in behavioural for direct story rehearsal", async () => {
+  it("creates and reuses a private custom topic linked structurally to the story", async () => {
     const user = await createUser();
     const other = await createUser("other@example.com");
     const behavioural = await createCategory("behavioural", "Behavioural", "star");
@@ -309,6 +323,7 @@ describe("free rehearsal helpers", () => {
     expect(first?.categoryId).toBe(behavioural.id);
     expect(first?.source).toBe("custom");
     expect(first?.userId).toBe(user.id);
+    expect(first?.storyId).toBe(story.id);
     expect(isFreeRehearsalTopic(first!.text)).toBe(true);
 
     // Another user gets their own private topic, never reusing the first user's.
@@ -316,6 +331,141 @@ describe("free rehearsal helpers", () => {
     expect(otherTopic?.id).not.toBe(first?.id);
     expect(otherTopic?.userId).toBe(other.id);
     expect(await db.select().from(topics)).toHaveLength(2);
+  });
+
+  it("reuses the same rehearsal topic after renaming a story so retake comparisons stay linked", async () => {
+    const user = await createUser();
+    await createCategory("behavioural", "Behavioural", "star");
+    const story = await createStory(user.id, {
+      title: "Original migration title",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+    });
+
+    const beforeRename = await findOrCreateRehearsalTopic(user.id, story);
+    const renamed = (await updateStory(user.id, story.id, {
+      title: "Renamed zero-downtime migration",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "practising",
+    }))!;
+    const afterRename = await findOrCreateRehearsalTopic(user.id, renamed);
+
+    expect(beforeRename).not.toBeNull();
+    expect(afterRename?.id).toBe(beforeRename?.id);
+    expect(afterRename?.storyId).toBe(story.id);
+    expect(afterRename?.text).toBe("Free rehearsal: Renamed zero-downtime migration");
+    expect(await db.select().from(topics)).toHaveLength(1);
+  });
+
+  it("creates distinct rehearsal topics for two stories that share the same title", async () => {
+    const user = await createUser();
+    await createCategory("behavioural", "Behavioural", "star");
+    const storyA = await createStory(user.id, {
+      title: "Database outage",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+    });
+    const storyB = await createStory(user.id, {
+      title: "Database outage",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+    });
+
+    const topicA = await findOrCreateRehearsalTopic(user.id, storyA);
+    const topicB = await findOrCreateRehearsalTopic(user.id, storyB);
+
+    expect(topicA).not.toBeNull();
+    expect(topicB).not.toBeNull();
+    expect(topicA?.id).not.toBe(topicB?.id);
+    expect(topicA?.storyId).toBe(storyA.id);
+    expect(topicB?.storyId).toBe(storyB.id);
+    expect(await db.select().from(topics)).toHaveLength(2);
+  });
+
+  it("resolves concurrent findOrCreateRehearsalTopic calls to a single topic without duplicates", async () => {
+    const user = await createUser();
+    await createCategory("behavioural", "Behavioural", "star");
+    const story = await createStory(user.id, {
+      title: "Concurrent rehearsal story",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+    });
+
+    const results = await Promise.all([
+      findOrCreateRehearsalTopic(user.id, story),
+      findOrCreateRehearsalTopic(user.id, story),
+      findOrCreateRehearsalTopic(user.id, story),
+    ]);
+
+    expect(results[0]).not.toBeNull();
+    expect(results[1]?.id).toBe(results[0]?.id);
+    expect(results[2]?.id).toBe(results[0]?.id);
+    expect(await db.select().from(topics)).toHaveLength(1);
+  });
+
+  it("enforces database constraints on topics.story_id and detaches cleanly on story deletion", async () => {
+    const user = await createUser();
+    const behavioural = await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id);
+    const story = await createStory(user.id, {
+      title: "Constrained story",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+    });
+
+    // story_id requires user_id to be non-null.
+    await expect(
+      db.insert(topics).values({
+        categoryId: behavioural.id,
+        text: "Invalid shared story topic",
+        source: "generated",
+        userId: null,
+        storyId: story.id,
+      }),
+    ).rejects.toThrow();
+
+    // story_id requires target_role_id to be null.
+    await expect(
+      db.insert(topics).values({
+        categoryId: behavioural.id,
+        text: "Invalid role+story topic",
+        source: "custom",
+        userId: user.id,
+        targetRoleId: role.id,
+        storyId: story.id,
+      }),
+    ).rejects.toThrow();
+
+    const rehearsal = (await findOrCreateRehearsalTopic(user.id, story))!;
+    expect(rehearsal.storyId).toBe(story.id);
+
+    await deleteStory(user.id, story.id);
+    const [afterDelete] = await db.select().from(topics).where(eq(topics.id, rehearsal.id));
+    expect(afterDelete.storyId).toBeNull();
   });
 });
 
@@ -464,6 +614,59 @@ describe("getStoryTakeHistory", () => {
       latestScore: null,
       scoreProgression: [],
     });
+  });
+
+  it("does not misclassify a custom topic starting with 'Free rehearsal: ' when storyId is null", async () => {
+    const user = await createUser();
+    const behavioural = await createCategory("behavioural", "Behavioural", "star");
+    const story = await createStory(user.id, {
+      title: "Billing migration",
+      situation: "",
+      task: "",
+      action: "",
+      result: "",
+      competencies: [],
+      readiness: "draft",
+    });
+    const customLookalike = await createCustomTopic(
+      user.id,
+      behavioural.id,
+      "Free rehearsal: Tell me how you prioritise under pressure",
+    );
+    const take = await createAssessedRecording(user.id, customLookalike.id, {
+      storyId: story.id,
+      totalScore: 775,
+    });
+
+    const history = await getStoryTakeHistory(user.id, story.id);
+    expect(history.takes).toHaveLength(1);
+    expect(history.takes[0]).toMatchObject({
+      id: take.id,
+      isFreeRehearsal: false,
+      angleLabel: "Free rehearsal: Tell me how you prioritise under pressure",
+    });
+  });
+
+  it("returns fresh empty take history instances so mutating one does not affect subsequent calls", async () => {
+    const user = await createUser();
+    const first = await getStoryTakeHistory(user.id, "not-a-uuid");
+    first.takes.push({
+      id: "mutated",
+      createdAt: new Date(),
+      durationSeconds: 10,
+      mimeType: "audio/webm",
+      topicId: "t",
+      topicText: "t",
+      categoryName: "c",
+      angleLabel: "a",
+      isFreeRehearsal: false,
+      assessmentStatus: "none",
+      totalScore: null,
+    });
+
+    const second = await getStoryTakeHistory(user.id, "not-a-uuid");
+    expect(second.takes).toEqual([]);
+    expect(second).not.toBe(first);
   });
 });
 

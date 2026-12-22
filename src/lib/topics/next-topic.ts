@@ -124,7 +124,9 @@ export async function categoryTopics(
 
   const [shared, custom] = await Promise.all([
     inCategory(isNull(topics.userId)).orderBy(asc(topics.text)),
-    inCategory(eq(topics.userId, userId)).orderBy(desc(topics.createdAt)),
+    inCategory(and(eq(topics.userId, userId), eq(topics.source, "custom"), isNull(topics.storyId))).orderBy(
+      desc(topics.createdAt),
+    ),
   ]);
   return { topics: shared, customTopics: custom };
 }

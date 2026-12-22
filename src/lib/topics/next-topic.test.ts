@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { topics, userSeenTopics } from "@/db/schema";
 import { resetRateLimits } from "@/lib/rate-limit";
+import { findOrCreateRehearsalTopic } from "@/lib/stories";
 import {
   createCategory,
   createCustomTopic,
   createSpeakerProfile,
+  createStory,
   createTargetRole,
   createTopic,
   createUser,
@@ -222,6 +224,27 @@ describe("categoryTopics", () => {
     await nextTopic(user.id, "a");
 
     expect((await categoryTopics(user.id, "a")).topics).toHaveLength(1);
+  });
+
+  it("excludes private role-tailored generated topics and story free-rehearsal topics from customTopics", async () => {
+    const user = await createUser();
+    const behavioural = await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id);
+    const story = await createStory(user.id, { title: "Zero-downtime migration" });
+
+    const writtenCustom = await createCustomTopic(user.id, behavioural.id, "My own question");
+    await findOrCreateRehearsalTopic(user.id, story);
+    await db.insert(topics).values({
+      categoryId: behavioural.id,
+      text: "Role-tailored generated question",
+      source: "generated",
+      userId: user.id,
+      targetRoleId: role.id,
+    });
+
+    const result = await categoryTopics(user.id, "behavioural");
+    expect(result.customTopics).toEqual([{ id: writtenCustom.id, text: "My own question" }]);
+    expect(result.topics).toEqual([]);
   });
 });
 
@@ -449,14 +472,12 @@ describe("nextTopic with a Target Role", () => {
     expect((await categoryTopics(bob.id, "behavioural")).customTopics).toEqual([]);
     expect((await categoryTopics(bob.id, "behavioural")).topics).toEqual([]);
 
-    // Alice can still see and pick her own private role-tailored topic.
+    // Alice can still look up her own private role-tailored topic directly, but it does not leak into customTopics.
     expect(await findTopic(alice.id, privateTopic.id)).toEqual({
       id: privateTopic.id,
       text: "Alice's secret role question",
       category: "behavioural",
     });
-    expect((await categoryTopics(alice.id, "behavioural")).customTopics).toEqual([
-      { id: privateTopic.id, text: "Alice's secret role question" },
-    ]);
+    expect((await categoryTopics(alice.id, "behavioural")).customTopics).toEqual([]);
   });
 });

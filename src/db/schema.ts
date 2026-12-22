@@ -83,6 +83,8 @@ export const topics = pgTable(
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     // Optional Target Role this private topic was generated for. Detaches cleanly if the role is deleted.
     targetRoleId: uuid("target_role_id").references(() => targetRoles.id, { onDelete: "set null" }),
+    // Optional Story this private rehearsal topic belongs to. Detaches cleanly if the story is deleted.
+    storyId: uuid("story_id").references(() => stories.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -90,14 +92,19 @@ export const topics = pgTable(
     uniqueIndex("topics_category_text_unique")
       .on(t.categoryId, t.text)
       .where(sql`${t.userId} is null`),
+    // Each speaker has at most one structural free-rehearsal topic per Story.
+    uniqueIndex("topics_user_story_rehearsal_unique")
+      .on(t.userId, t.storyId)
+      .where(sql`${t.storyId} is not null`),
     index("topics_user_category_idx").on(t.userId, t.categoryId),
     index("topics_user_category_role_idx").on(t.userId, t.categoryId, t.targetRoleId),
     // Predefined topics are always shared; custom topics always have an owner; generated topics may be
     // either shared (user_id is null) or private role-tailored (user_id is not null). A target_role_id
-    // is only ever allowed on a private user-owned topic.
+    // is only ever allowed on a private user-owned topic, and a story_id is only ever allowed on a
+    // private user-owned topic without a target_role_id.
     check(
       "topics_owner_matches_source",
-      sql`(${t.source}::text <> 'predefined' or ${t.userId} is null) and (${t.source}::text <> 'custom' or ${t.userId} is not null) and (${t.targetRoleId} is null or ${t.userId} is not null)`,
+      sql`(${t.source}::text <> 'predefined' or ${t.userId} is null) and (${t.source}::text <> 'custom' or ${t.userId} is not null) and (${t.targetRoleId} is null or ${t.userId} is not null) and (${t.storyId} is null or (${t.userId} is not null and ${t.targetRoleId} is null))`,
     ),
   ],
 );
@@ -295,7 +302,7 @@ export const targetRoles = pgTable(
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("target_roles_user_created_idx").on(t.userId, t.createdAt)],
+  (t) => [index("target_roles_user_updated_idx").on(t.userId, t.updatedAt)],
 );
 
 export type User = typeof users.$inferSelect;

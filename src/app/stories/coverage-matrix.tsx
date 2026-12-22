@@ -10,6 +10,7 @@ import { STORY_READINESS_LABELS } from "@/lib/stories/constants";
 import {
   addStoryForCompetencyHref,
   buildCompetencyCoverage,
+  type CompetencyCoverageMatrix,
   type CoverageStory,
   practiseGapHref,
 } from "@/lib/stories/coverage";
@@ -26,14 +27,18 @@ type CoverageMatrixProps = {
   stories: readonly CoverageStory[];
   targetRoles: readonly CoverageRole[];
   initialRoleId?: string | null;
+  initialMatrix?: CompetencyCoverageMatrix;
 };
 
-export function CoverageMatrix({ stories, targetRoles, initialRoleId = null }: CoverageMatrixProps) {
+export function CoverageMatrix({ stories, targetRoles, initialRoleId = null, initialMatrix }: CoverageMatrixProps) {
   const validInitial = initialRoleId && targetRoles.some((r) => r.id === initialRoleId) ? initialRoleId : "";
   const [selectedRoleId, setSelectedRoleId] = useState<string>(validInitial);
 
   const selectedRole = selectedRoleId ? (targetRoles.find((r) => r.id === selectedRoleId) ?? null) : null;
-  const matrix = buildCompetencyCoverage(stories, selectedRole ? selectedRole.roleBrief : undefined);
+  const matrix =
+    initialMatrix && selectedRoleId === validInitial
+      ? initialMatrix
+      : buildCompetencyCoverage(stories, selectedRole ? selectedRole.roleBrief : undefined);
 
   function handleRoleChange(nextRoleId: string) {
     setSelectedRoleId(nextRoleId);
