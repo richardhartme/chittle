@@ -16,7 +16,7 @@ import {
 } from "@/test/db";
 import { formDataOf as form } from "@/test/form";
 
-import { freeRehearsalTopicText, isFreeRehearsalTopic, parseStoryFormData, storyInputSchema } from "./constants";
+import { freeRehearsalTopicText, parseStoryFormData, storyInputSchema } from "./constants";
 
 import {
   createStory,
@@ -291,11 +291,9 @@ describe("stories store", () => {
 });
 
 describe("free rehearsal helpers", () => {
-  it("formats and recognises free rehearsal topic text capped at CUSTOM_TOPIC_LENGTH.max", () => {
+  it("formats free rehearsal topic text capped at CUSTOM_TOPIC_LENGTH.max", () => {
     const text = freeRehearsalTopicText("Migrating payments without downtime");
     expect(text).toBe("Free rehearsal: Migrating payments without downtime");
-    expect(isFreeRehearsalTopic(text)).toBe(true);
-    expect(isFreeRehearsalTopic("Tell me about a time you led a migration.")).toBe(false);
 
     const longText = freeRehearsalTopicText("x".repeat(CUSTOM_TOPIC_LENGTH.max + 50));
     expect(longText).toHaveLength(CUSTOM_TOPIC_LENGTH.max);
@@ -324,7 +322,7 @@ describe("free rehearsal helpers", () => {
     expect(first?.source).toBe("custom");
     expect(first?.userId).toBe(user.id);
     expect(first?.storyId).toBe(story.id);
-    expect(isFreeRehearsalTopic(first!.text)).toBe(true);
+    expect(first?.text).toBe("Free rehearsal: Cutting checkout latency");
 
     // Another user gets their own private topic, never reusing the first user's.
     const otherTopic = await findOrCreateRehearsalTopic(other.id, story);

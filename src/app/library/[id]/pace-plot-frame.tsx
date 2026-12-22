@@ -4,7 +4,7 @@ import { linearScale, timeTicks, wpmAxis } from "./pace-chart-geometry";
 
 export const PLOT = { height: 210, top: 22, right: 52, bottom: 26, left: 38 } as const;
 
-export const count = (n: number, noun: string, plural = `${noun}s`) =>
+export const formatCount = (n: number, noun: string, plural = `${noun}s`) =>
   n === 0 ? `no ${plural}` : `${n} ${n === 1 ? noun : plural}`;
 
 /** The plot area's scales and gridlines at a width, shared by WPM over time and pace variation. */

@@ -313,6 +313,88 @@ describe("TargetRoleCard", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: /edit details/i })).toBeInTheDocument());
   });
 
+  it("displays an optimistic-lock conflict notice from updateTargetRoleAction and clears it on cancel or subsequent save", async () => {
+    const conflictMessage =
+      "This Target Role was updated while extracting the Role Brief. Your recent edits were kept — re-extract again if you still want to replace the brief.";
+    mockUpdateTargetRole.mockResolvedValueOnce({
+      saved: false,
+      extracted: false,
+      extractionError: conflictMessage,
+    });
+
+    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
+
+    const titleInput = screen.getByLabelText(/job title/i);
+    fireEvent.change(titleInput, { target: { value: "Principal Platform Engineer" } });
+    fireEvent.click(screen.getByRole("button", { name: /save & re-extract role brief/i }));
+
+    await waitFor(() => expect(screen.getByText(conflictMessage)).toBeInTheDocument());
+    expect(titleInput).toHaveValue("Principal Platform Engineer");
+
+    // Cancelling and re-opening edit details clears the conflict notice.
+    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(screen.queryByText(conflictMessage)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
+    expect(screen.queryByText(conflictMessage)).not.toBeInTheDocument();
+
+    // Another conflict followed by a successful save also clears the notice.
+    mockUpdateTargetRole
+      .mockResolvedValueOnce({ saved: false, extracted: false, extractionError: conflictMessage })
+      .mockResolvedValueOnce({ saved: true, extracted: false });
+
+    fireEvent.click(screen.getByRole("button", { name: /save & re-extract role brief/i }));
+    await waitFor(() => expect(screen.getByText(conflictMessage)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /edit details/i })).toBeInTheDocument());
+    expect(screen.queryByText(conflictMessage)).not.toBeInTheDocument();
+  });
+
+  it("shows 'Saving…' rather than stale 'Extracting…' when submitting plainly after a failed re-extract", async () => {
+    let resolveReextract!: (value: { saved: boolean; extracted: boolean; extractionError?: string }) => void;
+    mockUpdateTargetRole.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveReextract = resolve;
+        }),
+    );
+
+    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Save & re-extract Role Brief" }));
+
+    // While re-extracting, only the re-extract button shows "Extracting…".
+    await waitFor(() => expect(screen.getByRole("button", { name: "Extracting…" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+
+    resolveReextract({ saved: false, extracted: false, extractionError: "Conflict while extracting." });
+    await waitFor(() => expect(screen.getByText("Conflict while extracting.")).toBeInTheDocument());
+
+    // Now submit the form without clicking the re-extract button (e.g. pressing Enter in an input).
+    let resolveSave!: (value: { saved: boolean; extracted: boolean }) => void;
+    mockUpdateTargetRole.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    const form = screen.getByLabelText(/job title/i).closest("form")!;
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled());
+    expect(screen.getByRole("button", { name: "Save & re-extract Role Brief" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Extracting…" })).not.toBeInTheDocument();
+
+    const plainSubmitData = mockUpdateTargetRole.mock.calls[1][1] as FormData;
+    expect(plainSubmitData.get("reextract")).toBeNull();
+
+    resolveSave({ saved: true, extracted: false });
+    await waitFor(() => expect(screen.getByRole("button", { name: /edit details/i })).toBeInTheDocument());
+  });
+
   it("renders its own scoped seniority datalist when editing details and tolerates unknown persisted competency IDs", () => {
     const roleWithUnknownComp: TargetRole = {
       ...sampleRole,

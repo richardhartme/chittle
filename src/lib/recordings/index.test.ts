@@ -29,6 +29,7 @@ import {
   createRecordingRecord,
   deleteOwnedRecording,
   getOwnedRecording,
+  getOwnedRecordingFile,
   getRecordingAssessmentState,
   triggerRecordingAssessment,
 } from ".";
@@ -61,6 +62,28 @@ describe("recordings domain module", () => {
     expect(await getRecordingAssessmentState(alice.id, "not-a-uuid")).toBeNull();
     expect(await getRecordingAssessmentState(bob.id, recording.id)).toBeNull();
     expect(await getRecordingAssessmentState(alice.id, recording.id)).toEqual({ status: "done", error: null });
+  });
+
+  it("projects only storageKey, mimeType, and sizeBytes in getOwnedRecordingFile and enforces ownership", async () => {
+    const alice = await createUser("alice@example.com");
+    const bob = await createUser("bob@example.com");
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const topic = await createTopic(category.id, "Tell me about a project.");
+    const recording = await createRecording(alice.id, topic.id, {
+      mimeType: "audio/mp4",
+      sizeBytes: 2048,
+    });
+
+    expect(await getOwnedRecordingFile(alice.id, "not-a-uuid")).toBeNull();
+    expect(await getOwnedRecordingFile(bob.id, recording.id)).toBeNull();
+
+    const file = await getOwnedRecordingFile(alice.id, recording.id);
+    expect(file).toEqual({
+      storageKey: recording.storageKey,
+      mimeType: "audio/mp4",
+      sizeBytes: 2048,
+    });
+    expect(Object.keys(file!).sort()).toEqual(["mimeType", "sizeBytes", "storageKey"]);
   });
 
   it("creates a recording record via createRecordingRecord", async () => {

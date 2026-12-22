@@ -21,17 +21,9 @@ export type OwnedRecording = {
   durationSeconds: number;
 };
 
-export type CreateRecordingRecordInput = {
-  id: string;
-  userId: string;
-  topicId: string;
-  storyId: string | null;
-  targetRoleId: string | null;
-  storageKey: string;
-  mimeType: string;
-  sizeBytes: number;
-  durationSeconds: number;
-};
+export type CreateRecordingRecordInput = OwnedRecording;
+
+export type OwnedRecordingFile = Pick<OwnedRecording, "storageKey" | "mimeType" | "sizeBytes">;
 
 /** Loads a speaker-owned recording, or null if missing, invalid ID, or owned by another speaker. */
 export async function getOwnedRecording(userId: string, recordingId: string): Promise<OwnedRecording | null> {
@@ -48,6 +40,21 @@ export async function getOwnedRecording(userId: string, recordingId: string): Pr
       mimeType: recordings.mimeType,
       sizeBytes: recordings.sizeBytes,
       durationSeconds: recordings.durationSeconds,
+    })
+    .from(recordings)
+    .where(and(eq(recordings.id, recordingId), eq(recordings.userId, userId)));
+  return recording ?? null;
+}
+
+/** Loads only the file metadata needed to stream a speaker-owned recording, or null if not found/not owned. */
+export async function getOwnedRecordingFile(userId: string, recordingId: string): Promise<OwnedRecordingFile | null> {
+  if (!isUuid(recordingId)) return null;
+
+  const [recording] = await db
+    .select({
+      storageKey: recordings.storageKey,
+      mimeType: recordings.mimeType,
+      sizeBytes: recordings.sizeBytes,
     })
     .from(recordings)
     .where(and(eq(recordings.id, recordingId), eq(recordings.userId, userId)));

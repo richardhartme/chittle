@@ -27,7 +27,7 @@ const generatedTopicsSchema = z.object({
 
 const SHARED_SYSTEM_PROMPT =
   "You write realistic interview questions in British English for candidates preparing for job interviews. " +
-  "Each prompt is a single interview question someone could answer in two to five minutes, suited to the " +
+  "Each topic is a single interview question someone could answer in two to five minutes, suited to the " +
   "requested interview category. " +
   UNTRUSTED_DATA_GUIDANCE;
 

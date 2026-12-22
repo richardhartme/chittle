@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth/session";
-import { getOwnedRecording } from "@/lib/recordings";
+import { getOwnedRecordingFile } from "@/lib/recordings";
 import { type ByteRange, getStorage } from "@/lib/storage";
 
 type ParsedRange = { kind: "none" } | { kind: "range"; range: ByteRange } | { kind: "unsatisfiable" };
@@ -28,7 +28,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/recordings/[
 
   const { id } = await ctx.params;
   // Scoped to the owner, so another user's recording is indistinguishable from a missing one.
-  const recording = await getOwnedRecording(user.id, id);
+  const recording = await getOwnedRecordingFile(user.id, id);
   if (!recording) return new Response("Not found", { status: 404 });
 
   const parsedRange = parseRange(request.headers.get("range"));

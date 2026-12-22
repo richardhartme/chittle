@@ -7,7 +7,7 @@ import { IDEAL_ACTIVE_WPM, WINDOW_SECONDS, type Measurement } from "@/lib/assess
 import { whole } from "@/lib/format";
 
 import { smoothPath, type Point } from "./pace-chart-geometry";
-import { count, PLOT, plotFrame, ThresholdLine } from "./pace-plot-frame";
+import { formatCount, PLOT, plotFrame, ThresholdLine } from "./pace-plot-frame";
 
 /** Windowed WPM as a smoothed line against seconds, over the ideal band and the rush and drag thresholds. */
 export function WpmOverTime({ pace }: { pace: Measurement["pace"] }) {
@@ -74,7 +74,7 @@ export function WpmOverTime({ pace }: { pace: Measurement["pace"] }) {
         </svg>
       </div>
       <p id={`${id}-summary`} className="sr-only" aria-hidden="true">
-        {`Your pace was between ${whole(range[0])} and ${whole(range[1])} WPM across ${count(windows.length, "window")} of about ${WINDOW_SECONDS} seconds. The average was ${whole(average)} WPM. The ideal is ${IDEAL_ACTIVE_WPM.min}–${IDEAL_ACTIVE_WPM.max} WPM.`}
+        {`Your pace was between ${whole(range[0])} and ${whole(range[1])} WPM across ${formatCount(windows.length, "window")} of about ${WINDOW_SECONDS} seconds. The average was ${whole(average)} WPM. The ideal is ${IDEAL_ACTIVE_WPM.min}–${IDEAL_ACTIVE_WPM.max} WPM.`}
       </p>
       <p className="muted chart-explanation">
         Your words per minute every {WINDOW_SECONDS} seconds or so. The green band is the ideal {IDEAL_ACTIVE_WPM.min}–

@@ -11,7 +11,7 @@ export type StoryDraftSource = {
   targetRoleCompetencies: readonly CompetencyId[];
 };
 
-const PROMPT_PREFIXES = [
+const TOPIC_PREFIXES = [
   /^tell me about a time when you\s+/i,
   /^tell me about a time you\s+/i,
   /^tell me about a time\s+/i,
@@ -153,7 +153,7 @@ const MAX_SUGGESTED_COMPETENCIES = 3;
 function deriveTitle(topic: string): string {
   const cleaned = topic.trim().replace(/[?.!]+$/, "");
   let title = cleaned;
-  for (const prefix of PROMPT_PREFIXES) {
+  for (const prefix of TOPIC_PREFIXES) {
     if (prefix.test(title)) {
       title = title.replace(prefix, "").trim();
       break;

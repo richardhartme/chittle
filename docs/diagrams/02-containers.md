@@ -17,7 +17,7 @@ flowchart TB
         web["<b>Web application</b><br/>[Container: Next.js 16 App Router on Node.js 24]<br/><br/>Server-rendered pages, server actions and<br/>API route handlers. Runs the assessment<br/>pipeline in after() once a response is sent"]
         db[("<b>Database</b><br/>[Container: PostgreSQL 17]<br/><br/>Users, sessions, magic links, categories,<br/>topics, recordings, encrypted provider keys,<br/>transcripts, assessments, focus votes,<br/>progress insights")]
         files[("<b>Recording storage</b><br/>[Container: local filesystem, STORAGE_DIR]<br/><br/>Recording files in the browser's format<br/>(WebM or MP4), keyed per speaker")]
-        tooling["<b>Database tooling</b><br/>[Container: drizzle-kit and tsx scripts]<br/><br/>Applies migrations from drizzle/ and seeds<br/>categories, predefined topics and the demo account"]
+        tooling["<b>Database tooling</b><br/>[Container: Drizzle migrator and seed scripts]<br/><br/>Applies migrations from drizzle/ and seeds<br/>categories, predefined topics and the demo account"]
     end
 
     deepgram["<b>Deepgram</b><br/>[External System]"]

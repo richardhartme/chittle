@@ -6,7 +6,7 @@ import { useWidth } from "@/components/use-width";
 import { DRAG_FACTOR, RUSH_FACTOR, ZONE_MIN_WORDS, type Measurement, type Segment } from "@/lib/assessment/measure";
 import { whole } from "@/lib/format";
 
-import { count, PLOT, plotFrame, ThresholdLine } from "./pace-plot-frame";
+import { formatCount, PLOT, plotFrame, ThresholdLine } from "./pace-plot-frame";
 
 const percent = (factor: number) => Math.round(Math.abs(factor - 1) * 100);
 
@@ -25,11 +25,11 @@ export function PaceVariation({ pace }: { pace: Measurement["pace"] }) {
   const zone = (s: Segment) => (rushStarts.has(s.start) ? "rush" : dragStarts.has(s.start) ? "drag" : "speech");
   const wpms = segments.map((s) => s.wpm);
   const summary = [
-    `${count(segments.length, "stretch", "stretches")} of speech`,
+    `${formatCount(segments.length, "stretch", "stretches")} of speech`,
     `from ${whole(Math.min(...wpms))} to ${whole(Math.max(...wpms))} WPM`,
     baselineWpm !== null ? `against a baseline of ${whole(baselineWpm)} WPM.` : "with no baseline to compare against.",
     baselineWpm !== null
-      ? `${count(pace.rushZones.length, "rush zone")} and ${count(pace.dragZones.length, "drag zone")}.`
+      ? `${formatCount(pace.rushZones.length, "rush zone")} and ${formatCount(pace.dragZones.length, "drag zone")}.`
       : "",
   ].join(" ");
   return (

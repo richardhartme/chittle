@@ -9,7 +9,7 @@ import {
 } from "@/lib/claude";
 import type { CastFocusVote } from "@/lib/focus-votes";
 import { focusVotesSection } from "@/lib/focus-votes/prompt";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, oneDecimal, whole } from "@/lib/format";
 import { FRAMEWORKS, type FrameworkId } from "@/lib/frameworks";
 import {
   type PromptTargetRole,
@@ -125,9 +125,6 @@ Guidance:
 - Write in British English, speaking to the speaker as "you".
 - The transcript comes from speech recognition, so ignore transcription errors and missing punctuation.
 - ${UNTRUSTED_DATA_GUIDANCE}`;
-
-const oneDecimal = (n: number) => (Math.round(n * 10) / 10).toString();
-const whole = (n: number) => Math.round(n).toString();
 
 function metrics(measured: Measurement): string {
   const { pace, fillers, pronunciation, sentences, scores, subScores } = measured;
