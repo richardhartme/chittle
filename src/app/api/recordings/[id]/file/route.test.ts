@@ -55,6 +55,7 @@ describe("GET /api/recordings/[id]/file", () => {
       expect(res.headers.get("Content-Length")).toBe("10");
       expect(res.headers.get("Accept-Ranges")).toBe("bytes");
       expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
       expect(res.headers.get("Content-Range")).toBeNull();
       expect(await res.text()).toBe("0123456789");
     });
@@ -68,6 +69,7 @@ describe("GET /api/recordings/[id]/file", () => {
       expect(res.status).toBe(206);
       expect(res.headers.get("Content-Range")).toBe("bytes 2-5/10");
       expect(res.headers.get("Content-Length")).toBe("4");
+      expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
       expect(await res.text()).toBe("2345");
     });
 
@@ -101,6 +103,32 @@ describe("GET /api/recordings/[id]/file", () => {
 
       expect(res.status).toBe(416);
       expect(res.headers.get("Content-Range")).toBe("bytes */10");
+      expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    });
+
+    it("serves a suffix range as 206", async () => {
+      const user = await signIn();
+      const recording = await seedRecording(user.id);
+
+      const res = await get(recording.id, "bytes=-4");
+
+      expect(res.status).toBe(206);
+      expect(res.headers.get("Content-Range")).toBe("bytes 6-9/10");
+      expect(res.headers.get("Content-Length")).toBe("4");
+      expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(await res.text()).toBe("6789");
+    });
+
+    it("clamps a suffix range larger than the file", async () => {
+      const user = await signIn();
+      const recording = await seedRecording(user.id);
+
+      const res = await get(recording.id, "bytes=-999");
+
+      expect(res.status).toBe(206);
+      expect(res.headers.get("Content-Range")).toBe("bytes 0-9/10");
+      expect(res.headers.get("Content-Length")).toBe("10");
+      expect(await res.text()).toBe("0123456789");
     });
 
     it("answers 416 for a reversed range", async () => {
@@ -109,7 +137,21 @@ describe("GET /api/recordings/[id]/file", () => {
       expect((await get(recording.id, "bytes=5-2")).status).toBe(416);
     });
 
-    it.each(["bytes=-5", "items=0-5", "bytes=0-1,3-4", "garbage"])(
+    it.each(["bytes=-0", "bytes=99999999999999999999-", "bytes=0-99999999999999999999", "bytes=-99999999999999999999"])(
+      "answers 416 for unsatisfiable or unsafe integer range %j",
+      async (range) => {
+        const user = await signIn();
+        const recording = await seedRecording(user.id);
+
+        const res = await get(recording.id, range);
+
+        expect(res.status).toBe(416);
+        expect(res.headers.get("Content-Range")).toBe("bytes */10");
+        expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      },
+    );
+
+    it.each(["items=0-5", "bytes=0-1,3-4", "bytes=-", "garbage"])(
       "ignores unsupported range header %j and serves the whole file",
       async (range) => {
         const user = await signIn();
@@ -149,6 +191,21 @@ describe("GET /api/recordings/[id]/file", () => {
       await rm(path.join(temp.root, recording.storageKey));
 
       expect((await get(recording.id)).status).toBe(404);
+    });
+
+    it("does not return 416 for a non-range GET on a 0-byte file, while returning 416 for a range GET", async () => {
+      const user = await signIn();
+      const recording = await createRecording(user.id, topicId, { mimeType: "video/webm", sizeBytes: 0 });
+      await temp.storage().put(recording.storageKey, streamOf(""));
+
+      const plainRes = await get(recording.id);
+      expect(plainRes.status).toBe(404);
+      expect(plainRes.headers.get("X-Content-Type-Options")).toBe("nosniff");
+
+      const rangeRes = await get(recording.id, "bytes=-5");
+      expect(rangeRes.status).toBe(416);
+      expect(rangeRes.headers.get("Content-Range")).toBe("bytes */0");
+      expect(rangeRes.headers.get("X-Content-Type-Options")).toBe("nosniff");
     });
   });
 });

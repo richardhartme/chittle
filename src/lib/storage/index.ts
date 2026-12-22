@@ -3,7 +3,8 @@ import { env } from "@/lib/env";
 import { LocalStorage } from "./local";
 import type { Storage } from "./types";
 
-export type { Storage } from "./types";
+export { PayloadTooLargeError } from "./types";
+export type { ByteRange, PutOptions, Storage } from "./types";
 
 const globalForStorage = globalThis as unknown as { storage?: Storage };
 

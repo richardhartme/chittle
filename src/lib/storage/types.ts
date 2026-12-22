@@ -1,3 +1,17 @@
+export type ByteRange = { start: number; end?: number } | { suffix: number };
+
+export interface PutOptions {
+  /** Maximum number of bytes accepted from the stream before aborting with `PayloadTooLargeError`. */
+  maxBytes?: number;
+}
+
+export class PayloadTooLargeError extends Error {
+  constructor(public readonly maxBytes: number) {
+    super(`Payload exceeds maximum size of ${maxBytes} bytes`);
+    this.name = "PayloadTooLargeError";
+  }
+}
+
 export interface StoredObject {
   stream: ReadableStream<Uint8Array>;
   size: number;
@@ -8,9 +22,9 @@ export interface StoredObject {
 
 export interface Storage {
   /** Writes the stream to `key` and returns the number of bytes stored. */
-  put(key: string, data: ReadableStream<Uint8Array>): Promise<number>;
-  /** Opens `key`, optionally restricted to an inclusive byte range. */
-  get(key: string, range?: { start: number; end?: number }): Promise<StoredObject>;
+  put(key: string, data: ReadableStream<Uint8Array>, options?: PutOptions): Promise<number>;
+  /** Opens `key`, optionally restricted to an inclusive byte range or suffix length. */
+  get(key: string, range?: ByteRange): Promise<StoredObject>;
   /** Deletes `key`. Missing objects are ignored. */
   delete(key: string): Promise<void>;
   /** Deletes everything under `prefix` (e.g. all of a user's recordings). */
