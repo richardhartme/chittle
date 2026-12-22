@@ -239,6 +239,14 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
   const persona = INTERVIEWERS[interviewerIndex];
   const needsMicLevel = Boolean(stream && devices === "ready" && (mode === "audio" || showStage));
   const mic = useMicLevel(needsMicLevel ? stream : null);
+  const backdrop = showStage && (
+    <VirtualInterviewerBackdrop
+      persona={persona}
+      company={targetRole?.company}
+      subscribeMicLevel={mic.subscribe}
+      isRecording={phase === "recording"}
+    />
+  );
 
   return (
     <div className="stack">
@@ -262,14 +270,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
         )}
         {mode === "video" && (
           <div className={showStage ? "interviewer-stage" : "video-stage"} hidden={devices !== "ready"}>
-            {showStage && (
-              <VirtualInterviewerBackdrop
-                persona={persona}
-                company={targetRole?.company}
-                subscribeMicLevel={mic.subscribe}
-                isRecording={phase === "recording"}
-              />
-            )}
+            {backdrop}
             <div
               className={showStage ? "interviewer-pip" : undefined}
               data-self-view-hidden={showStage && selfViewHidden ? "true" : undefined}
@@ -298,14 +299,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
         )}
         {mode === "audio" && devices === "ready" && stream && (
           <div className={showStage ? "interviewer-stage" : undefined}>
-            {showStage && (
-              <VirtualInterviewerBackdrop
-                persona={persona}
-                company={targetRole?.company}
-                subscribeMicLevel={mic.subscribe}
-                isRecording={phase === "recording"}
-              />
-            )}
+            {backdrop}
             <div className={showStage ? "interviewer-corner-meter" : undefined}>
               <LevelMeter level={mic.level} compact={showStage} />
             </div>

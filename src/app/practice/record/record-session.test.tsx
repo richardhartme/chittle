@@ -751,6 +751,13 @@ describe("attached Target Role", () => {
 });
 
 describe("Virtual Interviewer", () => {
+  async function speakAndPause(advance: (ms: number) => Promise<void>) {
+    micSample = 220;
+    await advance(800);
+    micSample = 128;
+    await advance(500);
+  }
+
   it("defaults to off, reads and writes localStorage, honours the initial prop, and forwards state in Change setup", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<RecordSession topic={topic} speakSeconds={60} mode="video" />);
@@ -953,10 +960,7 @@ describe("Virtual Interviewer", () => {
     const figure = () => container.querySelector(".interviewer-figure")!;
 
     // Before recording starts, speech + pause does not trigger a nod.
-    micSample = 220;
-    await advance(800);
-    micSample = 128;
-    await advance(500);
+    await speakAndPause(advance);
     expect(figure()).not.toHaveAttribute("data-nodding", "true");
 
     // During recording, speech followed by a brief pause triggers a nod.
@@ -974,14 +978,42 @@ describe("Virtual Interviewer", () => {
     expect(figure()).not.toHaveAttribute("data-nodding", "true");
 
     // Another speech + pause immediately within the cooldown does not bob erratically.
-    micSample = 220;
-    await advance(800);
-    micSample = 128;
-    await advance(500);
+    await speakAndPause(advance);
     expect(figure()).not.toHaveAttribute("data-nodding", "true");
 
     // Still only a single AudioContext shared between the level meter and the interviewer.
     expect(FakeAudioContext.instances).toHaveLength(1);
+  });
+
+  it("does not fire a delayed phantom nod when silence continues past cooldown after a cooldown speech+pause", async () => {
+    const advance = useFakeClock();
+    const user = userEvent.setup();
+    const { container } = render(<RecordSession topic={topic} speakSeconds={60} mode="audio" interviewer={true} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    await vi.waitFor(() => expect(FakeAudioContext.instances).toHaveLength(1));
+
+    const figure = () => container.querySelector(".interviewer-figure")!;
+
+    await user.click(startButton());
+    await speakAndPause(advance);
+    expect(figure()).toHaveAttribute("data-nodding", "true");
+
+    // Let the first nod finish, then speak and pause again while still inside the 6s cooldown.
+    await advance(1000);
+    expect(figure()).not.toHaveAttribute("data-nodding", "true");
+
+    await speakAndPause(advance);
+    expect(figure()).not.toHaveAttribute("data-nodding", "true");
+
+    // Stay silent well past cooldown; no delayed phantom nod should fire.
+    for (let elapsed = 0; elapsed < 7000; elapsed += 200) {
+      await advance(200);
+      expect(figure()).not.toHaveAttribute("data-nodding", "true");
+    }
+
+    // Fresh speech + pause after cooldown still nods normally.
+    await speakAndPause(advance);
+    expect(figure()).toHaveAttribute("data-nodding", "true");
   });
 
   it("observes live speech energy for nods in video mode when Virtual Interviewer is enabled", async () => {
@@ -992,10 +1024,7 @@ describe("Virtual Interviewer", () => {
     await vi.waitFor(() => expect(FakeAudioContext.instances).toHaveLength(1));
 
     await user.click(startButton());
-    micSample = 220;
-    await advance(800);
-    micSample = 128;
-    await advance(500);
+    await speakAndPause(advance);
 
     expect(container.querySelector(".interviewer-figure")).toHaveAttribute("data-nodding", "true");
   });
@@ -1058,10 +1087,7 @@ describe("Virtual Interviewer", () => {
 
     // No nodding on speech + pause while reduced motion is enabled.
     await user.click(startButton());
-    micSample = 220;
-    await advance(800);
-    micSample = 128;
-    await advance(500);
+    await speakAndPause(advance);
     expect(figure()).not.toHaveAttribute("data-nodding", "true");
 
     // When reduced motion turns off, live cues resume; turning it back on clears them immediately.
@@ -1069,10 +1095,7 @@ describe("Virtual Interviewer", () => {
       mediaQuery.matches = false;
       for (const listener of listeners) listener();
     });
-    micSample = 220;
-    await advance(800);
-    micSample = 128;
-    await advance(500);
+    await speakAndPause(advance);
     expect(figure()).toHaveAttribute("data-nodding", "true");
 
     act(() => {

@@ -122,12 +122,14 @@ export function VirtualInterviewerBackdrop({ persona, company, subscribeMicLevel
       } else if (level <= PAUSE_THRESHOLD) {
         if (speechMs >= MIN_SPEECH_MS) {
           pauseMs += dt;
-          if (pauseMs >= PAUSE_TRIGGER_MS && now >= cooldownUntil && nodUntil === 0) {
-            nodUntil = now + NOD_DURATION_MS;
-            cooldownUntil = now + NOD_COOLDOWN_MS;
+          if (pauseMs >= PAUSE_TRIGGER_MS) {
+            if (now >= cooldownUntil && nodUntil === 0) {
+              nodUntil = now + NOD_DURATION_MS;
+              cooldownUntil = now + NOD_COOLDOWN_MS;
+              setNodding(true);
+            }
             speechMs = 0;
             pauseMs = 0;
-            setNodding(true);
           }
         } else {
           speechMs = 0;
