@@ -223,6 +223,39 @@ describe("scoreJudgement", () => {
       expect(opening(' "Ship it." ')).toBe("Ship it.");
       expect(opening("Ship the “new” plan.")).toBe("Ship the “new” plan.");
     });
+
+    it("matches hedges, discourse fillers, and shorter ways across multi-token words and punctuation-only tokens", () => {
+      const trickyWords = [
+        { word: "I", punctuated_word: "I", start: 0, end: 0.2, confidence: 0.95 },
+        { word: "—", punctuated_word: "—", start: 0.2, end: 0.25, confidence: 0.95 },
+        { word: "think", punctuated_word: "think", start: 0.25, end: 0.5, confidence: 0.95 },
+        { word: "e.g.", punctuated_word: "e.g.", start: 0.5, end: 0.8, confidence: 0.95 },
+        { word: "foo/bar", punctuated_word: "foo/bar", start: 0.8, end: 1.2, confidence: 0.95 },
+        { word: "you", punctuated_word: "you", start: 1.2, end: 1.4, confidence: 0.95 },
+        { word: "...", punctuated_word: "...", start: 1.4, end: 1.45, confidence: 0.95 },
+        { word: "know", punctuated_word: "know.", start: 1.45, end: 1.7, confidence: 0.95 },
+      ];
+      const trickyMeasured = measure(trickyWords, 10);
+      const { judged } = scoreJudgement({
+        judgement: judgementFixture({
+          hedges: [{ phrase: "I think", count: 1 }],
+          discourseFillers: [{ phrase: "you know", count: 1 }],
+          coachInsights: {
+            ...judgementFixture().coachInsights,
+            shorterWays: [{ original: "I think e.g. foo/bar you know", shorter: "Use foo/bar." }],
+          },
+        }),
+        measured: trickyMeasured,
+        words: trickyWords,
+        durationSeconds: 10,
+      });
+
+      expect(judged.hedges.breakdown).toEqual([{ phrase: "i think", count: 1 }]);
+      expect(judged.fillers.breakdown).toEqual([{ word: "you know", count: 1 }]);
+      expect(judged.coachInsights?.shorterWays).toEqual([
+        { original: "I think e.g. foo/bar you know", shorter: "Use foo/bar.", savedWords: 5 },
+      ]);
+    });
   });
 
   describe("follow-up questions", () => {

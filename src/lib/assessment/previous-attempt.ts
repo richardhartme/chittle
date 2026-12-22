@@ -1,10 +1,10 @@
-import { and, desc, eq, isNotNull, lt } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 
 import { db } from "@/db";
 import { assessments, recordings } from "@/db/schema";
 
 import type { DimensionKey } from "./dimensions";
-import { dimensionScoreColumns } from "./status";
+import { dimensionScoreColumns, scoredAssessmentOf } from "./status";
 
 /** The scores of the attempt a retake is compared with. */
 export type PreviousAttempt = { recordingId: string; total: number; scores: Record<DimensionKey, number | null> };
@@ -28,11 +28,9 @@ export async function previousAttempt(recording: {
     .innerJoin(assessments, eq(assessments.recordingId, recordings.id))
     .where(
       and(
-        eq(recordings.userId, recording.userId),
+        scoredAssessmentOf(recording.userId),
         eq(recordings.topicId, recording.topicId),
         lt(recordings.createdAt, recording.createdAt),
-        eq(assessments.status, "done"),
-        isNotNull(assessments.totalScore),
       ),
     )
     .orderBy(desc(recordings.createdAt))

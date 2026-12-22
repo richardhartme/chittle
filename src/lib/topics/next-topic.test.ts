@@ -39,16 +39,22 @@ afterEach(() => vi.restoreAllMocks());
 
 const seenBy = async () => (await db.select().from(userSeenTopics)).map((s) => s.topicId);
 
+const okTopic = (result: Awaited<ReturnType<typeof nextTopic>>) => {
+  expect(result.status).toBe("ok");
+  if (result.status !== "ok") throw new Error(`Expected ok, got ${result.status}`);
+  return result.topic;
+};
+
 describe("nextTopic", () => {
-  it("returns null for an unknown category", async () => {
+  it("returns category_not_found for an unknown category", async () => {
     const user = await createUser();
-    expect(await nextTopic(user.id, "nope")).toBeNull();
+    expect(await nextTopic(user.id, "nope")).toEqual({ status: "category_not_found" });
   });
 
-  it("returns null for a category with no topics", async () => {
+  it("returns exhausted for a category with no topics", async () => {
     const user = await createUser();
     const category = await createCategory("empty");
-    expect(await nextTopic(user.id, category.slug)).toBeNull();
+    expect(await nextTopic(user.id, category.slug)).toEqual({ status: "exhausted" });
   });
 
   it("returns a topic from the requested category and marks it as seen", async () => {
@@ -58,9 +64,9 @@ describe("nextTopic", () => {
     const topic = await createTopic(category.id, "In category");
     await createTopic(other.id, "Elsewhere");
 
-    const result = await nextTopic(user.id, "a");
+    const result = okTopic(await nextTopic(user.id, "a"));
 
-    expect(result?.id).toBe(topic.id);
+    expect(result.id).toBe(topic.id);
     expect(await seenBy()).toEqual([topic.id]);
   });
 
@@ -70,10 +76,10 @@ describe("nextTopic", () => {
     const created = await Promise.all(["one", "two", "three"].map((t) => createTopic(category.id, t)));
 
     const served = [];
-    for (let i = 0; i < created.length; i++) served.push((await nextTopic(user.id, "a"))!.id);
+    for (let i = 0; i < created.length; i++) served.push(okTopic(await nextTopic(user.id, "a")).id);
 
     expect(new Set(served)).toEqual(new Set(created.map((t) => t.id)));
-    expect(await nextTopic(user.id, "a")).toBeNull();
+    expect(await nextTopic(user.id, "a")).toEqual({ status: "exhausted" });
   });
 
   it("tracks seen topics per user", async () => {
@@ -82,9 +88,9 @@ describe("nextTopic", () => {
     const category = await createCategory("a");
     const topic = await createTopic(category.id, "only one");
 
-    expect((await nextTopic(alice.id, "a"))?.id).toBe(topic.id);
-    expect(await nextTopic(alice.id, "a")).toBeNull();
-    expect((await nextTopic(bob.id, "a"))?.id).toBe(topic.id);
+    expect(okTopic(await nextTopic(alice.id, "a")).id).toBe(topic.id);
+    expect(await nextTopic(alice.id, "a")).toEqual({ status: "exhausted" });
+    expect(okTopic(await nextTopic(bob.id, "a")).id).toBe(topic.id);
   });
 
   it("serves predefined topics before generated ones", async () => {
@@ -93,12 +99,12 @@ describe("nextTopic", () => {
     const generated = await Promise.all(["g1", "g2", "g3", "g4"].map((t) => createTopic(category.id, t, "generated")));
     const predefined = await Promise.all(["p1", "p2"].map((t) => createTopic(category.id, t, "predefined")));
 
-    const first = await nextTopic(user.id, "a");
-    const second = await nextTopic(user.id, "a");
-    const third = await nextTopic(user.id, "a");
+    const first = okTopic(await nextTopic(user.id, "a"));
+    const second = okTopic(await nextTopic(user.id, "a"));
+    const third = okTopic(await nextTopic(user.id, "a"));
 
-    expect(new Set([first!.id, second!.id])).toEqual(new Set(predefined.map((t) => t.id)));
-    expect(generated.map((t) => t.id)).toContain(third!.id);
+    expect(new Set([first.id, second.id])).toEqual(new Set(predefined.map((t) => t.id)));
+    expect(generated.map((t) => t.id)).toContain(third.id);
   });
 
   it("never serves a custom topic, the user's own or anyone else's", async () => {
@@ -108,7 +114,7 @@ describe("nextTopic", () => {
     await createCustomTopic(user.id, category.id, "Mine");
     await createCustomTopic(other.id, category.id, "Theirs");
 
-    expect(await nextTopic(user.id, "a")).toBeNull();
+    expect(await nextTopic(user.id, "a")).toEqual({ status: "exhausted" });
   });
 
   describe("when topics run out", () => {
@@ -116,7 +122,7 @@ describe("nextTopic", () => {
       const user = await createUser();
       await createCategory("a");
 
-      expect(await nextTopic(user.id, "a")).toBeNull();
+      expect(await nextTopic(user.id, "a")).toEqual({ status: "exhausted" });
       expect(generateTopics).not.toHaveBeenCalled();
     });
 
@@ -129,20 +135,20 @@ describe("nextTopic", () => {
         return 1;
       });
 
-      const result = await nextTopic(user.id, "a");
+      const result = okTopic(await nextTopic(user.id, "a"));
 
       expect(generateTopics).toHaveBeenCalledWith(expect.objectContaining({ id: category.id, slug: "a" }));
-      expect(result?.text).toBe("Fresh topic");
-      expect(await seenBy()).toEqual([result!.id]);
+      expect(result.text).toBe("Fresh topic");
+      expect(await seenBy()).toEqual([result.id]);
     });
 
-    it("returns null if generation adds nothing new", async () => {
+    it("returns exhausted if generation adds nothing new", async () => {
       const user = await createUser();
       await createCategory("a");
       vi.mocked(canGenerateTopics).mockReturnValue(true);
       vi.mocked(generateTopics).mockResolvedValue(0);
 
-      expect(await nextTopic(user.id, "a")).toBeNull();
+      expect(await nextTopic(user.id, "a")).toEqual({ status: "exhausted" });
       expect(await seenBy()).toEqual([]);
     });
 
@@ -179,9 +185,9 @@ describe("categoryTopics", () => {
 
     const result = await categoryTopics(user.id, "a");
 
-    expect(result.topics.map((t) => t.text)).toEqual(["Apple", "Banana"]);
-    expect(Object.keys(result.topics[0]).sort()).toEqual(["id", "text"]);
-    expect(result.customTopics).toEqual([]);
+    expect(result?.topics.map((t) => t.text)).toEqual(["Apple", "Banana"]);
+    expect(Object.keys(result!.topics[0]).sort()).toEqual(["id", "text"]);
+    expect(result?.customTopics).toEqual([]);
   });
 
   it("lists the user's custom topics in the category separately, newest first", async () => {
@@ -199,11 +205,11 @@ describe("categoryTopics", () => {
 
     const result = await categoryTopics(user.id, "a");
 
-    expect(result.customTopics).toEqual([
+    expect(result?.customTopics).toEqual([
       { id: newer.id, text: "Newer" },
       { id: older.id, text: "Older" },
     ]);
-    expect(result.topics.map((t) => t.text)).toEqual(["Shared"]);
+    expect(result?.topics.map((t) => t.text)).toEqual(["Shared"]);
   });
 
   it("leaves out other users' custom topics", async () => {
@@ -214,9 +220,34 @@ describe("categoryTopics", () => {
     expect(await categoryTopics(user.id, "a")).toEqual({ topics: [], customTopics: [] });
   });
 
-  it("returns empty lists for an unknown category", async () => {
+  it("returns null for an unknown category", async () => {
     const user = await createUser();
-    expect(await categoryTopics(user.id, "nope")).toEqual({ topics: [], customTopics: [] });
+    expect(await categoryTopics(user.id, "nope")).toBeNull();
+  });
+
+  it("caps returned shared and custom topic lists at 200 items each", async () => {
+    const user = await createUser();
+    const category = await createCategory("a");
+    await db.insert(topics).values(
+      Array.from({ length: 205 }, (_, i) => ({
+        categoryId: category.id,
+        text: `Shared topic ${String(i).padStart(3, "0")}`,
+        source: "predefined" as const,
+      })),
+    );
+    await db.insert(topics).values(
+      Array.from({ length: 205 }, (_, i) => ({
+        categoryId: category.id,
+        text: `Custom topic ${String(i).padStart(3, "0")}`,
+        source: "custom" as const,
+        userId: user.id,
+      })),
+    );
+
+    const result = await categoryTopics(user.id, "a");
+
+    expect(result?.topics).toHaveLength(200);
+    expect(result?.customTopics).toHaveLength(200);
   });
 
   it("includes topics the user has already seen", async () => {
@@ -225,7 +256,7 @@ describe("categoryTopics", () => {
     await createTopic(category.id, "seen");
     await nextTopic(user.id, "a");
 
-    expect((await categoryTopics(user.id, "a")).topics).toHaveLength(1);
+    expect((await categoryTopics(user.id, "a"))?.topics).toHaveLength(1);
   });
 
   it("excludes private role-tailored generated topics and story free-rehearsal topics from customTopics", async () => {
@@ -245,8 +276,8 @@ describe("categoryTopics", () => {
     });
 
     const result = await categoryTopics(user.id, "behavioural");
-    expect(result.customTopics).toEqual([{ id: writtenCustom.id, text: "My own question" }]);
-    expect(result.topics).toEqual([]);
+    expect(result?.customTopics).toEqual([{ id: writtenCustom.id, text: "My own question" }]);
+    expect(result?.topics).toEqual([]);
   });
 });
 
@@ -279,7 +310,7 @@ describe("chooseTopic", () => {
 
     await chooseTopic(user.id, "a", topic.id);
 
-    expect(await nextTopic(user.id, "a")).toBeNull();
+    expect(await nextTopic(user.id, "a")).toEqual({ status: "exhausted" });
   });
 
   it("returns null when the topic is in a different category", async () => {
@@ -398,6 +429,20 @@ describe("findTopic", () => {
 });
 
 describe("nextTopic with a Target Role", () => {
+  it("rejects a Target Role owned by a different user without generating topics", async () => {
+    const alice = await createUser();
+    const bob = await createUser();
+    await saveTestKeys(bob.id, { anthropic: "sk-ant-bob" });
+    await createCategory("behavioural", "Behavioural", "star");
+    const aliceRole = await createTargetRole(alice.id);
+
+    const result = await nextTopic(bob.id, "behavioural", aliceRole);
+
+    expect(result).toEqual({ status: "target_role_not_found" });
+    expect(generateRoleTopics).not.toHaveBeenCalled();
+    expect(generateTopics).not.toHaveBeenCalled();
+  });
+
   it("generates and serves a private role-tailored topic using the speaker's Anthropic key, even if shared topics exist", async () => {
     const user = await createUser();
     await saveTestKeys(user.id, { anthropic: "sk-ant-user-byok" });
@@ -416,13 +461,44 @@ describe("nextTopic with a Target Role", () => {
       return 1;
     });
 
-    const result = await nextTopic(user.id, "behavioural", role);
+    const result = okTopic(await nextTopic(user.id, "behavioural", role));
 
-    expect(result?.text).toBe("Tailored for this role");
-    expect(result?.userId).toBe(user.id);
-    expect(result?.targetRoleId).toBe(role.id);
+    expect(result.text).toBe("Tailored for this role");
+    expect(result.userId).toBe(user.id);
+    expect(result.targetRoleId).toBe(role.id);
     expect(generateRoleTopics).toHaveBeenCalledWith(user.id, category, role, profile, "sk-ant-user-byok");
-    expect(await seenBy()).toEqual([result!.id]);
+    expect(await seenBy()).toEqual([result.id]);
+  });
+
+  it("coalesces concurrent role-tailored generation requests so rapid double-clicks only call Claude once", async () => {
+    const user = await createUser();
+    await saveTestKeys(user.id, { anthropic: "sk-ant-user-byok" });
+    await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id);
+
+    let releaseGeneration!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseGeneration = resolve;
+    });
+
+    vi.mocked(generateRoleTopics).mockImplementation(async (uid, cat, targetRole) => {
+      await gate;
+      await db.insert(topics).values([
+        { categoryId: cat.id, text: "Role question 1", source: "generated", userId: uid, targetRoleId: targetRole.id },
+        { categoryId: cat.id, text: "Role question 2", source: "generated", userId: uid, targetRoleId: targetRole.id },
+      ]);
+      return 2;
+    });
+
+    const firstPromise = nextTopic(user.id, "behavioural", role);
+    const secondPromise = nextTopic(user.id, "behavioural", role);
+    releaseGeneration();
+
+    const [first, second] = await Promise.all([firstPromise, secondPromise]);
+
+    expect(generateRoleTopics).toHaveBeenCalledTimes(1);
+    expect(first.status).toBe("ok");
+    expect(second.status).toBe("ok");
   });
 
   it("reuses unseen private topics already generated for that role before generating again", async () => {
@@ -443,27 +519,37 @@ describe("nextTopic with a Target Role", () => {
       .returning();
     vi.mocked(generateRoleTopics).mockResolvedValue(0);
 
-    const forA = await nextTopic(user.id, "behavioural", roleA);
-    expect(forA?.id).toBe(existingA.id);
+    const forA = okTopic(await nextTopic(user.id, "behavioural", roleA));
+    expect(forA.id).toBe(existingA.id);
     expect(generateRoleTopics).not.toHaveBeenCalled();
 
     // Switching to Role B does not serve Role A's private topic.
     const forB = await nextTopic(user.id, "behavioural", roleB);
-    expect(forB).toBeNull();
+    expect(forB).toEqual({ status: "exhausted" });
     expect(generateRoleTopics).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to shared unseen topics when the speaker has no Anthropic key (even if the server key is set)", async () => {
+  it("falls back to shared unseen topics and shared topic generation when the speaker has no Anthropic key", async () => {
     const user = await createUser();
     const category = await createCategory("behavioural", "Behavioural", "star");
     const shared = await createTopic(category.id, "Shared question");
     const role = await createTargetRole(user.id);
     vi.mocked(canGenerateTopics).mockReturnValue(true);
+    vi.mocked(generateTopics).mockImplementation(async (c) => {
+      await createTopic(c.id, "Fresh shared fallback topic", "generated");
+      return 1;
+    });
 
-    const result = await nextTopic(user.id, "behavioural", role);
-
-    expect(result?.id).toBe(shared.id);
+    const first = okTopic(await nextTopic(user.id, "behavioural", role));
+    expect(first.id).toBe(shared.id);
     expect(generateRoleTopics).not.toHaveBeenCalled();
+    expect(generateTopics).not.toHaveBeenCalled();
+
+    // Once predefined shared topics run out, falls back to generating shared topics.
+    const second = okTopic(await nextTopic(user.id, "behavioural", role));
+    expect(second.text).toBe("Fresh shared fallback topic");
+    expect(generateRoleTopics).not.toHaveBeenCalled();
+    expect(generateTopics).toHaveBeenCalledTimes(1);
   });
 
   it("keeps private role-tailored topics invisible to other users", async () => {
@@ -482,11 +568,11 @@ describe("nextTopic with a Target Role", () => {
       })
       .returning();
 
-    expect(await nextTopic(bob.id, "behavioural")).toBeNull();
+    expect(await nextTopic(bob.id, "behavioural")).toEqual({ status: "exhausted" });
     expect(await chooseTopic(bob.id, "behavioural", privateTopic.id)).toBeNull();
     expect(await findTopic(bob.id, privateTopic.id)).toBeNull();
-    expect((await categoryTopics(bob.id, "behavioural")).customTopics).toEqual([]);
-    expect((await categoryTopics(bob.id, "behavioural")).topics).toEqual([]);
+    expect((await categoryTopics(bob.id, "behavioural"))?.customTopics).toEqual([]);
+    expect((await categoryTopics(bob.id, "behavioural"))?.topics).toEqual([]);
 
     // Alice can still look up her own private role-tailored topic directly, but it does not leak into customTopics.
     expect(await findTopic(alice.id, privateTopic.id)).toEqual({
@@ -494,7 +580,7 @@ describe("nextTopic with a Target Role", () => {
       text: "Alice's secret role question",
       category: "behavioural",
     });
-    expect((await categoryTopics(alice.id, "behavioural")).customTopics).toEqual([]);
+    expect((await categoryTopics(alice.id, "behavioural"))?.customTopics).toEqual([]);
   });
 
   it("still generates role topics when Deepgram key is corrupt, and falls back to shared topics if Anthropic key is unreadable", async () => {
@@ -520,8 +606,8 @@ describe("nextTopic with a Target Role", () => {
     });
 
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    const tailored = await nextTopic(user.id, "behavioural", role);
-    expect(tailored?.text).toBe("Tailored despite bad Deepgram key");
+    const tailored = okTopic(await nextTopic(user.id, "behavioural", role));
+    expect(tailored.text).toBe("Tailored despite bad Deepgram key");
     expect(consoleError).not.toHaveBeenCalled();
 
     // Corrupting the Anthropic key falls back cleanly to shared unseen topics without throwing.
@@ -531,8 +617,8 @@ describe("nextTopic with a Target Role", () => {
       .where(and(eq(providerKeys.userId, user.id), eq(providerKeys.provider, "anthropic")));
     vi.mocked(generateRoleTopics).mockClear();
 
-    const fallback = await nextTopic(user.id, "behavioural", role);
-    expect(fallback?.id).toBe(shared.id);
+    const fallback = okTopic(await nextTopic(user.id, "behavioural", role));
+    expect(fallback.id).toBe(shared.id);
     expect(generateRoleTopics).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalledTimes(1);
   });

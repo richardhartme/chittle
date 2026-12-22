@@ -1,23 +1,20 @@
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { z } from "zod";
 
 import { DIMENSION_KEYS, DIMENSIONS, MAX_TOTAL } from "@/lib/assessment/dimensions";
-import { askClaude, FALLBACK_BETA, replyText } from "@/lib/claude";
+import { askClaudeStructured, buildStructuredRequest, DEFAULT_CLAUDE_MODEL } from "@/lib/claude";
 import { focusVotesSection } from "@/lib/focus-votes/prompt";
 import { FRAMEWORKS } from "@/lib/frameworks";
 
 import type { ProgressInsightAssessment, ProgressInsightContext } from "./context";
 
 /** The model that writes the progress insight. Not tied to the scoring version, since nothing is scored. */
-const PROGRESS_INSIGHT_MODEL = "claude-opus-5-5";
+const PROGRESS_INSIGHT_MODEL = DEFAULT_CLAUDE_MODEL;
 /** A short reply, but with room for adaptive thinking before it. */
 const MAX_TOKENS = 16_000;
 /** The assessment is already stored by now, so this only bounds how long the background work runs. */
 const TIMEOUT_MS = 2 * 60 * 1000;
 
 const progressInsightSchema = z.object({ insight: z.string() });
-const format = betaZodOutputFormat(progressInsightSchema);
 
 const SYSTEM_PROMPT = `You are an interview coach looking across a speaker's recent practice assessments. Each assessment scored one recorded answer out of ${MAX_TOTAL}, across seven dimensions, and listed the areas to improve. You also get the speaker's focus votes on those areas: what they want to work on, and feedback they didn't find useful.
 
@@ -52,25 +49,29 @@ ${assessments.map(assessmentLine).join("\n")}
 ${focusVotesSection(focusVotes)}Write the observation.`;
 }
 
+function progressInsightOptions(context: ProgressInsightContext) {
+  return {
+    schema: progressInsightSchema,
+    model: PROGRESS_INSIGHT_MODEL,
+    maxTokens: MAX_TOKENS,
+    system: SYSTEM_PROMPT,
+    content: userMessage(context),
+  };
+}
+
 /** The request asking Claude for the speaker's progress insight. */
 export function buildProgressInsightRequest(context: ProgressInsightContext) {
-  return {
-    model: PROGRESS_INSIGHT_MODEL,
-    max_tokens: MAX_TOKENS,
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
-    thinking: { type: "adaptive" },
-    // The schema alone, as in judging: the reply is parsed once stop_reason has been checked.
-    output_config: { format: { type: format.type, schema: format.schema } },
-    system: [{ type: "text", text: SYSTEM_PROMPT }],
-    messages: [{ role: "user", content: userMessage(context) }],
-  } satisfies MessageCreateParamsNonStreaming;
+  return buildStructuredRequest(progressInsightOptions(context));
 }
 
 /** Asks Claude, with the speaker's key, for their progress insight. Throws on any failure. */
 export async function generateProgressInsight(context: ProgressInsightContext, anthropicKey: string): Promise<string> {
-  const message = await askClaude(buildProgressInsightRequest(context), anthropicKey, TIMEOUT_MS);
-  const insight = format.parse(replyText(message)).insight.trim();
-  if (!insight) throw new Error("Claude's insight was empty.");
-  return insight;
+  const { insight } = await askClaudeStructured({
+    ...progressInsightOptions(context),
+    apiKey: anthropicKey,
+    timeoutMs: TIMEOUT_MS,
+  });
+  const trimmed = insight.trim();
+  if (!trimmed) throw new Error("Claude's insight was empty.");
+  return trimmed;
 }

@@ -64,6 +64,7 @@ describe("GET /api/topics", () => {
     const res = await get("?category=a");
 
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await res.json()).toEqual({
       topics: [
         { id: two.id, text: "Aardvarks" },
@@ -94,11 +95,12 @@ describe("GET /api/topics", () => {
     expect(await res.json()).toEqual({ topics: [], customTopics: [{ id: mine.id, text: "Mine" }] });
   });
 
-  it("returns an empty list for an unknown category", async () => {
+  it("returns 404 with private no-store caching for an unknown category", async () => {
     await signIn();
     const res = await get("?category=nope");
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ topics: [], customTopics: [] });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(await res.json()).toEqual({ error: "That category doesn't exist." });
   });
 
   it("returns a friendly 500 when the lookup fails", async () => {
@@ -137,7 +139,10 @@ describe("POST /api/topics", () => {
   it.each([
     ["malformed JSON", "{nope", "A category is required"],
     ["a missing category", { text: "A topic" }, "A category is required"],
+    ["a whitespace-only category", { category: "   ", text: "A topic" }, "A category is required"],
     ["missing text", { category: "a" }, "Write a topic of at least 3 characters."],
+    ["numeric text", { category: "a", text: 12345 }, "Topic text must be a string."],
+    ["object text", { category: "a", text: { value: "hello" } }, "Topic text must be a string."],
     ["text that's only spaces", { category: "a", text: "     " }, "Write a topic of at least 3 characters."],
     ["text under 3 characters", { category: "a", text: " ab " }, "Write a topic of at least 3 characters."],
     [
@@ -154,6 +159,14 @@ describe("POST /api/topics", () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error });
     expect(await db.select().from(topics)).toEqual([]);
+  });
+
+  it("trims whitespace around the category slug", async () => {
+    await signIn();
+    await createCategory("a");
+
+    const res = await post({ category: "  a  ", text: "A trimmed category topic" });
+    expect(res.status).toBe(201);
   });
 
   it("accepts exactly 300 characters", async () => {

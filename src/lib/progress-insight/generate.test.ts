@@ -1,7 +1,17 @@
-import { describe, expect, it } from "vitest";
+import Anthropic, { AuthenticationError } from "@anthropic-ai/sdk";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ClaudeAuthError, ClaudeRefusalError } from "@/lib/claude";
+import { claudeFails, claudeReplies, resetClaudeMock } from "@/test/claude";
 
 import type { ProgressInsightAssessment } from "./context";
-import { buildProgressInsightRequest } from "./generate";
+import { buildProgressInsightRequest, generateProgressInsight } from "./generate";
+
+vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
+
+beforeEach(() => {
+  resetClaudeMock();
+});
 
 const scores = {
   substance: 120,
@@ -91,5 +101,20 @@ describe("buildProgressInsightRequest", () => {
     expect(system).toContain("British English");
     expect(system).toMatch(/categor/);
     expect(system).toMatch(/up-voted|want to work on/);
+  });
+});
+
+describe("generateProgressInsight", () => {
+  it("calls Claude with maxRetries: 0 and maps auth and refusal errors to typed Claude errors", async () => {
+    claudeReplies({ insight: "  Your Shape jumped by 50 points.  " });
+
+    expect(await generateProgressInsight(context, "sk-ant-key")).toBe("Your Shape jumped by 50 points.");
+    expect(Anthropic).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-ant-key", maxRetries: 0 }));
+
+    claudeFails(new AuthenticationError(401, undefined, "bad key", new Headers()));
+    await expect(generateProgressInsight(context, "sk-ant-bad")).rejects.toBeInstanceOf(ClaudeAuthError);
+
+    claudeReplies("Declined", "refusal");
+    await expect(generateProgressInsight(context, "sk-ant-key")).rejects.toBeInstanceOf(ClaudeRefusalError);
   });
 });

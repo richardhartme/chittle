@@ -63,7 +63,7 @@ export function scoreJudgement({
   words: TranscriptWord[];
   durationSeconds: number;
 }): Scored {
-  const tokens = words.map((w) => normalise(w.word).join(" "));
+  const tokens = words.flatMap((w) => normalise(w.word));
   const hedges = verify(judgement.hedges, tokens);
   const discourseFillers = verify(judgement.discourseFillers, tokens).filter((f) => !FILLER_TOKENS.has(f.phrase));
 

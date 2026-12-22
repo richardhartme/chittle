@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { assessments, categories, recordings, topics } from "@/db/schema";
@@ -31,29 +31,38 @@ export type ProgressInsightContext = { assessments: ProgressInsightAssessment[];
  * trends read in order, and their recent focus votes, newest first.
  */
 export async function progressInsightContext(userId: string): Promise<ProgressInsightContext> {
-  const rows = await db
-    .select({
-      date: recordings.createdAt,
-      category: categories.name,
-      framework: categories.framework,
-      total: assessments.totalScore,
-      scores: dimensionScoreColumns,
-      result: assessments.result,
-    })
-    .from(recordings)
-    .innerJoin(assessments, eq(assessments.recordingId, recordings.id))
-    .innerJoin(topics, eq(topics.id, recordings.topicId))
-    .innerJoin(categories, eq(categories.id, topics.categoryId))
-    .where(scoredAssessmentOf(userId))
-    .orderBy(desc(recordings.createdAt), desc(recordings.id))
-    .limit(RECENT_ASSESSMENTS);
+  const [rows, focusVotes] = await Promise.all([
+    db
+      .select({
+        date: recordings.createdAt,
+        category: categories.name,
+        framework: categories.framework,
+        total: assessments.totalScore,
+        scores: dimensionScoreColumns,
+        areasToImprove: sql<string[] | null>`${assessments.result}->'judged'->'areasToImprove'`,
+      })
+      .from(recordings)
+      .innerJoin(assessments, eq(assessments.recordingId, recordings.id))
+      .innerJoin(topics, eq(topics.id, recordings.topicId))
+      .innerJoin(categories, eq(categories.id, topics.categoryId))
+      .where(scoredAssessmentOf(userId))
+      .orderBy(desc(recordings.createdAt), desc(recordings.id))
+      .limit(RECENT_ASSESSMENTS),
+    recentFocusVotes(userId),
+  ]);
 
   return {
-    assessments: rows.reverse().map(({ result, total, ...row }) => ({
-      ...row,
-      total: total!,
-      areasToImprove: result?.judged?.areasToImprove.slice(0, TOP_AREAS) ?? [],
-    })),
-    focusVotes: await recentFocusVotes(userId),
+    assessments: rows.reverse().flatMap(({ areasToImprove, total, ...row }) =>
+      total === null
+        ? []
+        : [
+            {
+              ...row,
+              total,
+              areasToImprove: Array.isArray(areasToImprove) ? areasToImprove.slice(0, TOP_AREAS) : [],
+            },
+          ],
+    ),
+    focusVotes,
   };
 }
