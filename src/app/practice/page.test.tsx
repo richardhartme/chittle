@@ -78,4 +78,14 @@ describe("PracticePage (/practice)", () => {
     expect(view.queryByText(/Confidential Principal/)).toBeNull();
     expect(view.queryByText(/SecretCo/)).toBeNull();
   });
+
+  it("passes parsed interviewer query parameter into SetupForm", async () => {
+    const enabledView = await renderPractice({ interviewer: "1" });
+    expect((enabledView.getByRole("checkbox", { name: "Virtual Interviewer" }) as HTMLInputElement).checked).toBe(true);
+
+    const disabledView = await renderPractice({ interviewer: "0" });
+    expect((disabledView.getByRole("checkbox", { name: "Virtual Interviewer" }) as HTMLInputElement).checked).toBe(
+      false,
+    );
+  });
 });

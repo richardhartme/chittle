@@ -14,10 +14,19 @@ type Props = {
   onSpeakSecondsChange: (seconds: SpeakSeconds) => void;
   mode: Mode;
   onModeChange: (mode: Mode) => void;
+  interviewer: boolean;
+  onInterviewerChange: (interviewer: boolean) => void;
 };
 
-/** Speaking time and recording mode (video + audio vs audio only) controls on Practice setup. */
-export function RecordingOptions({ speakSeconds, onSpeakSecondsChange, mode, onModeChange }: Props) {
+/** Speaking time, recording mode, and Virtual Interviewer controls on Practice setup. */
+export function RecordingOptions({
+  speakSeconds,
+  onSpeakSecondsChange,
+  mode,
+  onModeChange,
+  interviewer,
+  onInterviewerChange,
+}: Props) {
   return (
     <div className="row setup-options">
       <fieldset className="choices speak-times">
@@ -47,6 +56,17 @@ export function RecordingOptions({ speakSeconds, onSpeakSecondsChange, mode, onM
             {option.label}
           </label>
         ))}
+      </fieldset>
+      <fieldset className="choices">
+        <legend>Presence</legend>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={interviewer}
+            onChange={(event) => onInterviewerChange(event.target.checked)}
+          />
+          Virtual Interviewer
+        </label>
       </fieldset>
     </div>
   );

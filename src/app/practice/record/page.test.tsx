@@ -76,4 +76,16 @@ describe("RecordPage", () => {
     expect(view.queryByText("Private situation bullet.")).toBeNull();
     expect(view.queryByText("Secret revenue impact.")).toBeNull();
   });
+
+  it("forwards parsed interviewer query parameter to RecordSession's Change setup link", async () => {
+    const enabledView = await renderRecordPage({ topic: topicId, interviewer: "1" });
+    expect(enabledView.getByRole("link", { name: "Change setup" }).getAttribute("href")).toBe(
+      `/practice?topic=${topicId}&speak=120&mode=video&interviewer=1`,
+    );
+
+    const disabledView = await renderRecordPage({ topic: topicId, interviewer: "0" });
+    expect(disabledView.getByRole("link", { name: "Change setup" }).getAttribute("href")).toBe(
+      `/practice?topic=${topicId}&speak=120&mode=video&interviewer=0`,
+    );
+  });
 });

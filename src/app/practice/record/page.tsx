@@ -25,6 +25,7 @@ async function Record({ searchParams }: Pick<PageProps<"/practice/record">, "sea
     mode = "video",
     storyId,
     targetRoleId,
+    interviewer,
   } = parseSetup(await searchParams);
   if (!topicId) redirect("/practice");
 
@@ -53,12 +54,13 @@ async function Record({ searchParams }: Pick<PageProps<"/practice/record">, "sea
       <h1>Record</h1>
       {/* Keyed so a different setup starts a fresh session rather than reusing a hidden one. */}
       <RecordSession
-        key={`${topic.id}-${speakSeconds}-${mode}-${story?.id ?? ""}-${targetRole?.id ?? ""}`}
+        key={`${topic.id}-${speakSeconds}-${mode}-${story?.id ?? ""}-${targetRole?.id ?? ""}-${interviewer ?? ""}`}
         topic={topic}
         story={story}
         speakSeconds={speakSeconds}
         mode={mode}
         targetRole={targetRole}
+        interviewer={interviewer}
       />
     </>
   );

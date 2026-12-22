@@ -20,6 +20,8 @@ describe("parseSetup", () => {
       mode: "audio",
       storyId,
     });
+    expect(parseSetup({ interviewer: "1" })).toEqual({ interviewer: true });
+    expect(parseSetup({ interviewer: "0" })).toEqual({ interviewer: false });
   });
 
   it("reads an unlimited speaking time as null", () => {
@@ -54,6 +56,11 @@ describe("parseSetup", () => {
     ["a repeated story", { story: [storyId, storyId] }],
     ["a non-uuid role", { role: "nope" }],
     ["a repeated role", { role: [roleId, roleId] }],
+    ["an invalid interviewer string", { interviewer: "true" }],
+    ["an invalid interviewer word", { interviewer: "false" }],
+    ["an out-of-range interviewer number", { interviewer: "2" }],
+    ["an empty interviewer value", { interviewer: "" }],
+    ["a repeated interviewer param", { interviewer: ["1", "1"] }],
   ])("leaves out %s", (_name, query) => {
     expect(parseSetup(query)).toEqual({});
   });
@@ -93,6 +100,22 @@ describe("setupHref", () => {
 
   it("omits role when targetRoleId is null", () => {
     expect(setupHref("/practice/record", { ...setup, targetRoleId: null })).toBe(
+      `/practice/record?topic=${topicId}&speak=300&mode=audio`,
+    );
+  });
+
+  it.each([
+    [true, "1"],
+    [false, "0"],
+  ])("includes interviewer=%s and round-trips through parseSetup", (interviewer, param) => {
+    const href = setupHref("/practice/record", { ...setup, interviewer });
+    expect(href).toBe(`/practice/record?topic=${topicId}&speak=300&mode=audio&interviewer=${param}`);
+    const url = new URL(href, "http://localhost");
+    expect(parseSetup(Object.fromEntries(url.searchParams))).toEqual({ ...setup, interviewer });
+  });
+
+  it("omits interviewer when unset", () => {
+    expect(setupHref("/practice/record", { ...setup, interviewer: undefined })).toBe(
       `/practice/record?topic=${topicId}&speak=300&mode=audio`,
     );
   });
