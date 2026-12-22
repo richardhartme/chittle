@@ -806,6 +806,40 @@ video {
 .interviewer-figure {
   width: clamp(8.5rem, 26%, 13.5rem);
   padding-bottom: 1.5rem;
+  animation: interviewer-idle 6s ease-in-out infinite;
+}
+
+.interviewer-figure[data-nodding="true"] .bubble {
+  animation: interviewer-nod 0.85s ease-in-out;
+}
+
+@keyframes interviewer-idle {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  35% {
+    transform: translateY(-3px) rotate(0.6deg);
+  }
+  70% {
+    transform: translateY(-2px) rotate(-0.6deg);
+  }
+}
+
+@keyframes interviewer-nod {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  28% {
+    transform: translateY(5px) rotate(1.5deg);
+  }
+  55% {
+    transform: translateY(0) rotate(0deg);
+  }
+  78% {
+    transform: translateY(3px) rotate(0.8deg);
+  }
 }
 
 .interviewer-label {
@@ -2432,7 +2466,9 @@ html:has(dialog.drawer[open]) {
   }
 
   .rec-dot,
-  .countdown.flash {
+  .countdown.flash,
+  .interviewer-figure,
+  .interviewer-figure[data-nodding="true"] .bubble {
     animation: none;
   }
 

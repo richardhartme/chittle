@@ -126,6 +126,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   Reflect.deleteProperty(navigator, "mediaDevices");
+  Reflect.deleteProperty(window, "matchMedia");
 });
 
 /** Switches to fake setInterval/Date so timers can be advanced; everything else stays real. */
@@ -940,5 +941,169 @@ describe("Virtual Interviewer", () => {
     expect(screen.queryByText("Interviewer")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Virtual Interviewer" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("shares one AudioContext and nods sparingly after speech and a natural pause during recording", async () => {
+    const advance = useFakeClock();
+    const user = userEvent.setup();
+    const { container } = render(<RecordSession topic={topic} speakSeconds={60} mode="audio" interviewer={true} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    await vi.waitFor(() => expect(FakeAudioContext.instances).toHaveLength(1));
+
+    const figure = () => container.querySelector(".interviewer-figure")!;
+
+    // Before recording starts, speech + pause does not trigger a nod.
+    micSample = 220;
+    await advance(800);
+    micSample = 128;
+    await advance(500);
+    expect(figure()).not.toHaveAttribute("data-nodding", "true");
+
+    // During recording, speech followed by a brief pause triggers a nod.
+    await user.click(startButton());
+    micSample = 220;
+    await advance(800);
+    expect(figure()).not.toHaveAttribute("data-nodding", "true");
+
+    micSample = 128;
+    await advance(500);
+    expect(figure()).toHaveAttribute("data-nodding", "true");
+
+    // The nod finishes cleanly.
+    await advance(1000);
+    expect(figure()).not.toHaveAttribute("data-nodding", "true");
+
+    // Another speech + pause immediately within the cooldown does not bob erratically.
+    micSample = 220;
+    await advance(800);
+    micSample = 128;
+    await advance(500);
+    expect(figure()).not.toHaveAttribute("data-nodding", "true");
+
+    // Still only a single AudioContext shared between the level meter and the interviewer.
+    expect(FakeAudioContext.instances).toHaveLength(1);
+  });
+
+  it("observes live speech energy for nods in video mode when Virtual Interviewer is enabled", async () => {
+    const advance = useFakeClock();
+    const user = userEvent.setup();
+    const { container } = render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={true} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    await vi.waitFor(() => expect(FakeAudioContext.instances).toHaveLength(1));
+
+    await user.click(startButton());
+    micSample = 220;
+    await advance(800);
+    micSample = 128;
+    await advance(500);
+
+    expect(container.querySelector(".interviewer-figure")).toHaveAttribute("data-nodding", "true");
+  });
+
+  it("blinks periodically while the Virtual Interviewer stage is active", async () => {
+    const advance = useFakeClock();
+    const { container } = render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={true} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+
+    const figure = () => container.querySelector(".interviewer-figure")!;
+    const bubble = () => container.querySelector("svg.bubble")!;
+
+    expect(figure()).not.toHaveAttribute("data-blinking", "true");
+    expect(bubble().querySelectorAll('circle[r="4"]')).toHaveLength(2);
+
+    let blinked = false;
+    for (let elapsed = 0; elapsed < 6000; elapsed += 100) {
+      await advance(100);
+      if (figure().getAttribute("data-blinking") === "true") {
+        blinked = true;
+        break;
+      }
+    }
+    expect(blinked).toBe(true);
+    expect(bubble()).toHaveAttribute("aria-hidden", "true");
+    expect(bubble().querySelectorAll('circle[r="4"]')).toHaveLength(0);
+
+    // Eyes re-open shortly after the blink.
+    await advance(300);
+    expect(figure()).not.toHaveAttribute("data-blinking", "true");
+    expect(bubble().querySelectorAll('circle[r="4"]')).toHaveLength(2);
+  });
+
+  it("suppresses blink and nod cues when prefers-reduced-motion: reduce is active and reacts to live changes", async () => {
+    const listeners = new Set<() => void>();
+    const mediaQuery = {
+      matches: true,
+      media: "(prefers-reduced-motion: reduce)",
+      addEventListener: vi.fn((_event: string, listener: () => void) => listeners.add(listener)),
+      removeEventListener: vi.fn((_event: string, listener: () => void) => listeners.delete(listener)),
+    };
+    Object.defineProperty(window, "matchMedia", {
+      value: vi.fn(() => mediaQuery),
+      configurable: true,
+    });
+
+    const advance = useFakeClock();
+    const user = userEvent.setup();
+    const { container } = render(<RecordSession topic={topic} speakSeconds={60} mode="audio" interviewer={true} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    await vi.waitFor(() => expect(FakeAudioContext.instances).toHaveLength(1));
+
+    const figure = () => container.querySelector(".interviewer-figure")!;
+
+    // No blinking while reduced motion is enabled.
+    for (let elapsed = 0; elapsed < 6000; elapsed += 100) {
+      await advance(100);
+      expect(figure()).not.toHaveAttribute("data-blinking", "true");
+    }
+
+    // No nodding on speech + pause while reduced motion is enabled.
+    await user.click(startButton());
+    micSample = 220;
+    await advance(800);
+    micSample = 128;
+    await advance(500);
+    expect(figure()).not.toHaveAttribute("data-nodding", "true");
+
+    // When reduced motion turns off, live cues resume; turning it back on clears them immediately.
+    act(() => {
+      mediaQuery.matches = false;
+      for (const listener of listeners) listener();
+    });
+    micSample = 220;
+    await advance(800);
+    micSample = 128;
+    await advance(500);
+    expect(figure()).toHaveAttribute("data-nodding", "true");
+
+    act(() => {
+      mediaQuery.matches = true;
+      for (const listener of listeners) listener();
+    });
+    expect(figure()).not.toHaveAttribute("data-nodding", "true");
+  });
+
+  it("closes the interviewer AudioContext on hide and unmount in video mode and degrades gracefully without AudioContext", async () => {
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={true} />
+      </Activity>
+    );
+    const { rerender, unmount } = render(page("visible"));
+    await waitFor(() => expect(FakeAudioContext.instances).toHaveLength(1));
+
+    rerender(page("hidden"));
+    expect(FakeAudioContext.instances[0].close).toHaveBeenCalledTimes(1);
+
+    rerender(page("visible"));
+    await waitFor(() => expect(FakeAudioContext.instances).toHaveLength(2));
+
+    unmount();
+    expect(FakeAudioContext.instances[1].close).toHaveBeenCalledTimes(1);
+
+    // Without AudioContext, Virtual Interviewer still renders cleanly without throwing.
+    vi.stubGlobal("AudioContext", undefined);
+    render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={true} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    expect(screen.getByText("Interviewer")).toBeInTheDocument();
   });
 });
