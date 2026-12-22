@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { db } from "@/db";
 import { categories } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
-import { parseSetup, sortCategories } from "@/lib/practice";
+import { parseSetup, setupKey, sortCategories } from "@/lib/practice";
 import { listTargetRoles } from "@/lib/roles";
 import { listStories } from "@/lib/stories";
 import { findTopic } from "@/lib/topics/next-topic";
@@ -54,7 +54,14 @@ async function Practice({ searchParams }: Pick<PageProps<"/practice">, "searchPa
       <p className="muted">Choose an interview category and question, then record your answer.</p>
       {/* Keyed so a different setup in the URL starts the form afresh rather than reusing a hidden one. */}
       <SetupForm
-        key={`${topicId}-${speakSeconds}-${mode}-${initialStory?.id ?? ""}-${validRoleId ?? ""}-${interviewer ?? ""}`}
+        key={setupKey({
+          topicId,
+          speakSeconds,
+          mode,
+          storyId: initialStory?.id,
+          targetRoleId: validRoleId,
+          interviewer,
+        })}
         categories={sortCategories(rows)}
         stories={stories}
         targetRoles={roles.map(({ id, title, company }) => ({ id, title, company }))}
