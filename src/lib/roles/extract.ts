@@ -1,10 +1,9 @@
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { z } from "zod";
 
-import { askClaude, FALLBACK_BETA, replyText } from "@/lib/claude";
+import { askClaudeStructured, buildStructuredRequest, DEFAULT_CLAUDE_MODEL } from "@/lib/claude";
 import { COMPETENCIES, competencyIdSchema } from "@/lib/competencies";
 
+import { sanitisePromptText, UNTRUSTED_DATA_GUIDANCE } from "./prompt";
 import {
   BAR_NOTE_MAX_LENGTH,
   MAX_BRIEF_COMPETENCIES,
@@ -17,7 +16,7 @@ import {
 } from "./types";
 
 /** The model that extracts a Role Brief from a Target Role's job description. */
-const ROLE_BRIEF_MODEL = "claude-opus-5-5";
+const ROLE_BRIEF_MODEL = DEFAULT_CLAUDE_MODEL;
 /** Plenty of room for adaptive thinking plus a compact structured Role Brief. */
 const MAX_TOKENS = 16_000;
 const TIMEOUT_MS = 2 * 60 * 1000;
@@ -47,8 +46,6 @@ const extractionSchema = z.object({
     ),
 });
 
-const format = betaZodOutputFormat(extractionSchema);
-
 const taxonomyList = COMPETENCIES.map((c) => `- \`${c.id}\` (${c.label}): ${c.description}`).join("\n");
 
 const SYSTEM_PROMPT = `You are an experienced hiring bar raiser turning a job description into an actionable interview Role Brief.
@@ -61,7 +58,8 @@ Instructions:
 - Pick the ${MIN_EXTRACTED_COMPETENCIES} to ${MAX_BRIEF_COMPETENCIES} most important competencies from the taxonomy above, ordered from highest priority to lowest. Never repeat a competency ID.
 - For each selected competency, write one crisp, concrete line (\`barNote\`) describing what "meets the bar" looks like for this specific role and seniority level — avoid generic platitudes.
 - Write a concise 1–2 sentence \`summary\` capturing what this role is fundamentally hiring for.
-- Write in British English.`;
+- Write in British English.
+- ${UNTRUSTED_DATA_GUIDANCE}`;
 
 export type ExtractRoleBriefInput = {
   title: string;
@@ -71,25 +69,33 @@ export type ExtractRoleBriefInput = {
 };
 
 function userMessage(input: ExtractRoleBriefInput): string {
-  const lines = [`Job title: ${input.title}`];
-  if (input.company) lines.push(`Company: ${input.company}`);
-  lines.push(`Stated seniority level: ${input.seniorityLevel}`);
-  lines.push("", "<job_description>", input.jobDescription, "</job_description>", "", "Extract the Role Brief.");
+  const lines = [`Job title: ${sanitisePromptText(input.title)}`];
+  if (input.company) lines.push(`Company: ${sanitisePromptText(input.company)}`);
+  lines.push(`Stated seniority level: ${sanitisePromptText(input.seniorityLevel)}`);
+  lines.push(
+    "",
+    "<job_description>",
+    sanitisePromptText(input.jobDescription),
+    "</job_description>",
+    "",
+    "Extract the Role Brief.",
+  );
   return lines.join("\n");
+}
+
+function roleBriefOptions(input: ExtractRoleBriefInput) {
+  return {
+    schema: extractionSchema,
+    model: ROLE_BRIEF_MODEL,
+    maxTokens: MAX_TOKENS,
+    system: SYSTEM_PROMPT,
+    content: userMessage(input),
+  };
 }
 
 /** The Claude request for extracting a Target Role's structured Role Brief. */
 export function buildRoleBriefRequest(input: ExtractRoleBriefInput) {
-  return {
-    model: ROLE_BRIEF_MODEL,
-    max_tokens: MAX_TOKENS,
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
-    thinking: { type: "adaptive" },
-    output_config: { format: { type: format.type, schema: format.schema } },
-    system: [{ type: "text", text: SYSTEM_PROMPT }],
-    messages: [{ role: "user", content: userMessage(input) }],
-  } satisfies MessageCreateParamsNonStreaming;
+  return buildStructuredRequest(roleBriefOptions(input));
 }
 
 /**
@@ -97,8 +103,11 @@ export function buildRoleBriefRequest(input: ExtractRoleBriefInput) {
  * Throws on any API or validation error so callers can handle failure gracefully without losing user data.
  */
 export async function extractRoleBrief(input: ExtractRoleBriefInput, anthropicKey: string): Promise<RoleBrief> {
-  const message = await askClaude(buildRoleBriefRequest(input), anthropicKey, TIMEOUT_MS);
-  const raw = format.parse(replyText(message));
+  const raw = await askClaudeStructured({
+    ...roleBriefOptions(input),
+    apiKey: anthropicKey,
+    timeoutMs: TIMEOUT_MS,
+  });
 
   const seen = new Set<string>();
   const competencies: RoleBriefCompetency[] = [];

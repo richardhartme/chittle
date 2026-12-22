@@ -269,6 +269,22 @@ describe("measure: WPM over time", () => {
     expect(overTime.windows).toHaveLength(1);
     expect(overTime.windows[0].wpm).toBeCloseTo(150);
   });
+
+  it("clamps words with an out-of-order start time earlier than the first word into the first window", () => {
+    const words: TranscriptWord[] = [
+      { word: "first", punctuated_word: "First", start: 2, end: 2.5, confidence: 0.95 },
+      { word: "earlier", punctuated_word: "earlier", start: 0.5, end: 1.0, confidence: 0.95 },
+      { word: "last", punctuated_word: "last.", start: 13.5, end: 14, confidence: 0.95 },
+    ];
+
+    const result = measure(words, 15);
+    const { overTime } = result.pace;
+
+    expect(overTime.windows).toHaveLength(2);
+    expect(overTime.windows[0].wpm).toBeCloseTo(20);
+    expect(overTime.windows[1].wpm).toBeCloseTo(10);
+    expect(numbersIn(result).every(Number.isFinite)).toBe(true);
+  });
 });
 
 describe("measure: pause timing", () => {

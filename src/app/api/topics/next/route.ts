@@ -9,11 +9,14 @@ import { chooseTopic, nextTopic } from "@/lib/topics/next-topic";
 const TOPIC_NEXT_LIMIT = 30;
 const TOPIC_NEXT_WINDOW_MS = 60 * 1000;
 
-const bodySchema = z.object({
-  category: z.string().min(1),
-  topicId: z.uuid().optional(),
-  targetRoleId: z.uuid().optional(),
-});
+const bodySchema = z.object(
+  {
+    category: z.string({ error: "A category is required" }).trim().min(1, "A category is required"),
+    topicId: z.uuid({ error: "Invalid topic ID" }).optional(),
+    targetRoleId: z.uuid({ error: "Invalid target role ID" }).optional(),
+  },
+  { error: "A category is required" },
+);
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -32,7 +35,7 @@ export async function POST(request: Request) {
   }
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "A category is required" }, { status: 400 });
+  if (!parsed.success) return Response.json({ error: parsed.error.issues[0].message }, { status: 400 });
 
   const { category, topicId, targetRoleId } = parsed.data;
   try {
@@ -48,14 +51,20 @@ export async function POST(request: Request) {
       if (!targetRole) return Response.json({ error: "That target role doesn't exist." }, { status: 404 });
     }
 
-    const topic = await nextTopic(user.id, category, targetRole);
-    if (!topic) {
-      return Response.json(
-        { error: "You've seen every topic in this category. Choose one from the list to practise it again." },
-        { status: 404 },
-      );
+    const result = await nextTopic(user.id, category, targetRole);
+    switch (result.status) {
+      case "category_not_found":
+        return Response.json({ error: "That category doesn't exist." }, { status: 404 });
+      case "target_role_not_found":
+        return Response.json({ error: "That target role doesn't exist." }, { status: 404 });
+      case "exhausted":
+        return Response.json(
+          { error: "You've seen every topic in this category. Choose one from the list to practise it again." },
+          { status: 404 },
+        );
+      case "ok":
+        return Response.json({ topic: { id: result.topic.id, text: result.topic.text } });
     }
-    return Response.json({ topic: { id: topic.id, text: topic.text } });
   } catch (err) {
     if (err instanceof RateLimitError) {
       return rateLimitResponse(err.result, err.message);

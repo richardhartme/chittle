@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, notExists, or, type SQL, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { categories, topics, userSeenTopics, type TargetRole, type Topic } from "@/db/schema";
+import { categories, topics, userSeenTopics, type Category, type TargetRole, type Topic } from "@/db/schema";
 import { isUuid } from "@/lib/forms";
 import { customTopicText, type TopicSummary } from "@/lib/practice";
 import { getProviderKey } from "@/lib/provider-keys";
@@ -12,9 +12,19 @@ import { canGenerateTopics, generateRoleTopics, generateTopics } from "./generat
 
 const SHARED_GENERATION_LIMIT = 1;
 const SHARED_GENERATION_WINDOW_MS = 5 * 60 * 1000;
+const MAX_LISTED_TOPICS = 200;
+
+export type NextTopicResult =
+  | { status: "ok"; topic: Topic }
+  | { status: "category_not_found" }
+  | { status: "target_role_not_found" }
+  | { status: "exhausted" };
 
 /** Shared topics, and the custom topics this user wrote. Other users' custom topics are never visible. */
 const visibleTo = (userId: string) => or(isNull(topics.userId), eq(topics.userId, userId));
+
+/** Single-flight deduplication for concurrent role-tailored generation requests per (user, category, role). */
+const inFlightRoleGeneration = new Map<string, Promise<number>>();
 
 async function pickUnseen(userId: string, categoryId: string): Promise<Topic | undefined> {
   const [topic] = await db
@@ -62,6 +72,47 @@ async function pickUnseenForRole(userId: string, categoryId: string, targetRoleI
   return topic;
 }
 
+async function pickOrGenerateShared(userId: string, category: Category): Promise<Topic | undefined> {
+  const existing = await pickUnseen(userId, category.id);
+  if (existing) return existing;
+  if (!canGenerateTopics()) return undefined;
+
+  const limit = checkRateLimit({
+    key: `topic-gen:category:${category.id}`,
+    limit: SHARED_GENERATION_LIMIT,
+    windowMs: SHARED_GENERATION_WINDOW_MS,
+  });
+  if (!limit.allowed) {
+    throw new RateLimitError(limit, "Too many topics generated for this category recently. Try again shortly.");
+  }
+
+  if ((await generateTopics(category)) > 0) return pickUnseen(userId, category.id);
+  return undefined;
+}
+
+function generateRoleTopicsCoalesced(
+  userId: string,
+  category: Category,
+  targetRole: TargetRole,
+  anthropicKey: string,
+): Promise<number> {
+  const key = `${userId}:${category.id}:${targetRole.id}`;
+  const existing = inFlightRoleGeneration.get(key);
+  if (existing) return existing;
+
+  const task = (async () => {
+    // Re-check in case another concurrent request already populated unseen topics while we fetched keys.
+    if (await pickUnseenForRole(userId, category.id, targetRole.id)) return 1;
+    const profile = await getSpeakerProfile(userId);
+    return generateRoleTopics(userId, category, targetRole, profile, anthropicKey);
+  })().finally(() => {
+    inFlightRoleGeneration.delete(key);
+  });
+
+  inFlightRoleGeneration.set(key, task);
+  return task;
+}
+
 /**
  * Returns a topic in the category that the user hasn't seen yet and marks it as seen.
  * When a Target Role is supplied and the speaker has saved their own Anthropic provider key
@@ -69,9 +120,17 @@ async function pickUnseenForRole(userId: string, categoryId: string, targetRoleI
  * falls back to unseen shared topics (predefined first, generating more shared topics once they
  * run out).
  */
-export async function nextTopic(userId: string, categorySlug: string, targetRole?: TargetRole): Promise<Topic | null> {
+export async function nextTopic(
+  userId: string,
+  categorySlug: string,
+  targetRole?: TargetRole,
+): Promise<NextTopicResult> {
+  if (targetRole && targetRole.userId !== userId) {
+    return { status: "target_role_not_found" };
+  }
+
   const [category] = await db.select().from(categories).where(eq(categories.slug, categorySlug));
-  if (!category) return null;
+  if (!category) return { status: "category_not_found" };
 
   let topic: Topic | undefined;
   if (targetRole) {
@@ -80,54 +139,44 @@ export async function nextTopic(userId: string, categorySlug: string, targetRole
       // Strictly BYOK (ADR 0002): private Role Brief / Resume context is only sent under the speaker's own Anthropic key.
       const keyResult = await getProviderKey(userId, "anthropic");
       if (keyResult.status === "ok") {
-        const profile = await getSpeakerProfile(userId);
-        if ((await generateRoleTopics(userId, category, targetRole, profile, keyResult.key)) > 0) {
+        if ((await generateRoleTopicsCoalesced(userId, category, targetRole, keyResult.key)) > 0) {
           topic = await pickUnseenForRole(userId, category.id, targetRole.id);
         }
       } else {
-        topic = await pickUnseen(userId, category.id);
+        topic = await pickOrGenerateShared(userId, category);
       }
     }
   } else {
-    topic = await pickUnseen(userId, category.id);
-    if (!topic && canGenerateTopics()) {
-      const limit = checkRateLimit({
-        key: `topic-gen:category:${category.id}`,
-        limit: SHARED_GENERATION_LIMIT,
-        windowMs: SHARED_GENERATION_WINDOW_MS,
-      });
-      if (!limit.allowed) {
-        throw new RateLimitError(limit, "Too many topics generated for this category recently. Try again shortly.");
-      }
-      if ((await generateTopics(category)) > 0) topic = await pickUnseen(userId, category.id);
-    }
+    topic = await pickOrGenerateShared(userId, category);
   }
-  if (!topic) return null;
+  if (!topic) return { status: "exhausted" };
 
   await db.insert(userSeenTopics).values({ userId, topicId: topic.id }).onConflictDoNothing();
-  return topic;
+  return { status: "ok", topic };
 }
 
 /**
  * The topics in the category the user can choose from: the shared ones sorted by text, and the user's
- * own custom topics, newest first.
+ * own custom topics, newest first. Returns null if the category doesn't exist.
  */
 export async function categoryTopics(
   userId: string,
   categorySlug: string,
-): Promise<{ topics: TopicSummary[]; customTopics: TopicSummary[] }> {
+): Promise<{ topics: TopicSummary[]; customTopics: TopicSummary[] } | null> {
+  const [category] = await db.select({ id: categories.id }).from(categories).where(eq(categories.slug, categorySlug));
+  if (!category) return null;
+
   const inCategory = (owner: SQL | undefined) =>
     db
       .select({ id: topics.id, text: topics.text })
       .from(topics)
-      .innerJoin(categories, eq(categories.id, topics.categoryId))
-      .where(and(eq(categories.slug, categorySlug), owner));
+      .where(and(eq(topics.categoryId, category.id), owner));
 
   const [shared, custom] = await Promise.all([
-    inCategory(isNull(topics.userId)).orderBy(asc(topics.text)),
-    inCategory(and(eq(topics.userId, userId), eq(topics.source, "custom"), isNull(topics.storyId))).orderBy(
-      desc(topics.createdAt),
-    ),
+    inCategory(isNull(topics.userId)).orderBy(asc(topics.text)).limit(MAX_LISTED_TOPICS),
+    inCategory(and(eq(topics.userId, userId), eq(topics.source, "custom"), isNull(topics.storyId)))
+      .orderBy(desc(topics.createdAt))
+      .limit(MAX_LISTED_TOPICS),
   ]);
   return { topics: shared, customTopics: custom };
 }

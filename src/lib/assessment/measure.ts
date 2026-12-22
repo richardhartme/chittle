@@ -311,7 +311,7 @@ function overTime(words: TranscriptWord[]): Measurement["pace"]["overTime"] {
   const count = Math.max(1, Math.round(span / WINDOW_SECONDS));
   const length = span / count;
   const tally = new Array<number>(count).fill(0);
-  for (const w of words) tally[Math.min(count - 1, Math.floor(ratio(w.start - from, length)))]++;
+  for (const w of words) tally[Math.max(0, Math.min(count - 1, Math.floor(ratio(w.start - from, length))))]++;
   const windows = tally.map((n, i) => ({
     start: from + i * length,
     end: from + (i + 1) * length,

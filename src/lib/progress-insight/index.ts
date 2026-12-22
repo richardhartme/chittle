@@ -1,4 +1,4 @@
-import { count, eq, sql } from "drizzle-orm";
+import { count, eq, lt } from "drizzle-orm";
 
 import { db } from "@/db";
 import { assessments, progressInsights, recordings } from "@/db/schema";
@@ -13,17 +13,24 @@ export const MIN_ASSESSMENTS = 2;
 
 /**
  * Regenerates the speaker's progress insight from their recent assessments, with their Anthropic key.
- * Run after an assessment is stored. Never throws: a failure is logged and the previous insight stays.
+ * Run after an assessment is stored. Captures a snapshot timestamp before loading context or calling
+ * Claude so an older slow refresh finishing out of order never overwrites a newer stored insight.
+ * Never throws: a failure is logged and the previous insight stays.
  */
 export async function refreshProgressInsight(userId: string, anthropicKey: string): Promise<void> {
   try {
+    const startedAt = new Date();
     const context = await progressInsightContext(userId);
     if (context.assessments.length < MIN_ASSESSMENTS) return;
     const text = await generateProgressInsight(context, anthropicKey);
     await db
       .insert(progressInsights)
-      .values({ userId, text, generatedAt: sql`now()` })
-      .onConflictDoUpdate({ target: progressInsights.userId, set: { text, generatedAt: sql`now()` } });
+      .values({ userId, text, generatedAt: startedAt })
+      .onConflictDoUpdate({
+        target: progressInsights.userId,
+        set: { text, generatedAt: startedAt },
+        setWhere: lt(progressInsights.generatedAt, startedAt),
+      });
   } catch (err) {
     console.error(`Progress insight for user ${userId} failed:`, redactForLogs(err, [anthropicKey]));
   }

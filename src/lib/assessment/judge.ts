@@ -1,14 +1,23 @@
-import { AuthenticationError } from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import type { z } from "zod";
 
-import { askClaude, FALLBACK_BETA, replyText } from "@/lib/claude";
-import { COMPETENCY_BY_ID } from "@/lib/competencies";
+import {
+  askClaudeStructured,
+  buildStructuredRequest,
+  ClaudeAuthError,
+  ClaudeRefusalError,
+  DEFAULT_CLAUDE_MODEL,
+} from "@/lib/claude";
 import type { CastFocusVote } from "@/lib/focus-votes";
 import { focusVotesSection } from "@/lib/focus-votes/prompt";
 import { formatDuration } from "@/lib/format";
 import { FRAMEWORKS, type FrameworkId } from "@/lib/frameworks";
-import type { RoleBrief } from "@/lib/roles/types";
+import {
+  type PromptTargetRole,
+  sanitisePromptText,
+  speakerProfileSection,
+  targetRoleSection,
+  UNTRUSTED_DATA_GUIDANCE,
+} from "@/lib/roles/prompt";
 
 import { DIMENSIONS } from "./dimensions";
 import { AssessmentError } from "./errors";
@@ -16,9 +25,9 @@ import { coachInsightsSchema, scoringSchema, type Judgement } from "./judgement"
 import type { Measurement } from "./measure";
 
 /** Fixed, so assessments stay comparable. Changing it means bumping the scoring version. */
-const JUDGE_MODEL = "claude-opus-5-5";
+const JUDGE_MODEL = DEFAULT_CLAUDE_MODEL;
 /** Opus 5.5 defaults to medium; judging an answer against a rubric is worth the deeper thinking. */
-const JUDGE_EFFORT = "high";
+const JUDGE_EFFORT = "high" as const;
 /** Large enough that a long answer's feedback is never cut off, so the request streams. */
 const MAX_TOKENS = 64_000;
 /**
@@ -27,14 +36,6 @@ const MAX_TOKENS = 64_000;
  * the speaker can press Retry.
  */
 const TIMEOUT_MS = 4 * 60 * 1000;
-
-type JudgeTargetRole = {
-  title: string;
-  company: string | null;
-  seniorityLevel: string;
-  jobDescription: string;
-  roleBrief: RoleBrief | null;
-};
 
 type JudgeStory = {
   title: string;
@@ -54,15 +55,12 @@ export type JudgeInput = {
   /** The speaker's recent focus votes on earlier areas to improve, newest first. */
   focusVotes: CastFocusVote[];
   /** Optional Target Role attached to the recording, used to calibrate Substance & Role Fit and Bar Signal. */
-  targetRole?: JudgeTargetRole | null;
+  targetRole?: PromptTargetRole | null;
   /** Optional Speaker Profile (Resume / Background) for career context. */
   resumeText?: string | null;
   /** Optional Story Bank entry attached to the recording, used to judge question-framing adaptation. */
   story?: JudgeStory | null;
 };
-
-const scoringFormat = betaZodOutputFormat(scoringSchema);
-const coachFormat = betaZodOutputFormat(coachInsightsSchema);
 
 const rubric = (["substance", "structure", "conciseness", "confidence"] as const)
   .map((key) => {
@@ -110,7 +108,9 @@ Feedback:
 Focus votes: the speaker may have voted on areas to improve from their earlier assessments, listed under "Areas I want to work on" and "Feedback I didn't find useful".
 - Areas I want to work on: keep checking them. Say whether this answer improved on them, and list them again in areas to improve if it didn't.
 - Feedback I didn't find useful: don't repeat it, or anything like it.
-- Votes are context, not scores. Never raise or lower a score because of them.`;
+- Votes are context, not scores. Never raise or lower a score because of them.
+
+${UNTRUSTED_DATA_GUIDANCE}`;
 
 const COACH_PROMPT = `You are an interview coach helping someone improve a recorded answer to an interview question. You receive the transcript, the question (topic), its category and the framework answers in that category are judged against.
 
@@ -123,7 +123,8 @@ Rework the speaker's own answer, so they can see a better version of it:
 
 Guidance:
 - Write in British English, speaking to the speaker as "you".
-- The transcript comes from speech recognition, so ignore transcription errors and missing punctuation.`;
+- The transcript comes from speech recognition, so ignore transcription errors and missing punctuation.
+- ${UNTRUSTED_DATA_GUIDANCE}`;
 
 const oneDecimal = (n: number) => (Math.round(n * 10) / 10).toString();
 const whole = (n: number) => Math.round(n).toString();
@@ -142,45 +143,20 @@ function metrics(measured: Measurement): string {
 function frameworkSection(input: JudgeInput): string {
   const framework = FRAMEWORKS[input.framework];
   const steps = framework.steps.map((step, i) => `${i + 1}. ${step.label}: ${step.description}`).join("\n");
-  return `<topic>${input.topic}</topic>
+  return `<topic>${sanitisePromptText(input.topic)}</topic>
 <category>${input.category}</category>
 <framework name="${framework.name}">
 ${steps}
 </framework>`;
 }
 
-function targetRoleSection(role: JudgeTargetRole | null | undefined): string {
-  if (!role) return "";
-  const heading = role.company ? `${role.title} at ${role.company}` : role.title;
-  const seniority = role.roleBrief?.seniorityLevel ?? role.seniorityLevel;
-  const lines = [`Role: ${heading}`, `Seniority: ${seniority}`];
-  if (role.roleBrief) {
-    if (role.roleBrief.summary) lines.push(`Summary: ${role.roleBrief.summary}`);
-    if (role.roleBrief.competencies.length > 0) {
-      lines.push("Priority competencies:");
-      for (const item of role.roleBrief.competencies) {
-        lines.push(`- ${COMPETENCY_BY_ID[item.competencyId].label}: ${item.barNote}`);
-      }
-    }
-  } else if (role.jobDescription.trim()) {
-    lines.push(`Job description:\n${role.jobDescription.trim()}`);
-  }
-  return `<target_role>\n${lines.join("\n")}\n</target_role>\n`;
-}
-
-function speakerProfileSection(resumeText: string | null | undefined): string {
-  const trimmed = resumeText?.trim();
-  if (!trimmed) return "";
-  return `<speaker_profile>\n${trimmed}\n</speaker_profile>\n`;
-}
-
 function storySection(story: JudgeStory | null | undefined): string {
   if (!story) return "";
-  const lines = [`Title: ${story.title}`];
-  if (story.situation.trim()) lines.push(`Situation: ${story.situation.trim()}`);
-  if (story.task.trim()) lines.push(`Task: ${story.task.trim()}`);
-  if (story.action.trim()) lines.push(`Action: ${story.action.trim()}`);
-  if (story.result.trim()) lines.push(`Result: ${story.result.trim()}`);
+  const lines = [`Title: ${sanitisePromptText(story.title)}`];
+  if (story.situation.trim()) lines.push(`Situation: ${sanitisePromptText(story.situation.trim())}`);
+  if (story.task.trim()) lines.push(`Task: ${sanitisePromptText(story.task.trim())}`);
+  if (story.action.trim()) lines.push(`Action: ${sanitisePromptText(story.action.trim())}`);
+  if (story.result.trim()) lines.push(`Result: ${sanitisePromptText(story.result.trim())}`);
   return `<story>\n${lines.join("\n")}\n</story>\n`;
 }
 
@@ -191,7 +167,7 @@ function scoringMessage(input: JudgeInput): string {
 ${metrics(input.measured)}
 </measured>
 ${targetRoleSection(input.targetRole)}${speakerProfileSection(input.resumeText)}${storySection(input.story)}${focusVotesSection(input.focusVotes)}<transcript>
-${input.transcript}
+${sanitisePromptText(input.transcript)}
 </transcript>`;
 }
 
@@ -199,26 +175,33 @@ function coachMessage(input: JudgeInput): string {
   const framework = FRAMEWORKS[input.framework];
   return `${frameworkSection(input)}
 ${storySection(input.story)}<transcript>
-${input.transcript}
+${sanitisePromptText(input.transcript)}
 </transcript>
 Write the ideal version in ${framework.name}, with one entry for each step, in this order: ${framework.steps.map((step) => step.label).join(", ")}.`;
 }
 
-type OutputFormat<T> = { type: "json_schema"; schema: Record<string, unknown>; parse: (text: string) => T };
-
-function request<T>(system: MessageCreateParamsNonStreaming["system"], content: string, format: OutputFormat<T>) {
+function scoringOptions(input: JudgeInput) {
   return {
+    schema: scoringSchema,
     model: JUDGE_MODEL,
-    max_tokens: MAX_TOKENS,
-    betas: [FALLBACK_BETA],
-    fallbacks: "default",
-    thinking: { type: "adaptive" },
-    // The schema alone, without the helper's parse hook: the stream would otherwise parse on its own
-    // and throw on a refusal's partial output before stop_reason could be checked.
-    output_config: { effort: JUDGE_EFFORT, format: { type: format.type, schema: format.schema } },
-    system,
-    messages: [{ role: "user", content }],
-  } satisfies MessageCreateParamsNonStreaming;
+    maxTokens: MAX_TOKENS,
+    system: SCORING_PROMPT,
+    cacheSystem: true,
+    content: scoringMessage(input),
+    effort: JUDGE_EFFORT,
+  };
+}
+
+function coachOptions(input: JudgeInput) {
+  return {
+    schema: coachInsightsSchema,
+    model: JUDGE_MODEL,
+    maxTokens: MAX_TOKENS,
+    system: COACH_PROMPT,
+    cacheSystem: true,
+    content: coachMessage(input),
+    effort: JUDGE_EFFORT,
+  };
 }
 
 /**
@@ -226,30 +209,29 @@ function request<T>(system: MessageCreateParamsNonStreaming["system"], content: 
  * every recording, so it's cached; everything about the recording is in the user message.
  */
 export function buildScoringRequest(input: JudgeInput) {
-  return request(
-    [{ type: "text", text: SCORING_PROMPT, cache_control: { type: "ephemeral" } }],
-    scoringMessage(input),
-    scoringFormat,
-  );
+  return buildStructuredRequest(scoringOptions(input));
 }
 
-/** The request asking Claude for the coach insights: the speaker's answer reworked. */
+/**
+ * The request asking Claude for the coach insights: the speaker's answer reworked. The static system
+ * prompt is ephemerally cached alongside scoring.
+ */
 export function buildCoachRequest(input: JudgeInput) {
-  return request([{ type: "text", text: COACH_PROMPT }], coachMessage(input), coachFormat);
+  return buildStructuredRequest(coachOptions(input));
 }
 
-/** Sends one request with the speaker's key and parses the reply against its schema. */
-async function ask<T>(req: MessageCreateParamsNonStreaming, format: OutputFormat<T>, anthropicKey: string): Promise<T> {
-  let message;
+async function ask<S extends z.ZodType>(
+  options: Parameters<typeof buildStructuredRequest<S>>[0],
+  anthropicKey: string,
+): Promise<z.infer<S>> {
   try {
-    message = await askClaude(req, anthropicKey, TIMEOUT_MS);
+    return await askClaudeStructured({ ...options, apiKey: anthropicKey, timeoutMs: TIMEOUT_MS });
   } catch (err) {
-    if (err instanceof AuthenticationError) throw new AssessmentError("Anthropic rejected the key.");
+    if (err instanceof ClaudeAuthError) throw new AssessmentError("Anthropic rejected the key.");
+    // With fallbacks, a refusal here means every model in the chain declined.
+    if (err instanceof ClaudeRefusalError) throw new AssessmentError("Claude declined to assess this recording.");
     throw err;
   }
-  // With fallbacks, a refusal here means every model in the chain declined.
-  if (message.stop_reason === "refusal") throw new AssessmentError("Claude declined to assess this recording.");
-  return format.parse(replyText(message));
 }
 
 /**
@@ -260,8 +242,8 @@ async function ask<T>(req: MessageCreateParamsNonStreaming, format: OutputFormat
  */
 export async function judge(input: JudgeInput, anthropicKey: string): Promise<Judgement> {
   const [scoring, coachInsights] = await Promise.all([
-    ask(buildScoringRequest(input), scoringFormat, anthropicKey),
-    ask(buildCoachRequest(input), coachFormat, anthropicKey),
+    ask(scoringOptions(input), anthropicKey),
+    ask(coachOptions(input), anthropicKey),
   ]);
   return { ...scoring, coachInsights };
 }

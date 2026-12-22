@@ -1,9 +1,10 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { topics, userSeenTopics } from "@/db/schema";
 import { resetRateLimits, setRateLimitClock } from "@/lib/rate-limit";
 import { signIn } from "@/test/auth";
-import { createMessage, resetClaudeMock } from "@/test/claude";
+import { claudeFails, claudeReplies, claudeRepliesInTurn, resetClaudeMock, stream } from "@/test/claude";
 import { createCategory, createTargetRole, createTopic, createUser, db, resetDb } from "@/test/db";
 import { saveTestKeys } from "@/test/keys";
 import { cookieJar, resetNextMocks } from "@/test/next";
@@ -46,16 +47,17 @@ describe("POST /api/topics/next", () => {
   });
 
   it.each([
-    ["malformed JSON", "{nope"],
-    ["a missing category", {}],
-    ["an empty category", { category: "" }],
-    ["a non-uuid topicId", { category: "a", topicId: "123" }],
-    ["a non-uuid targetRoleId", { category: "a", targetRoleId: "123" }],
-  ])("rejects %s", async (_name, body) => {
+    ["malformed JSON", "{nope", "A category is required"],
+    ["a missing category", {}, "A category is required"],
+    ["an empty category", { category: "" }, "A category is required"],
+    ["a whitespace-only category", { category: "   " }, "A category is required"],
+    ["a non-uuid topicId", { category: "a", topicId: "123" }, "Invalid topic ID"],
+    ["a non-uuid targetRoleId", { category: "a", targetRoleId: "123" }, "Invalid target role ID"],
+  ])("rejects %s with a field-specific 400 error", async (_name, body, error) => {
     await signIn();
     const res = await post(body);
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "A category is required" });
+    expect(await res.json()).toEqual({ error });
   });
 
   it("returns an unseen topic from the category", async () => {
@@ -84,9 +86,12 @@ describe("POST /api/topics/next", () => {
     expect((await res.json()).error).toMatch(/seen every topic/);
   });
 
-  it("returns 404 for an unknown category", async () => {
+  it("returns 404 distinguishing an unknown category from an exhausted topic pool", async () => {
     await signIn();
-    expect((await post({ category: "nope" })).status).toBe(404);
+    const res = await post({ category: "nope" });
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "That category doesn't exist." });
   });
 
   describe("with a topicId", () => {
@@ -118,18 +123,17 @@ describe("POST /api/topics/next", () => {
   });
 
   describe("with a targetRoleId", () => {
-    it("generates and returns a private role-tailored topic owned by the speaker using their Anthropic key", async () => {
+    it("generates and returns a private role-tailored topic owned by the speaker using their Anthropic key with maxRetries: 0", async () => {
       const user = await signIn();
       await saveTestKeys(user.id, { anthropic: "sk-ant-user-byok" });
       const category = await createCategory("behavioural", "Behavioural", "star");
       const role = await createTargetRole(user.id, { title: "Staff Engineer", company: "Stripe" });
-      createMessage.mockResolvedValue({
-        content: [{ type: "text", text: '["Tell me about a high-stakes reliability decision at scale."]' }],
-      });
+      claudeReplies({ topics: ["Tell me about a high-stakes reliability decision at scale."] });
 
       const res = await post({ category: "behavioural", targetRoleId: role.id });
 
       expect(res.status).toBe(200);
+      expect(Anthropic).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-ant-user-byok", maxRetries: 0 }));
       const data = await res.json();
       expect(data.topic.text).toBe("Tell me about a high-stakes reliability decision at scale.");
 
@@ -148,18 +152,43 @@ describe("POST /api/topics/next", () => {
       expect(otherRes.status).toBe(404);
     });
 
-    it("falls back to shared unseen topics when the speaker has no Anthropic key", async () => {
+    it("redacts the speaker key from error logs when BYOK role-topic generation fails", async () => {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
       const user = await signIn();
-      vi.stubEnv("ANTHROPIC_API_KEY", "sk-server-must-not-be-used");
+      await saveTestKeys(user.id, { anthropic: "sk-ant-super-secret" });
+      await createCategory("behavioural", "Behavioural", "star");
+      const role = await createTargetRole(user.id);
+      claudeFails(new Error("Anthropic failed for sk-ant-super-secret"));
+
+      const res = await post({ category: "behavioural", targetRoleId: role.id });
+
+      expect(res.status).toBe(500);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("sk-ant-super-secret");
+      log.mockRestore();
+    });
+
+    it("falls back to shared unseen topics and shared topic generation when the speaker has no Anthropic key", async () => {
+      const user = await signIn();
+      vi.stubEnv("ANTHROPIC_API_KEY", "sk-server-shared-key");
       const category = await createCategory("behavioural", "Behavioural", "star");
       const shared = await createTopic(category.id, "Shared interview question");
       const role = await createTargetRole(user.id, { title: "Staff Engineer", company: "Stripe" });
 
-      const res = await post({ category: "behavioural", targetRoleId: role.id });
+      const first = await post({ category: "behavioural", targetRoleId: role.id });
+      expect(first.status).toBe(200);
+      expect(await first.json()).toEqual({ topic: { id: shared.id, text: "Shared interview question" } });
+      expect(stream).not.toHaveBeenCalled();
 
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ topic: { id: shared.id, text: "Shared interview question" } });
-      expect(createMessage).not.toHaveBeenCalled();
+      // Once predefined shared topics run out, falls back to generating shared topics (not private role ones).
+      claudeReplies({ topics: ["Generated shared fallback question."] });
+      const second = await post({ category: "behavioural", targetRoleId: role.id });
+      expect(second.status).toBe(200);
+      expect(await second.json()).toMatchObject({ topic: { text: "Generated shared fallback question." } });
+      expect(Anthropic).toHaveBeenCalledWith(
+        expect.objectContaining({ apiKey: "sk-server-shared-key", maxRetries: 0 }),
+      );
+      const generatedPrompt: string = stream.mock.calls[0][0].messages[0].content;
+      expect(generatedPrompt).not.toContain("Stripe");
     });
 
     it("returns 404 for another user's targetRoleId", async () => {
@@ -258,36 +287,33 @@ describe("POST /api/topics/next", () => {
     await createCategory("opinion", "Opinion", "prep");
     await signIn("alice@example.com");
 
-    createMessage.mockResolvedValueOnce({
-      content: [{ type: "text", text: '["Generated behavioural question 1"]' }],
-    });
+    claudeRepliesInTurn(
+      { topics: ["Generated behavioural question 1"] },
+      { topics: ["Generated opinion question 1"] },
+      { topics: ["Generated behavioural question 2"] },
+    );
+
     const first = await post({ category: "behavioural" });
     expect(first.status).toBe(200);
     expect(await first.json()).toMatchObject({ topic: { text: "Generated behavioural question 1" } });
-    expect(createMessage).toHaveBeenCalledTimes(1);
+    expect(stream).toHaveBeenCalledTimes(1);
 
     // Alice has seen the only generated topic; requesting another triggers the shared generation cooldown.
     const throttled = await post({ category: "behavioural" });
     expect(throttled.status).toBe(429);
     expect(Number(throttled.headers.get("Retry-After"))).toBeGreaterThan(0);
-    expect(createMessage).toHaveBeenCalledTimes(1);
+    expect(stream).toHaveBeenCalledTimes(1);
 
     // Another category is not blocked by behavioural's cooldown.
-    createMessage.mockResolvedValueOnce({
-      content: [{ type: "text", text: '["Generated opinion question 1"]' }],
-    });
     const otherCategory = await post({ category: "opinion" });
     expect(otherCategory.status).toBe(200);
-    expect(createMessage).toHaveBeenCalledTimes(2);
+    expect(stream).toHaveBeenCalledTimes(2);
 
     // After the 5-minute cooldown elapses, shared generation in behavioural is allowed again.
     now += 5 * 60 * 1000;
-    createMessage.mockResolvedValueOnce({
-      content: [{ type: "text", text: '["Generated behavioural question 2"]' }],
-    });
     const afterCooldown = await post({ category: "behavioural" });
     expect(afterCooldown.status).toBe(200);
     expect(await afterCooldown.json()).toMatchObject({ topic: { text: "Generated behavioural question 2" } });
-    expect(createMessage).toHaveBeenCalledTimes(3);
+    expect(stream).toHaveBeenCalledTimes(3);
   });
 });
