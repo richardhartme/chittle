@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
+import { Activity } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/font/google", () => ({
@@ -71,6 +72,24 @@ describe("Landing", () => {
     expect(text).not.toMatch(/Storytelling/i);
     expect(text).not.toMatch(/Work & presentations/i);
     expect(text).not.toMatch(/random topic/i);
+  });
+
+  it("drops data-active while hidden by Activity and restores it when visible again", () => {
+    const page = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <Landing />
+      </Activity>
+    );
+    const { container, rerender } = render(page("visible"));
+    const frame = container.querySelector(".landing");
+
+    expect(frame).toHaveAttribute("data-active", "");
+
+    rerender(page("hidden"));
+    expect(frame).not.toHaveAttribute("data-active");
+
+    rerender(page("visible"));
+    expect(frame).toHaveAttribute("data-active", "");
   });
 });
 

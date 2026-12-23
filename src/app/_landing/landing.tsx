@@ -2,6 +2,7 @@ import { Bubble, Scribble } from "@/components/illustrations";
 
 import { LandingFaq } from "./faq";
 import { Hero, SignInButton } from "./hero";
+import { LandingFrame } from "./landing-frame";
 import { MarkedUpAnswer } from "./marked-up-answer";
 import { Scoring } from "./scoring";
 import { LandingSteps } from "./steps";
@@ -10,7 +11,7 @@ import "./landing.css";
 /** The signed-out home page: what Chittle does, followed through one sample answer from first attempt to retake. */
 export function Landing() {
   return (
-    <div className="landing">
+    <LandingFrame>
       <Hero />
       <MarkedUpAnswer />
       <LandingSteps />
@@ -45,6 +46,6 @@ export function Landing() {
         <p>Say the first version here, not in the room.</p>
         <SignInButton />
       </section>
-    </div>
+    </LandingFrame>
   );
 }

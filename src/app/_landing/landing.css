@@ -1,9 +1,9 @@
 /* The landing page's own layout. Its colours, type, buttons and panels are the app's, from globals.css. */
-body:has(.landing) {
+body:has(.landing[data-active]) {
   --page: 1180px;
 }
 
-body:has(.landing) .container {
+body:has(.landing[data-active]) .container {
   max-width: none;
   padding: 0;
 }
