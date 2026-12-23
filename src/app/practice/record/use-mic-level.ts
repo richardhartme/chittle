@@ -24,14 +24,24 @@ export function useMicLevel(stream: MediaStream | null): MicLevelFeed {
   useEffect(() => {
     if (!stream || typeof AudioContext === "undefined") return;
 
-    const context = new AudioContext();
-    if (context.state === "suspended" && typeof context.resume === "function") {
-      void context.resume().catch(() => {});
+    let context: AudioContext | null = null;
+    let source: MediaStreamAudioSourceNode;
+    let analyser: AnalyserNode;
+    try {
+      context = new AudioContext();
+      if (context.state === "suspended" && typeof context.resume === "function") {
+        void context.resume().catch(() => {});
+      }
+      source = context.createMediaStreamSource(stream);
+      analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      source.connect(analyser);
+    } catch {
+      // Browser refused another AudioContext or stream had no audio track; degrade cleanly without mic reactions.
+      void context?.close().catch(() => {});
+      return;
     }
-    const source = context.createMediaStreamSource(stream);
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 1024;
-    source.connect(analyser);
+    const activeContext = context;
     const samples = new Uint8Array(analyser.fftSize);
 
     const timer = setInterval(() => {
@@ -48,7 +58,7 @@ export function useMicLevel(stream: MediaStream | null): MicLevelFeed {
     return () => {
       clearInterval(timer);
       source.disconnect();
-      void context.close().catch(() => {});
+      void activeContext.close().catch(() => {});
       setLevel(0);
     };
   }, [stream]);

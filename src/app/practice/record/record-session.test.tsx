@@ -1129,4 +1129,31 @@ describe("Virtual Interviewer", () => {
     await waitFor(() => expect(startButton()).toBeEnabled());
     expect(screen.getByText("Interviewer")).toBeInTheDocument();
   });
+
+  it("keeps recording and uploads cleanly if AudioContext construction throws when toggling Virtual Interviewer mid-recording", async () => {
+    vi.stubGlobal(
+      "AudioContext",
+      class ThrowingAudioContext {
+        constructor() {
+          throw new DOMException("The number of hardware contexts reached maximum.", "NotSupportedError");
+        }
+      },
+    );
+
+    const user = userEvent.setup();
+    render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={false} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+
+    await user.click(startButton());
+    expect(FakeMediaRecorder.instances).toHaveLength(1);
+    expect(FakeMediaRecorder.instances[0].state).toBe("recording");
+
+    // Enabling Virtual Interviewer mid-recording requests a mic feed; a throwing AudioContext must not abort the take.
+    await user.click(screen.getByRole("button", { name: "Virtual Interviewer" }));
+    expect(screen.getByText("Interviewer")).toBeInTheDocument();
+    expect(FakeMediaRecorder.instances[0].state).toBe("recording");
+
+    await user.click(screen.getByRole("button", { name: "Stop and save" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/library/rec-9"));
+  });
 });
