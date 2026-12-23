@@ -803,7 +803,33 @@ video {
   overflow: hidden;
 }
 
+.interviewer-background {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+  /* Scale slightly inside the clipped stage so the depth-of-field blur keeps clean edges. */
+  transform: scale(1.04);
+  filter: blur(3.5px);
+}
+
+:root[data-theme="dark"] .interviewer-background {
+  filter: blur(3.5px) brightness(0.72) contrast(1.04);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .interviewer-background {
+    filter: blur(3.5px) brightness(0.72) contrast(1.04);
+  }
+}
+
 .interviewer-figure {
+  position: relative;
+  z-index: 1;
   width: clamp(8.5rem, 26%, 13.5rem);
   padding-bottom: 1.5rem;
   animation: interviewer-idle 6s ease-in-out infinite;
