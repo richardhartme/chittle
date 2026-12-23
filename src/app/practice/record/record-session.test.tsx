@@ -12,6 +12,7 @@ vi.mock("next/navigation", async () => (await import("@/test/next")).navigationM
 import { VIRTUAL_INTERVIEWER_KEY } from "../preferences";
 
 import { RecordSession } from "./record-session";
+import { INTERVIEWER_BACKGROUNDS, pickRandomBackgroundIndex } from "./virtual-interviewer-stage";
 
 const push = router.push;
 
@@ -925,6 +926,77 @@ describe("Virtual Interviewer", () => {
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByText("Interviewer")).not.toBeInTheDocument();
+  });
+
+  it("renders a decorative room backdrop, randomises to a different room on Switch interviewer, and preserves it across toggles", async () => {
+    const user = userEvent.setup();
+    const validSrcs = new Set(INTERVIEWER_BACKGROUNDS.map((bg) => bg.src));
+    const { container, unmount } = render(
+      <RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={true} />,
+    );
+    await waitFor(() => expect(startButton()).toBeEnabled());
+
+    const bgImg = () => container.querySelector<HTMLImageElement>("img.interviewer-background");
+    const bubbleFill = () => container.querySelector("svg.bubble path")?.getAttribute("style") ?? "";
+
+    const initialBg = bgImg();
+    expect(initialBg).not.toBeNull();
+    expect(initialBg).toHaveAttribute("alt", "");
+    expect(initialBg).toHaveAttribute("aria-hidden", "true");
+    expect(validSrcs.has(initialBg!.getAttribute("src") ?? "")).toBe(true);
+
+    // Clicking Switch interviewer always changes to a different room (never repeating the current one).
+    const switchButton = screen.getByRole("button", { name: "Switch interviewer" });
+    let previousSrc = initialBg!.getAttribute("src");
+    for (let i = 0; i < 6; i++) {
+      await user.click(switchButton);
+      const nextSrc = bgImg()!.getAttribute("src");
+      expect(validSrcs.has(nextSrc ?? "")).toBe(true);
+      expect(nextSrc).not.toBe(previousSrc);
+      previousSrc = nextSrc;
+    }
+
+    // Toggling Virtual Interviewer off hides the backdrop; toggling back on keeps the same persona and room.
+    const fillBeforeToggle = bubbleFill();
+    const toggle = screen.getByRole("button", { name: "Virtual Interviewer" });
+    await user.click(toggle);
+    expect(bgImg()).toBeNull();
+
+    await user.click(toggle);
+    expect(bgImg()!.getAttribute("src")).toBe(previousSrc);
+    expect(bubbleFill()).toBe(fillBeforeToggle);
+    unmount();
+
+    // Audio-only mode also renders the decorative room backdrop when Virtual Interviewer is enabled.
+    const audioView = render(<RecordSession topic={topic} speakSeconds={60} mode="audio" interviewer={true} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    const audioBg = audioView.container.querySelector<HTMLImageElement>("img.interviewer-background");
+    expect(audioBg).not.toBeNull();
+    expect(validSrcs.has(audioBg!.getAttribute("src") ?? "")).toBe(true);
+  });
+
+  it("pickRandomBackgroundIndex never repeats excludeIndex and reaches every other room", () => {
+    const count = INTERVIEWER_BACKGROUNDS.length;
+    expect(count).toBe(5);
+
+    for (let exclude = 0; exclude < count; exclude++) {
+      const seen = new Set<number>();
+      for (let step = 0; step < count - 1; step++) {
+        vi.spyOn(Math, "random").mockReturnValueOnce((step + 0.5) / (count - 1));
+        const picked = pickRandomBackgroundIndex(exclude);
+        expect(picked).not.toBe(exclude);
+        expect(picked).toBeGreaterThanOrEqual(0);
+        expect(picked).toBeLessThan(count);
+        seen.add(picked);
+      }
+      expect(seen.size).toBe(count - 1);
+    }
+
+    // Without an excludeIndex, all rooms are reachable.
+    vi.spyOn(Math, "random").mockReturnValueOnce(0);
+    expect(pickRandomBackgroundIndex()).toBe(0);
+    vi.spyOn(Math, "random").mockReturnValueOnce(0.999);
+    expect(pickRandomBackgroundIndex()).toBe(count - 1);
   });
 
   it("does not render the Virtual Interviewer stage while devices are pending or unavailable", async () => {

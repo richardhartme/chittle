@@ -28,6 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 # plus bundled migration/seed scripts so `npm run db:setup` works without devDependencies.
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/drizzle ./drizzle
 COPY --from=build --chown=node:node /app/dist/db ./dist/db
 COPY --from=build --chown=node:node /app/scripts/run-db.mjs ./scripts/run-db.mjs

@@ -21,7 +21,13 @@ import { LevelMeter } from "./level-meter";
 import { SpeakingTimer } from "./speaking-timer";
 import { StoryCueCardPanel } from "./story-cue-card-panel";
 import { useMicLevel } from "./use-mic-level";
-import { INTERVIEWERS, pickRandomInterviewerIndex, VirtualInterviewerBackdrop } from "./virtual-interviewer-stage";
+import {
+  INTERVIEWER_BACKGROUNDS,
+  INTERVIEWERS,
+  pickRandomBackgroundIndex,
+  pickRandomInterviewerIndex,
+  VirtualInterviewerBackdrop,
+} from "./virtual-interviewer-stage";
 
 type Phase = "ready" | "recording" | "uploading";
 type Devices = "pending" | "ready" | "unavailable";
@@ -60,6 +66,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
   const resolvedInterviewer = chosenInterviewer ?? storedInterviewer;
   const interviewerEnabled = resolvedInterviewer ?? false;
   const [interviewerIndex, setInterviewerIndex] = useState(pickRandomInterviewerIndex);
+  const [backgroundIndex, setBackgroundIndex] = useState(() => pickRandomBackgroundIndex());
   const [selfViewHidden, setSelfViewHidden] = useState(false);
 
   // False during SSR and hydration, true afterwards. The <video> is only rendered once hydrated so
@@ -233,15 +240,18 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
 
   function switchInterviewer() {
     setInterviewerIndex((index) => (index + 1) % INTERVIEWERS.length);
+    setBackgroundIndex((index) => pickRandomBackgroundIndex(index));
   }
 
   const showStage = devices === "ready" && interviewerEnabled;
   const persona = INTERVIEWERS[interviewerIndex];
+  const background = INTERVIEWER_BACKGROUNDS[backgroundIndex];
   const needsMicLevel = Boolean(stream && devices === "ready" && (mode === "audio" || showStage));
   const mic = useMicLevel(needsMicLevel ? stream : null);
   const backdrop = showStage && (
     <VirtualInterviewerBackdrop
       persona={persona}
+      background={background}
       company={targetRole?.company}
       subscribeMicLevel={mic.subscribe}
       isRecording={phase === "recording"}

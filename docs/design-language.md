@@ -7,7 +7,7 @@ Token values live in `:root` at the top of `src/app/globals.css` — that block 
 ## Aesthetic: black ink and flat pop colour
 
 - **Crisp ink on flat surfaces.** Full-strength ink (`--ink`) on pure white (`--bg` in light mode) with thick `2px` outlines (`--line`), chunky geometric display type (`Schibsted Grotesk`), and flat colour fills.
-- **Hard shadows, never blur or gradients.** Interactive elements elevate on hover by shifting up-left onto a solid offset shadow (`4px 4px 0` for buttons, `6px 6px 0` for clickable cards). Surfaces stay flat — avoid drop-shadow blur, glassmorphism, or decorative gradients.
+- **Hard shadows, never blur or gradients.** Interactive elements elevate on hover by shifting up-left onto a solid offset shadow (`4px 4px 0` for buttons, `6px 6px 0` for clickable cards). Surfaces and UI chrome stay flat — avoid drop-shadow blur, glassmorphism, or decorative gradients. (The sole scoped exception is `.interviewer-background`, which applies a soft webcam depth-of-field blur to its editorial room illustration so the flat-ink `Bubble` foreground reads cleanly.)
 - **Colour carries meaning, words say it too.** Reserve the four pop colours for semantic emphasis (verdicts, readiness, coaching, focus, hover lift). Always pair colour with text or structural cues (e.g. dashed outlines for gaps, `▲`/`▼` arrows for score changes).
 - **Desktop-web first, gracefully responsive.** Primary content fits within `--page: 1000px` (`1180px` on the landing page) and adapts cleanly at `720px` and `640px`.
 

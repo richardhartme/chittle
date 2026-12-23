@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { type ComponentProps, useEffect, useState, useSyncExternalStore } from "react";
 
 import { Bubble } from "@/components/illustrations";
@@ -7,6 +8,11 @@ import { Bubble } from "@/components/illustrations";
 import type { MicLevelListener } from "./use-mic-level";
 
 export type InterviewerPersona = Pick<ComponentProps<typeof Bubble>, "shape" | "mouth" | "fill" | "glasses" | "flip">;
+
+export type InterviewerBackground = {
+  id: string;
+  src: string;
+};
 
 /** Static cast of speech-bubble interviewers, rotated randomly per recording session. */
 export const INTERVIEWERS: readonly InterviewerPersona[] = [
@@ -16,8 +22,27 @@ export const INTERVIEWERS: readonly InterviewerPersona[] = [
   { shape: "round", mouth: "smile", fill: "var(--pop-coral)", flip: true },
 ] as const;
 
+/** Static pool of editorial real-world room backdrops behind the Virtual Interviewer. */
+export const INTERVIEWER_BACKGROUNDS: readonly InterviewerBackground[] = [
+  { id: "home-study", src: "/interviewer-backgrounds/home-study.webp" },
+  { id: "conference-room", src: "/interviewer-backgrounds/conference-room.webp" },
+  { id: "city-office", src: "/interviewer-backgrounds/city-office.webp" },
+  { id: "living-room", src: "/interviewer-backgrounds/living-room.webp" },
+  { id: "cafe-nook", src: "/interviewer-backgrounds/cafe-nook.webp" },
+] as const;
+
 export function pickRandomInterviewerIndex(): number {
   return Math.floor(Math.random() * INTERVIEWERS.length);
+}
+
+/** Picks a random background index, excluding `excludeIndex` when provided so consecutive rooms differ. */
+export function pickRandomBackgroundIndex(excludeIndex?: number): number {
+  const count = INTERVIEWER_BACKGROUNDS.length;
+  if (count <= 1 || excludeIndex === undefined || excludeIndex < 0 || excludeIndex >= count) {
+    return Math.floor(Math.random() * count);
+  }
+  const offset = Math.floor(Math.random() * (count - 1));
+  return offset >= excludeIndex ? offset + 1 : offset;
 }
 
 /** Call-tile label for the Virtual Interviewer stage. */
@@ -62,13 +87,14 @@ function nextBlinkDelay(): number {
 
 type Props = {
   persona: InterviewerPersona;
+  background: InterviewerBackground;
   company?: string | null;
   subscribeMicLevel: (listener: MicLevelListener) => () => void;
   isRecording: boolean;
 };
 
-/** The interviewer character and corner call-tile label inside the 16:9 stage. */
-export function VirtualInterviewerBackdrop({ persona, company, subscribeMicLevel, isRecording }: Props) {
+/** The room backdrop, interviewer character, and corner call-tile label inside the 16:9 stage. */
+export function VirtualInterviewerBackdrop({ persona, background, company, subscribeMicLevel, isRecording }: Props) {
   const reducedMotion = usePrefersReducedMotion();
   const [blinking, setBlinking] = useState(false);
   const [nodding, setNodding] = useState(false);
@@ -149,6 +175,16 @@ export function VirtualInterviewerBackdrop({ persona, company, subscribeMicLevel
 
   return (
     <>
+      <Image
+        className="interviewer-background"
+        src={background.src}
+        alt=""
+        aria-hidden="true"
+        fill
+        unoptimized
+        sizes="(max-width: 1000px) 100vw, 952px"
+        data-background={background.id}
+      />
       <div
         className="interviewer-figure"
         data-blinking={isBlinking ? "true" : undefined}
