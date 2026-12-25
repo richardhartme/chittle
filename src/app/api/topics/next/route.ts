@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { getCurrentUser } from "@/lib/auth/session";
 import { requireJsonContentType } from "@/lib/http";
+import { LlmAuthError, LlmRefusalError } from "@/lib/llm";
 import { checkRateLimit, RateLimitError, rateLimitResponse } from "@/lib/rate-limit";
 import { getTargetRole } from "@/lib/roles";
 import { chooseTopic, nextTopic } from "@/lib/topics/next-topic";
@@ -68,6 +69,9 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof RateLimitError) {
       return rateLimitResponse(err.result, err.message);
+    }
+    if (err instanceof LlmAuthError || err instanceof LlmRefusalError) {
+      return Response.json({ error: err.message }, { status: 502 });
     }
     console.error("Failed to pick a topic", err);
     return Response.json({ error: "Couldn't get a topic. Try again." }, { status: 500 });

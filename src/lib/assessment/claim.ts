@@ -10,6 +10,8 @@ const NO_RESULT = {
   completedAt: null,
   error: null,
   scoringVersion: null,
+  llmProvider: null,
+  llmModel: null,
   totalScore: null,
   substanceScore: null,
   structureScore: null,

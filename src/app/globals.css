@@ -415,7 +415,7 @@ p {
 .provider-key {
   padding: 1rem;
   background: var(--well);
-  border: 1.5px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
 

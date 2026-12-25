@@ -90,7 +90,7 @@ export function buildOpenAIStructuredRequest<S extends z.ZodType>({
     instructions: system,
     input: content,
     max_output_tokens: maxTokens,
-    ...(thinking !== false && effort ? { reasoning: { effort } } : {}),
+    ...(thinking === false ? { reasoning: { effort: "minimal" } } : effort ? { reasoning: { effort } } : {}),
     text: {
       format: {
         type: "json_schema",

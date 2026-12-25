@@ -101,7 +101,7 @@ describe("buildOpenAIStructuredRequest", () => {
     });
   });
 
-  it("omits reasoning when thinking is false", () => {
+  it("sets minimal reasoning when thinking is false", () => {
     const request = buildOpenAIStructuredRequest({
       schema: sampleSchema,
       model: "gpt-5-mini",
@@ -113,7 +113,7 @@ describe("buildOpenAIStructuredRequest", () => {
     });
 
     expect(request.model).toBe("gpt-5-mini");
-    expect(request.reasoning).toBeUndefined();
+    expect(request.reasoning).toEqual({ effort: "minimal" });
   });
 });
 

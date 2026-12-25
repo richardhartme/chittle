@@ -71,6 +71,8 @@ describe("claimAssessment", () => {
       .set({
         completedAt: sql`now()`,
         scoringVersion: 2,
+        llmProvider: "openai",
+        llmModel: "gpt-5.4",
         totalScore: 640,
         paceScore: 90,
         result: assessmentResultFixture(),
@@ -83,6 +85,8 @@ describe("claimAssessment", () => {
       status: "pending",
       completedAt: null,
       scoringVersion: null,
+      llmProvider: null,
+      llmModel: null,
       totalScore: null,
       paceScore: null,
       result: null,
