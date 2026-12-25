@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   DEFAULT_SPEAK_SECONDS,
+  DEFAULT_VIRTUAL_INTERVIEWER,
   type Mode,
   type SpeakSeconds,
   setupHref,
@@ -61,10 +62,10 @@ export function SetupForm({ categories, stories = [], targetRoles = [], initial 
   const [chosenMode, setChosenMode] = useState<Mode | null>(initial.mode ?? null);
   const storedMode = useSyncExternalStore(subscribeToStorage, readStoredMode, () => null);
   const mode = chosenMode ?? storedMode ?? "video";
-  // Virtual Interviewer defaults to off; an explicit setup value wins over browser storage.
+  // Virtual Interviewer defaults to on; an explicit setup value wins over browser storage.
   const [chosenInterviewer, setChosenInterviewer] = useState<boolean | null>(initial.interviewer ?? null);
   const storedInterviewer = useSyncExternalStore(subscribeToStorage, readStoredInterviewer, () => null);
-  const interviewer = chosenInterviewer ?? storedInterviewer ?? false;
+  const interviewer = chosenInterviewer ?? storedInterviewer ?? DEFAULT_VIRTUAL_INTERVIEWER;
 
   // Tracks in-flight topic mutations (`fetchTopic` / `saveCustomTopic`) so switching Category or
   // unmounting discards stale responses instead of overwriting the current Category's state.
