@@ -791,14 +791,25 @@ describe("Virtual Interviewer", () => {
     expect(screen.queryByText("Interviewer")).not.toBeInTheDocument();
     second.unmount();
 
-    // An explicit initial prop wins over localStorage.
-    render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={true} />);
+    // An explicit initial prop wins over localStorage in both directions.
+    const third = render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={true} />);
     await waitFor(() => expect(startButton()).toBeEnabled());
     expect(screen.getByRole("button", { name: "Virtual Interviewer" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Interviewer")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Change setup" })).toHaveAttribute(
       "href",
       `/practice?topic=${topic.id}&speak=60&mode=video&interviewer=1`,
+    );
+    third.unmount();
+
+    localStorage.setItem(VIRTUAL_INTERVIEWER_KEY, "1");
+    render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={false} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
+    expect(screen.getByRole("button", { name: "Virtual Interviewer" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Interviewer")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Change setup" })).toHaveAttribute(
+      "href",
+      `/practice?topic=${topic.id}&speak=60&mode=video&interviewer=0`,
     );
   });
 
