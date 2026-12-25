@@ -8,7 +8,7 @@ import { TargetRoleFields, type TargetRoleFieldValues } from "./target-role-fiel
 type Props = {
   roleId: string;
   initial: TargetRoleFieldValues;
-  hasAnthropicKey: boolean;
+  hasLlmKey: boolean;
   action: (formData: FormData) => void;
   pending: boolean;
   error?: string;
@@ -16,11 +16,11 @@ type Props = {
 };
 
 function DetailsFormActions({
-  hasAnthropicKey,
+  hasLlmKey,
   pending,
   onCancel,
 }: {
-  hasAnthropicKey: boolean;
+  hasLlmKey: boolean;
   pending: boolean;
   onCancel: () => void;
 }) {
@@ -33,7 +33,7 @@ function DetailsFormActions({
       <button className="primary" disabled={isPending}>
         {isPending && !isReextracting ? "Saving…" : "Save changes"}
       </button>
-      {hasAnthropicKey && (
+      {hasLlmKey && (
         <button name="reextract" value="1" disabled={isPending}>
           {isReextracting ? "Extracting…" : "Save & re-extract Role Brief"}
         </button>
@@ -46,7 +46,7 @@ function DetailsFormActions({
 }
 
 /** Inline form for editing a Target Role's title, company, seniority level, and job description. */
-export function TargetRoleDetailsForm({ roleId, initial, hasAnthropicKey, action, pending, error, onCancel }: Props) {
+export function TargetRoleDetailsForm({ roleId, initial, hasLlmKey, action, pending, error, onCancel }: Props) {
   const [fields, setFields] = useState<TargetRoleFieldValues>(initial);
 
   return (
@@ -54,7 +54,7 @@ export function TargetRoleDetailsForm({ roleId, initial, hasAnthropicKey, action
       <input type="hidden" name="roleId" value={roleId} />
       <TargetRoleFields values={fields} onChange={(patch) => setFields((prev) => ({ ...prev, ...patch }))} />
       {error && <p className="error">{error}</p>}
-      <DetailsFormActions hasAnthropicKey={hasAnthropicKey} pending={pending} onCancel={onCancel} />
+      <DetailsFormActions hasLlmKey={hasLlmKey} pending={pending} onCancel={onCancel} />
     </form>
   );
 }

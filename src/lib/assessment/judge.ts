@@ -1,16 +1,20 @@
 import type { z } from "zod";
 
-import {
-  askClaudeStructured,
-  buildStructuredRequest,
-  ClaudeAuthError,
-  ClaudeRefusalError,
-  DEFAULT_CLAUDE_MODEL,
-} from "@/lib/claude";
+import type { LlmProvider } from "@/db/schema";
+import { buildStructuredRequest } from "@/lib/claude";
 import type { CastFocusVote } from "@/lib/focus-votes";
 import { focusVotesSection } from "@/lib/focus-votes/prompt";
 import { formatDuration, oneDecimal, whole } from "@/lib/format";
 import { FRAMEWORKS, type FrameworkId } from "@/lib/frameworks";
+import {
+  askStructured,
+  type AskStructuredOptions,
+  DEFAULT_LLM_MODELS,
+  LlmAuthError,
+  LlmRefusalError,
+  type LlmCredentials,
+} from "@/lib/llm";
+import { providerDetails } from "@/lib/provider-keys/metadata";
 import {
   type PromptTargetRole,
   sanitisePromptText,
@@ -24,9 +28,7 @@ import { AssessmentError } from "./errors";
 import { coachInsightsSchema, scoringSchema, type Judgement } from "./judgement";
 import type { Measurement } from "./measure";
 
-/** Fixed, so assessments stay comparable. Changing it means bumping the scoring version. */
-const JUDGE_MODEL = DEFAULT_CLAUDE_MODEL;
-/** Opus 5.5 defaults to medium; judging an answer against a rubric is worth the deeper thinking. */
+/** Judging an answer against a rubric is worth the deeper thinking on both providers. */
 const JUDGE_EFFORT = "high" as const;
 /** Large enough that a long answer's feedback is never cut off, so the request streams. */
 const MAX_TOKENS = 64_000;
@@ -177,10 +179,10 @@ ${sanitisePromptText(input.transcript)}
 Write the ideal version in ${framework.name}, with one entry for each step, in this order: ${framework.steps.map((step) => step.label).join(", ")}.`;
 }
 
-function scoringOptions(input: JudgeInput) {
+function scoringOptions(input: JudgeInput, provider: LlmProvider = "anthropic") {
   return {
     schema: scoringSchema,
-    model: JUDGE_MODEL,
+    model: DEFAULT_LLM_MODELS[provider],
     maxTokens: MAX_TOKENS,
     system: SCORING_PROMPT,
     cacheSystem: true,
@@ -189,10 +191,10 @@ function scoringOptions(input: JudgeInput) {
   };
 }
 
-function coachOptions(input: JudgeInput) {
+function coachOptions(input: JudgeInput, provider: LlmProvider = "anthropic") {
   return {
     schema: coachInsightsSchema,
-    model: JUDGE_MODEL,
+    model: DEFAULT_LLM_MODELS[provider],
     maxTokens: MAX_TOKENS,
     system: COACH_PROMPT,
     cacheSystem: true,
@@ -202,45 +204,63 @@ function coachOptions(input: JudgeInput) {
 }
 
 /**
- * The request asking Claude to score a recording and give feedback. The system prompt is the same for
- * every recording, so it's cached; everything about the recording is in the user message.
+ * The Anthropic request asking Claude to score a recording and give feedback. The system prompt is
+ * the same for every recording, so it's cached; everything about the recording is in the user message.
  */
 export function buildScoringRequest(input: JudgeInput) {
-  return buildStructuredRequest(scoringOptions(input));
+  return buildStructuredRequest(scoringOptions(input, "anthropic"));
 }
 
 /**
- * The request asking Claude for the coach insights: the speaker's answer reworked. The static system
- * prompt is ephemerally cached alongside scoring.
+ * The Anthropic request asking Claude for the coach insights: the speaker's answer reworked. The
+ * static system prompt is ephemerally cached alongside scoring.
  */
 export function buildCoachRequest(input: JudgeInput) {
-  return buildStructuredRequest(coachOptions(input));
+  return buildStructuredRequest(coachOptions(input, "anthropic"));
 }
 
+export type JudgeResult = {
+  judgement: Judgement;
+  provider: LlmProvider;
+  model: string;
+};
+
 async function ask<S extends z.ZodType>(
-  options: Parameters<typeof buildStructuredRequest<S>>[0],
-  anthropicKey: string,
+  options: Omit<AskStructuredOptions<S>, "provider" | "apiKey" | "timeoutMs">,
+  llm: LlmCredentials,
 ): Promise<z.infer<S>> {
   try {
-    return await askClaudeStructured({ ...options, apiKey: anthropicKey, timeoutMs: TIMEOUT_MS });
+    return await askStructured({
+      ...options,
+      provider: llm.provider,
+      apiKey: llm.key,
+      timeoutMs: TIMEOUT_MS,
+    });
   } catch (err) {
-    if (err instanceof ClaudeAuthError) throw new AssessmentError("Anthropic rejected the key.");
-    // With fallbacks, a refusal here means every model in the chain declined.
-    if (err instanceof ClaudeRefusalError) throw new AssessmentError("Claude declined to assess this recording.");
+    if (err instanceof LlmAuthError) {
+      throw new AssessmentError(`${providerDetails[err.provider].label} rejected the key.`);
+    }
+    if (err instanceof LlmRefusalError) {
+      throw new AssessmentError(`${providerDetails[err.provider].label} declined to assess this recording.`);
+    }
     throw err;
   }
 }
 
 /**
- * Asks Claude, with the speaker's key, to judge a recording: the scoring and the coach insights, in
+ * Asks the speaker's active AI provider to judge a recording: the scoring and the coach insights, in
  * two requests at once, since one schema for both is too large for structured outputs. A rejected key
- * or a declined request throws an `AssessmentError`; anything else throws as it is, for the caller's
- * generic message.
+ * or a declined request throws a provider-named `AssessmentError`; never falls back to another provider.
  */
-export async function judge(input: JudgeInput, anthropicKey: string): Promise<Judgement> {
+export async function judge(input: JudgeInput, llm: LlmCredentials): Promise<JudgeResult> {
+  const model = DEFAULT_LLM_MODELS[llm.provider];
   const [scoring, coachInsights] = await Promise.all([
-    ask(scoringOptions(input), anthropicKey),
-    ask(coachOptions(input), anthropicKey),
+    ask(scoringOptions(input, llm.provider), llm),
+    ask(coachOptions(input, llm.provider), llm),
   ]);
-  return { ...scoring, coachInsights };
+  return {
+    judgement: { ...scoring, coachInsights },
+    provider: llm.provider,
+    model,
+  };
 }

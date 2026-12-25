@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import Anthropic, { AuthenticationError } from "@anthropic-ai/sdk";
 import { and, eq } from "drizzle-orm";
+import OpenAI, { AuthenticationError as OpenAIAuthError } from "openai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deleteAccount } from "@/app/account/actions";
@@ -24,6 +25,7 @@ import { createSpeakerProfile, createTargetRole, createUser, db, resetDb } from 
 import { formDataOf as form } from "@/test/form";
 import { saveTestKeys } from "@/test/keys";
 import { redirectedTo, refresh, resetNextMocks } from "@/test/next";
+import { openaiFails, openaiReplies, resetOpenAIMock, stream as openaiStream } from "@/test/openai";
 import { withTempStorage } from "@/test/storage";
 
 import {
@@ -40,6 +42,7 @@ vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
 vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 vi.mock("next/cache", async () => (await import("@/test/next")).cacheMock);
 vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
+vi.mock("openai", async (importOriginal) => (await import("@/test/openai")).openaiMock(importOriginal));
 
 withTempStorage();
 
@@ -58,7 +61,9 @@ beforeEach(async () => {
   await resetNextMocks();
   await resetDb();
   resetClaudeMock();
+  resetOpenAIMock();
   claudeReplies(extractedBrief);
+  openaiReplies(extractedBrief);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -139,6 +144,51 @@ describe("createTargetRoleAction", () => {
       jobDescription: "Lead platform architecture across four squads.",
       roleBrief: extractedBrief,
     });
+  });
+
+  it("extracts and stores a Role Brief using the speaker's OpenAI key when active", async () => {
+    const alice = await signIn("alice@example.com");
+    await saveTestKeys(alice.id, { openai: "sk-proj-alice-byok" });
+
+    const result = await createTargetRoleAction(
+      undefined,
+      form({
+        title: "Staff Platform Engineer",
+        company: "Acme Corp",
+        seniorityLevel: "Staff",
+        jobDescription: "Lead platform architecture across four squads.",
+      }),
+    );
+
+    expect(result).toEqual({ saved: true, roleId: expect.any(String), extracted: true });
+    expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-proj-alice-byok" }));
+    expect(Anthropic).not.toHaveBeenCalled();
+    expect(openaiStream).toHaveBeenCalledTimes(1);
+    expect((await getTargetRole(alice.id, result!.roleId!))?.roleBrief).toEqual(extractedBrief);
+  });
+
+  it("does not silently fall back to Anthropic when the active OpenAI key fails during extraction", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const alice = await signIn("alice@example.com");
+    await saveTestKeys(alice.id, { anthropic: "sk-ant-backup", openai: "sk-proj-active" }, "openai");
+    openaiFails(new OpenAIAuthError(401, undefined, "invalid key sk-proj-active", new Headers()));
+
+    const result = await createTargetRoleAction(
+      undefined,
+      form({
+        title: "Staff Engineer",
+        seniorityLevel: "Staff",
+        jobDescription: "Own core reliability.",
+      }),
+    );
+
+    expect(Anthropic).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      saved: true,
+      extracted: false,
+      extractionError: expect.stringMatching(/Check your OpenAI key/i),
+    });
+    expect(consoleError).toHaveBeenCalled();
   });
 
   it("succeeds without an Anthropic key, never falling back to a server key, and allows manual Role Brief entry", async () => {
@@ -386,7 +436,7 @@ describe("updateTargetRoleAction & reextractRoleBriefAction", () => {
     expect((await getTargetRole(alice.id, role.id))?.roleBrief).toEqual(refreshedBrief);
   });
 
-  it("reextractRoleBriefAction preserves existing Role Brief when no Anthropic key is saved", async () => {
+  it("reextractRoleBriefAction preserves existing Role Brief when no AI provider key is saved", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-server-ignored");
     const alice = await signIn("alice@example.com");
     const role = await createTargetRole(alice.id, { roleBrief: extractedBrief });
@@ -396,7 +446,7 @@ describe("updateTargetRoleAction & reextractRoleBriefAction", () => {
     expect(result).toMatchObject({
       saved: false,
       extracted: false,
-      extractionError: expect.stringMatching(/Anthropic key/i),
+      extractionError: expect.stringMatching(/Anthropic or OpenAI key/i),
     });
     expect(Anthropic).not.toHaveBeenCalled();
     expect((await getTargetRole(alice.id, role.id))?.roleBrief).toEqual(extractedBrief);

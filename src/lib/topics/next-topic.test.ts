@@ -466,8 +466,36 @@ describe("nextTopic with a Target Role", () => {
     expect(result.text).toBe("Tailored for this role");
     expect(result.userId).toBe(user.id);
     expect(result.targetRoleId).toBe(role.id);
-    expect(generateRoleTopics).toHaveBeenCalledWith(user.id, category, role, profile, "sk-ant-user-byok");
+    expect(generateRoleTopics).toHaveBeenCalledWith(user.id, category, role, profile, {
+      provider: "anthropic",
+      key: "sk-ant-user-byok",
+    });
     expect(await seenBy()).toEqual([result.id]);
+  });
+
+  it("generates and serves a private role-tailored topic using the speaker's active OpenAI key", async () => {
+    const user = await createUser();
+    await saveTestKeys(user.id, { openai: "sk-proj-user-byok" });
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id);
+    vi.mocked(generateRoleTopics).mockImplementation(async (uid, cat, targetRole) => {
+      await db.insert(topics).values({
+        categoryId: cat.id,
+        text: "Tailored via OpenAI",
+        source: "generated",
+        userId: uid,
+        targetRoleId: targetRole.id,
+      });
+      return 1;
+    });
+
+    const result = okTopic(await nextTopic(user.id, "behavioural", role));
+
+    expect(result.text).toBe("Tailored via OpenAI");
+    expect(generateRoleTopics).toHaveBeenCalledWith(user.id, category, role, null, {
+      provider: "openai",
+      key: "sk-proj-user-byok",
+    });
   });
 
   it("coalesces concurrent role-tailored generation requests so rapid double-clicks only call Claude once", async () => {

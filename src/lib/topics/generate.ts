@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { topics, type Category, type SpeakerProfile, type TargetRole } from "@/db/schema";
 import { askClaudeStructured } from "@/lib/claude";
 import { env } from "@/lib/env";
+import { askStructured, topicModelForProvider, type LlmCredentials } from "@/lib/llm";
 import {
   sanitisePromptText,
   speakerProfileSection,
@@ -21,7 +22,7 @@ const TOPIC_GENERATION_TIMEOUT_MS = 45_000;
 const TOPIC_MIN_LENGTH = 5;
 const TOPIC_MAX_LENGTH = 300;
 
-const generatedTopicsSchema = z.object({
+export const generatedTopicsSchema = z.object({
   topics: z.array(z.string()).describe("Generated interview questions."),
 });
 
@@ -101,7 +102,7 @@ export async function generateTopics(category: Category): Promise<number> {
 /**
  * Generates private, role-tailored interview questions for a speaker using their Target Role's Role
  * Brief (or job description if no brief is filled in yet) and optional Resume / Background. Strictly
- * BYOK (ADR 0002): uses the speaker's own Anthropic API key with zero automatic retries so private
+ * BYOK (ADR 0002): uses the speaker's active AI provider key with zero automatic retries so private
  * resume and JD context is never sent under the server key and failures never multiply charges.
  * Stored as private user-owned topics so details never leak to other speakers.
  */
@@ -110,9 +111,9 @@ export async function generateRoleTopics(
   category: Category,
   role: TargetRole,
   profile: SpeakerProfile | null,
-  apiKey: string,
+  llm: LlmCredentials,
 ): Promise<number> {
-  if (!apiKey) return 0;
+  if (!llm.key) return 0;
 
   const existing = await db
     .select({ text: topics.text })
@@ -124,9 +125,11 @@ export async function generateRoleTopics(
 
   const roleContext = `${targetRoleSection(role)}${speakerProfileSection(profile?.resumeText)}`.trim();
 
-  const { topics: raw } = await askClaudeStructured({
+  const { topics: raw } = await askStructured({
+    provider: llm.provider,
+    apiKey: llm.key,
     schema: generatedTopicsSchema,
-    model: env.topicModel,
+    model: topicModelForProvider(llm.provider),
     maxTokens: MAX_TOKENS,
     thinking: false,
     system: ROLE_SYSTEM_PROMPT,
@@ -137,7 +140,6 @@ export async function generateRoleTopics(
       (existing.length
         ? `Do not repeat or closely paraphrase any of these existing questions:\n${existing.map((t) => `- ${sanitisePromptText(t.text)}`).join("\n")}`
         : ""),
-    apiKey,
     timeoutMs: TOPIC_GENERATION_TIMEOUT_MS,
   });
 

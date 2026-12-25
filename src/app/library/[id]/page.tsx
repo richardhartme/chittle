@@ -10,6 +10,7 @@ import { db } from "@/db";
 import {
   assessments,
   type FocusVote,
+  type LlmProvider,
   type Recording,
   recordings,
   stories,
@@ -31,7 +32,7 @@ import { focusVotesOn } from "@/lib/focus-votes";
 import { formatDate, formatDuration } from "@/lib/format";
 import { isUuid } from "@/lib/forms";
 import { practiceAgainHref, recordingMode, targetRoleLabel } from "@/lib/practice";
-import { hasProviderKeys } from "@/lib/provider-keys";
+import { getActiveLlmProvider, hasProviderKeys, providerDetails } from "@/lib/provider-keys";
 
 import { AssessmentPoller } from "./assessment-poller";
 import { AudioPlayer } from "./audio-player";
@@ -59,6 +60,8 @@ type DoneDetails = {
   scores: Record<DimensionKey, number | null>;
   result: AssessmentResult | null;
   focusVotes: Record<string, FocusVote>;
+  llmProvider: LlmProvider | null;
+  llmModel: string | null;
 };
 
 async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">) {
@@ -66,7 +69,7 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
   const { id } = await params;
   if (!isUuid(id)) notFound();
 
-  const [[row], canAssess, focusVotes] = await Promise.all([
+  const [[row], canAssess, activeLlmProvider, focusVotes] = await Promise.all([
     db
       .select({
         recording: recordings,
@@ -76,6 +79,8 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
         targetRoleCompany: targetRoles.company,
         assessment: assessmentStateColumns,
         scoringVersion: assessments.scoringVersion,
+        llmProvider: assessments.llmProvider,
+        llmModel: assessments.llmModel,
         total: assessments.totalScore,
         scores: dimensionScoreColumns,
         result: assessments.result,
@@ -90,6 +95,7 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
       .leftJoin(transcripts, eq(transcripts.recordingId, recordings.id))
       .where(and(eq(recordings.id, id), eq(recordings.userId, user.id))),
     hasProviderKeys(user.id),
+    getActiveLlmProvider(user.id),
     focusVotesOn(user.id, id),
   ]);
   if (!row) notFound();
@@ -101,6 +107,7 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
   const targetRole = row.targetRoleTitle
     ? targetRoleLabel({ title: row.targetRoleTitle, company: row.targetRoleCompany })
     : null;
+  const activeProviderLabel = activeLlmProvider ? providerDetails[activeLlmProvider].label : null;
 
   return (
     <div className="stack">
@@ -142,11 +149,18 @@ async function Recording({ params }: Pick<PageProps<"/library/[id]">, "params">)
           >,
           result: row.result,
           focusVotes,
+          llmProvider: row.llmProvider,
+          llmModel: row.llmModel,
         }}
       />
 
       {assessment.status === "done" && (
-        <ReassessPanel recordingId={recording.id} scoringVersion={row.scoringVersion} canReassess={canAssess} />
+        <ReassessPanel
+          recordingId={recording.id}
+          scoringVersion={row.scoringVersion}
+          canReassess={canAssess}
+          providerLabel={activeProviderLabel}
+        />
       )}
       <ConfirmDeleteForm
         action={deleteRecording}
@@ -222,6 +236,12 @@ async function AssessmentPanel({
           <h2>Transcript</h2>
           <p>{details.transcript ?? "This recording has no transcript."}</p>
         </section>
+        {details.llmProvider && (
+          <p className="muted">
+            Assessed with {providerDetails[details.llmProvider].label}
+            {details.llmModel ? ` · ${details.llmModel}` : ""}
+          </p>
+        )}
       </>
     );
   }

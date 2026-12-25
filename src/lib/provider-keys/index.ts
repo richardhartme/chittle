@@ -1,28 +1,28 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { provider, providerKeys, type Provider } from "@/db/schema";
+import { providerKeys, users, type LlmProvider, type Provider } from "@/db/schema";
 import { canEncrypt, decrypt, encrypt } from "@/lib/crypto";
 import { redactForLogs } from "@/lib/logging";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 import { checkProviderKey } from "./check";
+import { isLlmProvider, llmProviders, providerDetails, providers } from "./metadata";
 
 const PROVIDER_KEY_CHECK_LIMIT = 10;
 const PROVIDER_KEY_CHECK_WINDOW_MS = 10 * 60 * 1000;
 const MIN_HINT_KEY_LENGTH = 8;
 
-export const providers = provider.enumValues;
-
-/** How each provider is shown to the speaker, and where they create a key. */
-export const providerDetails: Record<Provider, { label: string; keysUrl: string }> = {
-  deepgram: { label: "Deepgram", keysUrl: "https://console.deepgram.com/" },
-  anthropic: { label: "Anthropic", keysUrl: "https://platform.claude.com/settings/keys" },
-};
+export { isLlmProvider, llmProviders, providerDetails, providers };
 
 type SaveResult = { saved: true } | { error: string };
 
 export type ProviderKeyLookup = { status: "ok"; key: string } | { status: "missing" } | { status: "unreadable" };
+
+export type ActiveLlmKeyLookup =
+  | { status: "ok"; provider: LlmProvider; key: string }
+  | { status: "missing" }
+  | { status: "unreadable"; provider: LlmProvider };
 
 /** Checks a key with its provider and, if it's accepted, stores it encrypted, replacing any earlier one. */
 export async function saveProviderKey(userId: string, which: Provider, key: string): Promise<SaveResult> {
@@ -50,15 +50,102 @@ export async function saveProviderKey(userId: string, which: Provider, key: stri
 
   const keyHint = trimmed.length < MIN_HINT_KEY_LENGTH ? "••••" : trimmed.slice(-4);
   const values = { encryptedKey: encrypt(trimmed), keyHint, updatedAt: sql`now()` };
-  await db
-    .insert(providerKeys)
-    .values({ userId, provider: which, ...values })
-    .onConflictDoUpdate({ target: [providerKeys.userId, providerKeys.provider], set: values });
+
+  if (isLlmProvider(which)) {
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(providerKeys)
+        .values({ userId, provider: which, ...values })
+        .onConflictDoUpdate({ target: [providerKeys.userId, providerKeys.provider], set: values });
+
+      const [user] = await tx.select({ llmProvider: users.llmProvider }).from(users).where(eq(users.id, userId));
+      const savedLlmRows = await tx
+        .select({ provider: providerKeys.provider })
+        .from(providerKeys)
+        .where(and(eq(providerKeys.userId, userId), inArray(providerKeys.provider, [...llmProviders])));
+      const savedLlm = new Set(savedLlmRows.map((row) => row.provider));
+
+      if (!user?.llmProvider || !savedLlm.has(user.llmProvider)) {
+        await tx.update(users).set({ llmProvider: which }).where(eq(users.id, userId));
+      }
+    });
+  } else {
+    await db
+      .insert(providerKeys)
+      .values({ userId, provider: which, ...values })
+      .onConflictDoUpdate({ target: [providerKeys.userId, providerKeys.provider], set: values });
+  }
+
   return { saved: true };
 }
 
 export async function removeProviderKey(userId: string, which: Provider): Promise<void> {
-  await db.delete(providerKeys).where(and(eq(providerKeys.userId, userId), eq(providerKeys.provider, which)));
+  if (!isLlmProvider(which)) {
+    await db.delete(providerKeys).where(and(eq(providerKeys.userId, userId), eq(providerKeys.provider, which)));
+    return;
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.delete(providerKeys).where(and(eq(providerKeys.userId, userId), eq(providerKeys.provider, which)));
+
+    const [user] = await tx.select({ llmProvider: users.llmProvider }).from(users).where(eq(users.id, userId));
+    if (user?.llmProvider !== which) return;
+
+    const remainingRows = await tx
+      .select({ provider: providerKeys.provider })
+      .from(providerKeys)
+      .where(and(eq(providerKeys.userId, userId), inArray(providerKeys.provider, [...llmProviders])));
+    const remainingSet = new Set(remainingRows.map((row) => row.provider));
+    const fallback = llmProviders.find((p) => remainingSet.has(p)) ?? null;
+
+    await tx.update(users).set({ llmProvider: fallback }).where(eq(users.id, userId));
+  });
+}
+
+/** Switches the speaker's active AI provider, requiring that a key for `which` is already saved. */
+export async function setActiveLlmProvider(userId: string, which: LlmProvider): Promise<SaveResult> {
+  const [saved] = await db
+    .select({ provider: providerKeys.provider })
+    .from(providerKeys)
+    .where(and(eq(providerKeys.userId, userId), eq(providerKeys.provider, which)));
+  if (!saved) {
+    return { error: `Save an ${providerDetails[which].label} key before making it active.` };
+  }
+
+  await db.update(users).set({ llmProvider: which }).where(eq(users.id, userId));
+  return { saved: true };
+}
+
+/**
+ * Resolves the speaker's active AI provider without loading or decrypting any stored keys.
+ * Falls back defensively to a saved LLM provider if `users.llmProvider` is null or desynced.
+ */
+export async function getActiveLlmProvider(userId: string): Promise<LlmProvider | null> {
+  const [[user], savedLlmRows] = await Promise.all([
+    db.select({ llmProvider: users.llmProvider }).from(users).where(eq(users.id, userId)),
+    db
+      .select({ provider: providerKeys.provider })
+      .from(providerKeys)
+      .where(and(eq(providerKeys.userId, userId), inArray(providerKeys.provider, [...llmProviders]))),
+  ]);
+
+  const savedLlm = new Set(savedLlmRows.map((row) => row.provider));
+  if (user?.llmProvider && savedLlm.has(user.llmProvider)) return user.llmProvider;
+  return llmProviders.find((p) => savedLlm.has(p)) ?? null;
+}
+
+/**
+ * Resolves the speaker's active AI provider and decrypts only that single provider's key
+ * (ADR 0002), leaving any other saved LLM key untouched in memory.
+ */
+export async function getActiveLlmProviderKey(userId: string): Promise<ActiveLlmKeyLookup> {
+  const active = await getActiveLlmProvider(userId);
+  if (!active) return { status: "missing" };
+
+  const lookup = await getProviderKey(userId, active);
+  if (lookup.status === "missing") return { status: "missing" };
+  if (lookup.status === "unreadable") return { status: "unreadable", provider: active };
+  return { status: "ok", provider: active, key: lookup.key };
 }
 
 /** The last four characters of each saved key (or a safe mask for short keys), safe to show the speaker. */
@@ -109,8 +196,18 @@ export async function getProviderKeys(userId: string): Promise<Partial<Record<Pr
   return result;
 }
 
-/** True when the speaker has saved every key assessment needs. */
+/** True when the given key hints include at least one AI provider key (Anthropic or OpenAI). */
+export function hasLlmProviderKey(hints: Partial<Record<Provider, string>>): boolean {
+  return llmProviders.some((p) => p in hints);
+}
+
+/** True when the speaker has saved at least one AI provider key (Anthropic or OpenAI). */
+export async function hasLlmKey(userId: string): Promise<boolean> {
+  return hasLlmProviderKey(await getProviderKeyHints(userId));
+}
+
+/** True when the speaker has saved Deepgram plus at least one AI provider key. */
 export async function hasProviderKeys(userId: string): Promise<boolean> {
   const hints = await getProviderKeyHints(userId);
-  return providers.every((p) => p in hints);
+  return "deepgram" in hints && hasLlmProviderKey(hints);
 }

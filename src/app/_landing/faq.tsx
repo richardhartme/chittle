@@ -4,7 +4,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
   {
     question: "Is Chittle free?",
     answer:
-      "Yes. There's no subscription or paid plan, and Chittle never asks for a card. Assessment and Role Brief extraction run on your own Deepgram and Anthropic API keys, so those providers bill you directly for what you use.",
+      "Yes. There's no subscription or paid plan, and Chittle never asks for a card. Assessment and Role Brief extraction run on your own Deepgram key plus your Anthropic or OpenAI API key, so those providers bill you directly for what you use.",
   },
   {
     question: "Do I have to be on camera?",
@@ -13,7 +13,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
   {
     question: "What do I need to get started?",
     answer:
-      "An email address to sign in. You can record answers and build your Story Bank straight away. To have answers assessed, add your Deepgram and Anthropic API keys on your account page. Chittle stores them encrypted.",
+      "An email address to sign in. You can record answers and build your Story Bank straight away. To have answers assessed, add your Deepgram key and an Anthropic or OpenAI API key on your account page. Chittle stores them encrypted.",
   },
   {
     question: "What is my answer judged against?",
@@ -32,7 +32,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
   {
     question: "Where do my recordings go?",
     answer:
-      "Chittle stores them. To assess one, it sends the recording to Deepgram to transcribe, then the transcript to Anthropic to score, along with your background and any Target Role or Story you attached. Both run under your own accounts with them.",
+      "Chittle stores them. To assess one, it sends the recording to Deepgram to transcribe, then the transcript to your active AI provider (Anthropic or OpenAI) to score, along with your background and any Target Role or Story you attached. Both run under your own accounts with them.",
   },
   {
     question: "Can I practise my own questions?",

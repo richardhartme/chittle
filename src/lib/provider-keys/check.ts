@@ -1,4 +1,5 @@
-import Anthropic, { APIError } from "@anthropic-ai/sdk";
+import Anthropic, { APIError as AnthropicAPIError } from "@anthropic-ai/sdk";
+import OpenAI, { APIError as OpenAIAPIError } from "openai";
 
 import type { Provider } from "@/db/schema";
 
@@ -22,9 +23,17 @@ export async function checkProviderKey(provider: Provider, key: string): Promise
       return isRejection(res.status) ? "rejected" : "unavailable";
     }
 
+    if (provider === "openai") {
+      await new OpenAI({ apiKey: key, maxRetries: 0, timeout: 10_000 }).models.list();
+      return "valid";
+    }
+
     await new Anthropic({ apiKey: key, maxRetries: 0, timeout: 10_000 }).models.list({ limit: 1 });
     return "valid";
   } catch (err) {
-    return err instanceof APIError && isRejection(err.status) ? "rejected" : "unavailable";
+    if ((err instanceof AnthropicAPIError || err instanceof OpenAIAPIError) && isRejection(err.status)) {
+      return "rejected";
+    }
+    return "unavailable";
   }
 }

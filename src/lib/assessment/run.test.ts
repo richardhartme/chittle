@@ -1,5 +1,9 @@
 import Anthropic, { AuthenticationError, InternalServerError } from "@anthropic-ai/sdk";
 import { eq, sql } from "drizzle-orm";
+import OpenAI, {
+  AuthenticationError as OpenAIAuthError,
+  InternalServerError as OpenAIInternalServerError,
+} from "openai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { assessments, focusVotes, progressInsights, transcripts } from "@/db/schema";
@@ -18,6 +22,13 @@ import {
 } from "@/test/db";
 import { DEFAULT_DEEPGRAM_WORDS, deepgramResponse, stubDeepgram, type DeepgramWord } from "@/test/deepgram";
 import { judgementFixture } from "@/test/judgement";
+import {
+  openaiFails,
+  openaiRefuses,
+  openaiRepliesInTurn,
+  resetOpenAIMock,
+  stream as openaiStream,
+} from "@/test/openai";
 import { streamOf, withTempStorage } from "@/test/storage";
 
 import { claimAssessment } from "./claim";
@@ -27,9 +38,11 @@ import { SCORING_VERSION } from "./version";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
+vi.mock("openai", async (importOriginal) => (await import("@/test/openai")).openaiMock(importOriginal));
 
 const temp = withTempStorage();
-const keys = { deepgram: "dg-secret-key", anthropic: "sk-secret-key" };
+const keys = { deepgram: "dg-secret-key", llm: { provider: "anthropic" as const, key: "sk-secret-key" } };
+const openaiKeys = { deepgram: "dg-secret-key", llm: { provider: "openai" as const, key: "sk-proj-secret-key" } };
 
 let userId: string;
 let topicId: string;
@@ -39,6 +52,7 @@ let claim: Date;
 beforeEach(async () => {
   await resetDb();
   resetClaudeMock();
+  resetOpenAIMock();
   const user = await createUser();
   const category = await createCategory("interview", "Interview", "star");
   const topic = await createTopic(category.id, "Tell me about a project you are proud of.");
@@ -164,6 +178,8 @@ describe("runAssessment", () => {
       status: "done",
       error: null,
       scoringVersion: SCORING_VERSION,
+      llmProvider: "anthropic",
+      llmModel: "claude-opus-5-5",
       substanceScore: 120, // three sub-scores of 40
       structureScore: 200, // five sub-scores of 40
       concisenessScore: 120,
@@ -307,13 +323,84 @@ describe("runAssessment", () => {
     expect(await transcript()).toBeDefined(); // kept, so Retry needn't transcribe again
   });
 
-  it("marks the assessment failed when Claude declines to assess it", async () => {
+  it("marks the assessment failed when Anthropic declines to assess it", async () => {
     deepgramReplies(success());
     claudeReplies("", "refusal");
 
     await runAssessment(recordingId, claim, keys);
 
-    expect(await assessment()).toMatchObject({ status: "failed", error: "Claude declined to assess this recording." });
+    expect(await assessment()).toMatchObject({
+      status: "failed",
+      error: "Anthropic declined to assess this recording.",
+    });
+  });
+
+  it("judges the recording and refreshes Progress insight with OpenAI, persisting provenance", async () => {
+    deepgramReplies(success());
+    await createAssessedRecording(userId, topicId, { createdAt: new Date(Date.UTC(2026, 10, 1)) });
+    openaiRepliesInTurn(judgementFixture(), { insight: "Your Shape improved with OpenAI." });
+
+    await runAssessment(recordingId, claim, openaiKeys);
+
+    expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-proj-secret-key", maxRetries: 0 }));
+    expect(Anthropic).not.toHaveBeenCalled();
+    expect(openaiStream).toHaveBeenCalledTimes(3);
+    expect(openaiStream.mock.calls[0][0]).toMatchObject({
+      model: "gpt-5.4",
+      reasoning: { effort: "high" },
+    });
+
+    const row = await assessment();
+    expect(row).toMatchObject({
+      status: "done",
+      error: null,
+      scoringVersion: SCORING_VERSION,
+      llmProvider: "openai",
+      llmModel: "gpt-5.4",
+      totalScore: 645,
+    });
+    const [insightRow] = await db.select().from(progressInsights).where(eq(progressInsights.userId, userId));
+    expect(insightRow?.text).toBe("Your Shape improved with OpenAI.");
+  });
+
+  it("maps OpenAI auth failures and refusals to provider-named AssessmentErrors and redacts OpenAI keys", async () => {
+    deepgramReplies(success());
+    openaiFails(new OpenAIAuthError(401, { error: "bad" }, "bad sk-proj-secret-key", new Headers()));
+
+    await runAssessment(recordingId, claim, openaiKeys);
+
+    expect(await assessment()).toMatchObject({
+      status: "failed",
+      error: "OpenAI rejected the key.",
+      totalScore: null,
+    });
+
+    // Refusal
+    const rec2 = await createRecording(userId, topicId, { mimeType: "audio/webm" });
+    await temp.storage().put(rec2.storageKey, streamOf("audio-bytes"));
+    const claim2 = (await claimAssessment(rec2.id))!;
+    deepgramReplies(success());
+    openaiRefuses("Declined");
+
+    await runAssessment(rec2.id, claim2, openaiKeys);
+
+    const [row2] = await db.select().from(assessments).where(eq(assessments.recordingId, rec2.id));
+    expect(row2).toMatchObject({ status: "failed", error: "OpenAI declined to assess this recording." });
+
+    // Unexpected error redacts key
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const rec3 = await createRecording(userId, topicId, { mimeType: "audio/webm" });
+    await temp.storage().put(rec3.storageKey, streamOf("audio-bytes"));
+    const claim3 = (await claimAssessment(rec3.id))!;
+    deepgramReplies(success());
+    openaiFails(new OpenAIInternalServerError(500, undefined, `boom ${openaiKeys.llm.key}`, new Headers()));
+
+    await runAssessment(rec3.id, claim3, openaiKeys);
+
+    const [row3] = await db.select().from(assessments).where(eq(assessments.recordingId, rec3.id));
+    expect(row3.error).not.toContain(openaiKeys.llm.key);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(openaiKeys.llm.key);
+    log.mockRestore();
   });
 
   it.each([
@@ -439,12 +526,12 @@ describe("runAssessment", () => {
   it("never puts the Anthropic key in the stored error or the logs", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     deepgramReplies(success());
-    claudeFails(new Error(`boom ${keys.anthropic}`));
+    claudeFails(new Error(`boom ${keys.llm.key}`));
 
     await runAssessment(recordingId, claim, keys);
 
-    expect((await assessment()).error).not.toContain(keys.anthropic);
-    expect(JSON.stringify(log.mock.calls)).not.toContain(keys.anthropic);
+    expect((await assessment()).error).not.toContain(keys.llm.key);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(keys.llm.key);
     log.mockRestore();
   });
 
@@ -534,7 +621,7 @@ describe("runAssessment", () => {
     });
 
     it.each([
-      ["Claude errors", new InternalServerError(500, { type: "error" }, `overloaded ${keys.anthropic}`, new Headers())],
+      ["Claude errors", new InternalServerError(500, { type: "error" }, `overloaded ${keys.llm.key}`, new Headers())],
       ["Claude's reply doesn't match the schema", { notAnInsight: true }],
     ])(
       "leaves the assessment done and the previous insight in place when %s, and logs it without the key",
@@ -551,7 +638,7 @@ describe("runAssessment", () => {
         expect(await assessment()).toMatchObject({ status: "done", error: null, totalScore: 645 });
         expect(await insight()).toMatchObject({ text: "An old insight.", generatedAt: old });
         expect(log).toHaveBeenCalled();
-        expect(JSON.stringify(log.mock.calls)).not.toContain(keys.anthropic);
+        expect(JSON.stringify(log.mock.calls)).not.toContain(keys.llm.key);
         log.mockRestore();
       },
     );

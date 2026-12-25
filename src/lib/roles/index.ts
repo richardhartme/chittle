@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { type SpeakerProfile, speakerProfiles, type TargetRole, targetRoles } from "@/db/schema";
 import { isUuid } from "@/lib/forms";
 import { redactForLogs } from "@/lib/logging";
-import { getProviderKey } from "@/lib/provider-keys";
+import { getActiveLlmProviderKey, providerDetails } from "@/lib/provider-keys";
 
 import { extractRoleBrief, type ExtractRoleBriefInput } from "./extract";
 import {
@@ -22,14 +22,14 @@ type SaveTargetRoleResult = {
   conflict?: boolean;
 };
 
-const NO_ANTHROPIC_KEY_MESSAGE =
-  "Add an Anthropic key on the Account page to extract a Role Brief, or fill it in manually.";
+const NO_LLM_KEY_MESSAGE =
+  "Add an Anthropic or OpenAI key on the Account page to extract a Role Brief, or fill it in manually.";
 
-const EXTRACTION_FAILED_MESSAGE =
-  "Saved the role, but couldn't extract the Role Brief. Check your Anthropic key or fill it in manually.";
+const extractionFailedMessage = (providerLabel?: string) =>
+  `Saved the role, but couldn't extract the Role Brief. Check your ${providerLabel ?? "AI provider"} key or fill it in manually.`;
 
-const REEXTRACTION_FAILED_MESSAGE =
-  "Couldn't extract the Role Brief. Check your Anthropic key or edit the brief manually.";
+const reextractionFailedMessage = (providerLabel?: string) =>
+  `Couldn't extract the Role Brief. Check your ${providerLabel ?? "AI provider"} key or edit the brief manually.`;
 
 const CONCURRENT_EDIT_MESSAGE =
   "This Target Role was updated while extracting the Role Brief. Your recent edits were kept — re-extract again if you still want to replace the brief.";
@@ -44,28 +44,30 @@ const matchesUpdatedAtMs = (expected: Date) =>
 async function tryExtractWithUserKey(
   userId: string,
   input: ExtractRoleBriefInput,
-  failureMessage: string,
+  failureMessage: (providerLabel?: string) => string,
 ): Promise<{ brief?: RoleBrief; extracted: boolean; extractionError?: string; hasKey: boolean }> {
-  // Strictly BYOK (ADR 0002): never fall back to a server key, and only decrypt the Anthropic key.
+  // Strictly BYOK (ADR 0002): never fall back to a server key or to an inactive provider key, and
+  // decrypt only the speaker's active AI provider key.
   let keyLookup;
   try {
-    keyLookup = await getProviderKey(userId, "anthropic");
+    keyLookup = await getActiveLlmProviderKey(userId);
   } catch (err) {
-    console.error("Failed to read Anthropic provider key for Role Brief extraction:", redactForLogs(err, []));
-    return { extracted: false, extractionError: failureMessage, hasKey: true };
+    console.error("Failed to read active AI provider key for Role Brief extraction:", redactForLogs(err, []));
+    return { extracted: false, extractionError: failureMessage(), hasKey: true };
   }
 
   if (keyLookup.status === "missing") return { extracted: false, hasKey: false };
+  const providerLabel = providerDetails[keyLookup.provider].label;
   if (keyLookup.status === "unreadable") {
-    return { extracted: false, extractionError: failureMessage, hasKey: true };
+    return { extracted: false, extractionError: failureMessage(providerLabel), hasKey: true };
   }
 
   try {
-    const brief = await extractRoleBrief(input, keyLookup.key);
+    const brief = await extractRoleBrief(input, { provider: keyLookup.provider, key: keyLookup.key });
     return { brief, extracted: true, hasKey: true };
   } catch (err) {
     console.error("Role Brief extraction failed:", redactForLogs(err, [keyLookup.key]));
-    return { extracted: false, extractionError: failureMessage, hasKey: true };
+    return { extracted: false, extractionError: failureMessage(providerLabel), hasKey: true };
   }
 }
 
@@ -126,7 +128,7 @@ export async function createTargetRole(
   let extractionError: string | undefined;
 
   if (options.roleBrief === undefined && options.extract !== false) {
-    const attempt = await tryExtractWithUserKey(userId, parsedInput, EXTRACTION_FAILED_MESSAGE);
+    const attempt = await tryExtractWithUserKey(userId, parsedInput, extractionFailedMessage);
     if (attempt.brief) roleBrief = attempt.brief;
     extracted = attempt.extracted;
     extractionError = attempt.extractionError;
@@ -176,12 +178,12 @@ export async function updateTargetRole(
   let extractionError: string | undefined;
 
   if (options.reextract) {
-    const attempt = await tryExtractWithUserKey(userId, parsedInput, EXTRACTION_FAILED_MESSAGE);
+    const attempt = await tryExtractWithUserKey(userId, parsedInput, extractionFailedMessage);
     if (attempt.brief) {
       roleBrief = attempt.brief;
       extracted = true;
     } else if (!attempt.hasKey) {
-      extractionError = NO_ANTHROPIC_KEY_MESSAGE;
+      extractionError = NO_LLM_KEY_MESSAGE;
     } else {
       extractionError = attempt.extractionError;
     }
@@ -251,17 +253,17 @@ export async function reextractTargetRoleBrief(userId: string, roleId: string): 
       seniorityLevel: existing.seniorityLevel,
       jobDescription: existing.jobDescription,
     },
-    REEXTRACTION_FAILED_MESSAGE,
+    reextractionFailedMessage,
   );
 
   if (!attempt.hasKey) {
-    return { role: existing, extracted: false, extractionError: NO_ANTHROPIC_KEY_MESSAGE };
+    return { role: existing, extracted: false, extractionError: NO_LLM_KEY_MESSAGE };
   }
   if (!attempt.brief) {
     return {
       role: existing,
       extracted: false,
-      extractionError: attempt.extractionError ?? REEXTRACTION_FAILED_MESSAGE,
+      extractionError: attempt.extractionError ?? reextractionFailedMessage(),
     };
   }
 

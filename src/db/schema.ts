@@ -23,9 +23,13 @@ import { STORY_READINESS_IDS } from "@/lib/stories/constants";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
+export const llmProvider = pgEnum("llm_provider", ["anthropic", "openai"]);
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
+  // Which saved AI provider (Anthropic or OpenAI) is active for this speaker's BYOK LLM features.
+  llmProvider: llmProvider("llm_provider"),
   createdAt: createdAt(),
 });
 
@@ -150,7 +154,7 @@ export const recordings = pgTable(
   ],
 );
 
-export const provider = pgEnum("provider", ["deepgram", "anthropic"]);
+export const provider = pgEnum("provider", ["deepgram", "anthropic", "openai"]);
 
 export const providerKeys = pgTable(
   "provider_keys",
@@ -200,6 +204,8 @@ export const assessments = pgTable("assessments", {
   // Null until the assessment is done. Scoring version 1 (measured dimensions only) left the judged
   // scores and the total null.
   scoringVersion: integer("scoring_version"),
+  llmProvider: llmProvider("llm_provider"),
+  llmModel: text("llm_model"),
   totalScore: integer("total_score"),
   substanceScore: integer("substance_score"),
   structureScore: integer("structure_score"),
@@ -310,6 +316,7 @@ export type Category = typeof categories.$inferSelect;
 export type Topic = typeof topics.$inferSelect;
 export type Recording = typeof recordings.$inferSelect;
 export type Provider = (typeof provider.enumValues)[number];
+export type LlmProvider = (typeof llmProvider.enumValues)[number];
 export type Transcript = typeof transcripts.$inferSelect;
 export type Assessment = typeof assessments.$inferSelect;
 export type AssessmentStatus = (typeof assessmentStatus.enumValues)[number];

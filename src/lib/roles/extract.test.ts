@@ -1,13 +1,16 @@
 import Anthropic, { AuthenticationError } from "@anthropic-ai/sdk";
+import OpenAI, { AuthenticationError as OpenAIAuthError } from "openai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClaudeAuthError, ClaudeRefusalError } from "@/lib/claude";
 import { COMPETENCY_IDS } from "@/lib/competencies";
-import { claudeFails, claudeReplies, stream } from "@/test/claude";
+import { LlmAuthError, LlmRefusalError } from "@/lib/llm";
+import { claudeFails, claudeReplies, resetClaudeMock } from "@/test/claude";
+import { openaiFails, openaiRefuses, openaiReplies, resetOpenAIMock, stream as openaiStream } from "@/test/openai";
 
 import { buildRoleBriefRequest, extractRoleBrief } from "./extract";
 
 vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
+vi.mock("openai", async (importOriginal) => (await import("@/test/openai")).openaiMock(importOriginal));
 
 const sampleInput = {
   title: "Staff Platform Engineer",
@@ -33,9 +36,10 @@ const validBriefReply = {
 };
 
 beforeEach(() => {
-  stream.mockClear();
-  vi.mocked(Anthropic).mockClear();
+  resetClaudeMock();
+  resetOpenAIMock();
   claudeReplies(validBriefReply);
+  openaiReplies(validBriefReply);
 });
 
 describe("buildRoleBriefRequest", () => {
@@ -75,10 +79,18 @@ describe("buildRoleBriefRequest", () => {
 });
 
 describe("extractRoleBrief", () => {
-  it("calls Claude with the speaker's Anthropic key and returns the structured Role Brief", async () => {
-    const brief = await extractRoleBrief(sampleInput, "sk-ant-speaker-key");
+  it("calls Anthropic with the speaker's Anthropic key and returns the structured Role Brief", async () => {
+    const brief = await extractRoleBrief(sampleInput, { provider: "anthropic", key: "sk-ant-speaker-key" });
 
     expect(Anthropic).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-ant-speaker-key", maxRetries: 0 }));
+    expect(brief).toEqual(validBriefReply);
+  });
+
+  it("calls OpenAI gpt-5.4 with the speaker's OpenAI key and returns the structured Role Brief", async () => {
+    const brief = await extractRoleBrief(sampleInput, { provider: "openai", key: "sk-proj-speaker-key" });
+
+    expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-proj-speaker-key", maxRetries: 0 }));
+    expect(openaiStream.mock.calls[0][0]).toMatchObject({ model: "gpt-5.4" });
     expect(brief).toEqual(validBriefReply);
   });
 
@@ -98,7 +110,7 @@ describe("extractRoleBrief", () => {
       ],
     });
 
-    const brief = await extractRoleBrief(sampleInput, "sk-ant-speaker-key");
+    const brief = await extractRoleBrief(sampleInput, { provider: "anthropic", key: "sk-ant-speaker-key" });
 
     expect(brief.seniorityLevel).toBe("Staff");
     expect(brief.summary).toBeUndefined();
@@ -114,14 +126,14 @@ describe("extractRoleBrief", () => {
     expect(brief.competencies[0].barNote).toBe("Owns multi-quarter outcomes.");
   });
 
-  it("rejects unknown competency IDs from Claude", async () => {
+  it("rejects unknown competency IDs from the model", async () => {
     claudeReplies({
       seniorityLevel: "Staff",
       summary: "Summary",
       competencies: [{ competencyId: "invented_skill", barNote: "Not in taxonomy." }],
     });
 
-    await expect(extractRoleBrief(sampleInput, "sk-ant-speaker-key")).rejects.toThrow();
+    await expect(extractRoleBrief(sampleInput, { provider: "anthropic", key: "sk-ant-speaker-key" })).rejects.toThrow();
   });
 
   it("rejects an empty competency list", async () => {
@@ -131,20 +143,36 @@ describe("extractRoleBrief", () => {
       competencies: [],
     });
 
-    await expect(extractRoleBrief(sampleInput, "sk-ant-speaker-key")).rejects.toThrow();
+    await expect(extractRoleBrief(sampleInput, { provider: "anthropic", key: "sk-ant-speaker-key" })).rejects.toThrow();
   });
 
-  it("throws when Claude stops early", async () => {
+  it("throws when the model stops early", async () => {
     claudeReplies(validBriefReply, "max_tokens");
 
-    await expect(extractRoleBrief(sampleInput, "sk-ant-speaker-key")).rejects.toThrow(/stopped early/i);
+    await expect(extractRoleBrief(sampleInput, { provider: "anthropic", key: "sk-ant-speaker-key" })).rejects.toThrow(
+      /stopped early/i,
+    );
   });
 
-  it("maps Anthropic authentication failures to ClaudeAuthError and refusals to ClaudeRefusalError", async () => {
+  it("maps Anthropic and OpenAI authentication failures to LlmAuthError and refusals to LlmRefusalError", async () => {
     claudeFails(new AuthenticationError(401, undefined, "invalid key sk-ant-bad", new Headers()));
-    await expect(extractRoleBrief(sampleInput, "sk-ant-bad")).rejects.toBeInstanceOf(ClaudeAuthError);
+    await expect(extractRoleBrief(sampleInput, { provider: "anthropic", key: "sk-ant-bad" })).rejects.toBeInstanceOf(
+      LlmAuthError,
+    );
 
     claudeReplies("Cannot process", "refusal");
-    await expect(extractRoleBrief(sampleInput, "sk-ant-speaker-key")).rejects.toBeInstanceOf(ClaudeRefusalError);
+    await expect(
+      extractRoleBrief(sampleInput, { provider: "anthropic", key: "sk-ant-speaker-key" }),
+    ).rejects.toBeInstanceOf(LlmRefusalError);
+
+    openaiFails(new OpenAIAuthError(401, undefined, "invalid key sk-proj-bad", new Headers()));
+    await expect(extractRoleBrief(sampleInput, { provider: "openai", key: "sk-proj-bad" })).rejects.toBeInstanceOf(
+      LlmAuthError,
+    );
+
+    openaiRefuses();
+    await expect(
+      extractRoleBrief(sampleInput, { provider: "openai", key: "sk-proj-speaker-key" }),
+    ).rejects.toBeInstanceOf(LlmRefusalError);
   });
 });

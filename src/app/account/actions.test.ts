@@ -4,21 +4,23 @@ import path from "node:path";
 
 import Anthropic, { APIConnectionError, AuthenticationError, PermissionDeniedError } from "@anthropic-ai/sdk";
 import { eq, sql } from "drizzle-orm";
+import OpenAI, { APIConnectionError as OpenAIConnectionError, AuthenticationError as OpenAIAuthError } from "openai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requestLoginLink, verifyLoginLink } from "@/app/auth/actions";
 import { magicLinks, providerKeys, recordings, sessions, topics, userSeenTopics, users } from "@/db/schema";
 import { sendMagicLinkEmail } from "@/lib/auth/email";
-import { getProviderKeys } from "@/lib/provider-keys";
+import { getActiveLlmProvider, getProviderKeys } from "@/lib/provider-keys";
 import { resetRateLimits, setRateLimitClock } from "@/lib/rate-limit";
 import { signIn } from "@/test/auth";
 import { listModels, resetClaudeMock } from "@/test/claude";
 import { createCategory, createCustomTopic, createRecording, createTopic, createUser, db, resetDb } from "@/test/db";
 import { formDataOf as form } from "@/test/form";
 import { cookieJar, redirectedTo, refresh, resetNextMocks } from "@/test/next";
+import { listModels as listOpenAIModels, resetOpenAIMock } from "@/test/openai";
 import { streamOf, withTempStorage } from "@/test/storage";
 
-import { deleteAccount, removeProviderKey, saveProviderKey } from "./actions";
+import { deleteAccount, removeProviderKey, saveProviderKey, setActiveLlmProvider } from "./actions";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
@@ -26,6 +28,7 @@ vi.mock("next/navigation", async () => (await import("@/test/next")).navigationM
 vi.mock("next/cache", async () => (await import("@/test/next")).cacheMock);
 vi.mock("@/lib/auth/email", () => ({ sendMagicLinkEmail: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
+vi.mock("openai", async (importOriginal) => (await import("@/test/openai")).openaiMock(importOriginal));
 
 const temp = withTempStorage();
 
@@ -33,6 +36,7 @@ beforeEach(async () => {
   await resetNextMocks();
   await resetDb();
   resetClaudeMock();
+  resetOpenAIMock();
   resetRateLimits();
   vi.mocked(sendMagicLinkEmail).mockReset().mockResolvedValue(undefined);
 });
@@ -286,10 +290,30 @@ describe("saveProviderKey", () => {
     expect(await db.select().from(providerKeys)).toHaveLength(0);
   });
 
+  it("checks an OpenAI key by listing models with it and handles rejections and outages", async () => {
+    const user = await signIn();
+
+    expect(await save({ provider: "openai", key: "sk-proj-secret-9876" })).toEqual({ saved: true });
+    expect(OpenAI).toHaveBeenLastCalledWith(expect.objectContaining({ apiKey: "sk-proj-secret-9876", maxRetries: 0 }));
+    expect(listOpenAIModels).toHaveBeenCalledTimes(1);
+    expect(await getProviderKeys(user.id)).toEqual({ openai: "sk-proj-secret-9876" });
+    expect(await getActiveLlmProvider(user.id)).toBe("openai");
+
+    listOpenAIModels.mockRejectedValueOnce(new OpenAIAuthError(401, undefined, "bad key", new Headers()));
+    expect(await save({ provider: "openai", key: "sk-proj-wrong" })).toEqual({
+      error: "The provider rejected that key.",
+    });
+
+    listOpenAIModels.mockRejectedValueOnce(new OpenAIConnectionError({ message: "offline" }));
+    expect(await save({ provider: "openai", key: "sk-proj-offline" })).toEqual({
+      error: "Couldn't check the key. Try again.",
+    });
+  });
+
   it("rejects an empty key or an unknown provider", async () => {
     await signIn();
     expect(await save({ provider: "deepgram", key: "   " })).toEqual({ error: "Paste a key to save." });
-    expect(await save({ provider: "openai", key: "sk-x" })).toEqual({ error: "Unknown provider." });
+    expect(await save({ provider: "unknown-provider", key: "sk-x" })).toEqual({ error: "Unknown provider." });
     expect(deepgramFetch).not.toHaveBeenCalled();
   });
 
@@ -346,5 +370,33 @@ describe("removeProviderKey", () => {
 
   it("requires sign-in", async () => {
     expect(await redirectedTo(() => removeProviderKey(form({ provider: "deepgram" })))).toBe("/login");
+  });
+});
+
+describe("setActiveLlmProvider", () => {
+  beforeEach(() => {
+    vi.stubEnv("ENCRYPTION_KEY", randomBytes(32).toString("base64"));
+    listModels.mockReset().mockResolvedValue({ data: [] });
+    listOpenAIModels.mockReset().mockResolvedValue({ data: [] });
+  });
+
+  it("switches the active AI provider when a key is saved, rejects invalid or unsaved providers, and requires sign-in", async () => {
+    expect(await redirectedTo(() => setActiveLlmProvider(undefined, form({ provider: "openai" })))).toBe("/login");
+
+    const user = await signIn();
+    expect(await setActiveLlmProvider(undefined, form({ provider: "deepgram" }))).toEqual({
+      error: "Unknown AI provider.",
+    });
+
+    await saveProviderKey(undefined, form({ provider: "anthropic", key: "sk-ant-1111" }));
+    expect(await setActiveLlmProvider(undefined, form({ provider: "openai" }))).toEqual({
+      error: "Save an OpenAI key before making it active.",
+    });
+
+    await saveProviderKey(undefined, form({ provider: "openai", key: "sk-proj-2222" }));
+    refresh.mockClear();
+    expect(await setActiveLlmProvider(undefined, form({ provider: "openai" }))).toEqual({ saved: true });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(await getActiveLlmProvider(user.id)).toBe("openai");
   });
 });

@@ -120,6 +120,13 @@
       "when": 1797895359784,
       "tag": "0016_topics_story_rehearsal_and_role_updated_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798210297049,
+      "tag": "0017_openai_provider_and_llm_provenance",
+      "breakpoints": true
     }
   ]
 }

@@ -160,6 +160,8 @@ export async function createAssessedRecording(
     idealVersion,
     transcript,
     error,
+    llmProvider,
+    llmModel,
   }: {
     createdAt?: Date;
     storyId?: string | null;
@@ -172,6 +174,8 @@ export async function createAssessedRecording(
     idealVersion?: Judgement["coachInsights"]["idealVersion"];
     transcript?: string;
     error?: string;
+    llmProvider?: schema.LlmProvider | null;
+    llmModel?: string | null;
   } = {},
 ) {
   const recording = await createRecording(userId, topicId, {
@@ -199,6 +203,8 @@ export async function createAssessedRecording(
       pronunciationScore: scores.pronunciation,
       fillerRateScore: scores.fillerRate,
       paceScore: scores.pace,
+      ...(llmProvider !== undefined ? { llmProvider } : {}),
+      ...(llmModel !== undefined ? { llmModel } : {}),
       result,
     }),
     ...(judged && {

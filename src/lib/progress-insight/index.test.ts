@@ -50,10 +50,10 @@ describe("refreshProgressInsight", () => {
       };
     });
 
-    const olderRefresh = refreshProgressInsight(userId, "sk-ant-key");
+    const olderRefresh = refreshProgressInsight(userId, { provider: "anthropic", key: "sk-ant-key" });
     // Ensure the newer refresh starts at a strictly later timestamp than the older one.
     await new Promise((resolve) => setTimeout(resolve, 10));
-    const newerRefresh = refreshProgressInsight(userId, "sk-ant-key");
+    const newerRefresh = refreshProgressInsight(userId, { provider: "anthropic", key: "sk-ant-key" });
 
     // Wait until both refreshes have entered Claude.
     await vi.waitFor(() => expect(callCount).toBe(2));
@@ -79,7 +79,7 @@ describe("refreshProgressInsight", () => {
     });
     claudeReplies({ insight: "Updated insight." });
 
-    await refreshProgressInsight(userId, "sk-ant-key");
+    await refreshProgressInsight(userId, { provider: "anthropic", key: "sk-ant-key" });
 
     expect((await progressInsightState(userId)).insight?.text).toBe("Updated insight.");
   });

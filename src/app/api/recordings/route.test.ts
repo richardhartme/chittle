@@ -2,12 +2,14 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { eq } from "drizzle-orm";
+import { AuthenticationError as OpenAIAuthError } from "openai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { assessments, recordings, targetRoles, topics, transcripts } from "@/db/schema";
 import { SCORING_VERSION } from "@/lib/assessment/version";
 import { resetRateLimits, setRateLimitClock } from "@/lib/rate-limit";
 import { signIn } from "@/test/auth";
+import { resetClaudeMock, stream as claudeStream } from "@/test/claude";
 import {
   createCategory,
   createCustomTopic,
@@ -20,6 +22,7 @@ import {
 } from "@/test/db";
 import { saveTestKeys } from "@/test/keys";
 import { afterSettled, cookieJar, resetNextMocks } from "@/test/next";
+import { openaiFails, resetOpenAIMock, stream as openaiStream } from "@/test/openai";
 import { withTempStorage } from "@/test/storage";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
@@ -27,6 +30,7 @@ vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
 vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 vi.mock("next/server", async () => (await import("@/test/next")).serverMock);
 vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
+vi.mock("openai", async (importOriginal) => (await import("@/test/openai")).openaiMock(importOriginal));
 
 import { POST } from "./route";
 
@@ -37,6 +41,8 @@ let topicId: string;
 beforeEach(async () => {
   await resetNextMocks();
   await resetDb();
+  resetClaudeMock();
+  resetOpenAIMock();
   resetRateLimits();
   topicId = (await createTopic((await createCategory("a")).id, "A topic")).id;
 });
@@ -510,6 +516,51 @@ describe("POST /api/recordings", () => {
 
         expect(res.status).toBe(201);
         expect(await db.select().from(assessments)).toHaveLength(0);
+      });
+
+      it("assesses with OpenAI when Deepgram + OpenAI are saved and stores provenance", async () => {
+        const user = await signIn();
+        await saveTestKeys(user.id, { deepgram: "dg-test-key", openai: "sk-proj-test" });
+        const fetch = vi.fn().mockResolvedValue(Response.json(deepgramSuccess));
+        vi.stubGlobal("fetch", fetch);
+
+        const res = await upload(webmBytes());
+        expect(res.status).toBe(201);
+        await afterSettled();
+
+        const { id } = await res.json();
+        expect(openaiStream).toHaveBeenCalledTimes(2);
+        expect(claudeStream).not.toHaveBeenCalled();
+        expect(await db.select().from(assessments)).toMatchObject([
+          {
+            recordingId: id,
+            status: "done",
+            scoringVersion: SCORING_VERSION,
+            llmProvider: "openai",
+            llmModel: "gpt-5.4",
+          },
+        ]);
+      });
+
+      it("does not silently fall back to Anthropic when the active OpenAI key fails", async () => {
+        const user = await signIn();
+        await saveTestKeys(
+          user.id,
+          { deepgram: "dg-test-key", anthropic: "sk-ant-backup", openai: "sk-proj-active" },
+          "openai",
+        );
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(deepgramSuccess)));
+        openaiFails(new OpenAIAuthError(401, { error: "bad" }, "bad key", new Headers()));
+
+        const res = await upload(webmBytes());
+        expect(res.status).toBe(201);
+        await afterSettled();
+
+        const { id } = await res.json();
+        expect(claudeStream).not.toHaveBeenCalled();
+        expect(await db.select().from(assessments)).toMatchObject([
+          { recordingId: id, status: "failed", error: "OpenAI rejected the key." },
+        ]);
       });
     });
   });

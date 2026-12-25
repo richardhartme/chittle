@@ -37,15 +37,17 @@ describe("Landing", () => {
     const hero = container.querySelector(".landing-hero");
 
     expect(hero).toHaveTextContent(/free to use/i);
-    expect(hero).toHaveTextContent(/your own Deepgram and Anthropic keys/i);
+    expect(hero).toHaveTextContent(/your own Deepgram key plus your Anthropic or OpenAI key/i);
   });
 
   it("answers what Chittle costs and where recordings go", () => {
     render(<Landing />);
     const answerTo = (question: string) => screen.getByRole("heading", { name: question }).parentElement;
 
-    expect(answerTo("Is Chittle free?")).toHaveTextContent(/providers bill you directly/i);
-    expect(answerTo("Where do my recordings go?")).toHaveTextContent(/Deepgram.*Anthropic/i);
+    expect(answerTo("Is Chittle free?")).toHaveTextContent(
+      /Deepgram.*Anthropic or OpenAI.*providers bill you directly/i,
+    );
+    expect(answerTo("Where do my recordings go?")).toHaveTextContent(/Deepgram.*Anthropic or OpenAI/i);
     expect(answerTo("Who can see my recordings?")).toHaveTextContent(/Deleting your account/i);
   });
 

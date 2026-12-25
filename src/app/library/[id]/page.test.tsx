@@ -116,6 +116,20 @@ describe("RecordingPage (/library/[id])", () => {
         `/stories/${story.id}`,
       );
       expect(view.getByRole("button", { name: "Re-assess" })).toBeTruthy();
+      // Legacy rows with null llmProvider omit the provenance label cleanly.
+      expect(view.queryByText(/Assessed with /)).toBeNull();
+    });
+
+    it("renders a subtle provenance label when llmProvider and llmModel are stored", async () => {
+      await saveTestKeys(user.id, { deepgram: "dg-test-key", openai: "sk-proj-test" });
+      const recording = await createAssessedRecording(user.id, topicId, {
+        totalScore: 760,
+        llmProvider: "openai",
+        llmModel: "gpt-5.4",
+      });
+
+      const view = await renderRecording(recording.id);
+      expect(view.getByText("Assessed with OpenAI · gpt-5.4")).toBeTruthy();
     });
   });
 

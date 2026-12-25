@@ -26,7 +26,12 @@ describe("SiteNav", () => {
   });
 
   it("links to the interview-focused signed-in pages and offers the theme and sign-out", async () => {
-    vi.mocked(getCurrentUser).mockResolvedValue({ id: "u", email: "a@example.com", createdAt: new Date() });
+    vi.mocked(getCurrentUser).mockResolvedValue({
+      id: "u",
+      email: "a@example.com",
+      llmProvider: null,
+      createdAt: new Date(),
+    });
     render(await SiteNav());
 
     const links = screen.getAllByRole("link");

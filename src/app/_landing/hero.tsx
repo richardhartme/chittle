@@ -36,8 +36,8 @@ export function Hero() {
         </a>
       </div>
       <p className="hero-free">
-        <strong>Free to use, with no subscription.</strong> Assessment runs on your own Deepgram and Anthropic keys, and
-        you pay them directly. <a href="#questions">What that means</a>
+        <strong>Free to use, with no subscription.</strong> Assessment runs on your own Deepgram key plus your Anthropic
+        or OpenAI key, and you pay them directly. <a href="#questions">What that means</a>
       </p>
       <div className="hero-categories">
         <p id="categories-label">Four kinds of interview question</p>

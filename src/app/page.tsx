@@ -157,8 +157,8 @@ async function NothingAssessed({ userId }: { userId: string }) {
           <Bubble shape="round" mouth="open" fill="var(--pop-coral)" look="left" flip raisedBrow />
           <h2>Your recordings aren&apos;t assessed yet</h2>
           <p className="muted">
-            Assessment uses your own Deepgram and Anthropic keys. Add them on Account so Chittle can score your
-            interview answers.
+            Assessment uses your own Deepgram key plus an Anthropic or OpenAI key. Add them on Account so Chittle can
+            score your interview answers.
           </p>
           <div>
             <Link href="/account" className="button">

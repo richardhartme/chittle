@@ -7,7 +7,7 @@ import { createTargetRoleAction, type TargetRoleActionState } from "./actions";
 import { TargetRoleFields, type TargetRoleFieldValues } from "./target-role-fields";
 
 type Props = {
-  hasAnthropicKey: boolean;
+  hasLlmKey: boolean;
 };
 
 const EMPTY_FIELDS: TargetRoleFieldValues = {
@@ -17,7 +17,7 @@ const EMPTY_FIELDS: TargetRoleFieldValues = {
   jobDescription: "",
 };
 
-export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
+export function NewTargetRoleForm({ hasLlmKey }: Props) {
   const [fields, setFields] = useState<TargetRoleFieldValues>(EMPTY_FIELDS);
 
   const [state, action, pending] = useActionState(async (prev: TargetRoleActionState, formData: FormData) => {
@@ -32,15 +32,15 @@ export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
     <form action={action} className="card stack">
       <div>
         <h2>Add a Target Role</h2>
-        {hasAnthropicKey ? (
+        {hasLlmKey ? (
           <p className="muted">
             Saving extracts an editable Role Brief (seniority, 4–6 priority competencies and bar notes) using your
-            Anthropic key.
+            active AI provider key.
           </p>
         ) : (
           <p className="muted">
-            No Anthropic key saved yet. You can still save Target Roles and fill in the Role Brief manually, or add a
-            key on the <Link href="/account">Account</Link> page for automatic extraction.
+            No AI provider key saved yet. You can still save Target Roles and fill in the Role Brief manually, or add an
+            Anthropic or OpenAI key on the <Link href="/account">Account</Link> page for automatic extraction.
           </p>
         )}
       </div>
@@ -57,10 +57,10 @@ export function NewTargetRoleForm({ hasAnthropicKey }: Props) {
       <div className="row">
         <button className="primary" disabled={pending}>
           {pending
-            ? hasAnthropicKey
+            ? hasLlmKey
               ? "Extracting Role Brief…"
               : "Saving…"
-            : hasAnthropicKey
+            : hasLlmKey
               ? "Save & extract Role Brief"
               : "Save Target Role"}
         </button>

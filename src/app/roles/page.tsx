@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import { requireUser } from "@/lib/auth/session";
-import { getProviderKeyHints } from "@/lib/provider-keys";
+import { getProviderKeyHints, hasLlmProviderKey } from "@/lib/provider-keys";
 import { getSpeakerProfile, listTargetRoles } from "@/lib/roles";
 
 import { NewTargetRoleForm } from "./new-target-role-form";
@@ -23,7 +23,7 @@ async function RolesContent() {
     listTargetRoles(user.id),
     getProviderKeyHints(user.id),
   ]);
-  const hasAnthropicKey = "anthropic" in keyHints;
+  const hasLlmKey = hasLlmProviderKey(keyHints);
 
   return (
     <div className="stack">
@@ -36,14 +36,14 @@ async function RolesContent() {
 
       <ProfileForm initialResumeText={profile?.resumeText ?? ""} />
 
-      <NewTargetRoleForm hasAnthropicKey={hasAnthropicKey} />
+      <NewTargetRoleForm hasLlmKey={hasLlmKey} />
 
       <section className="stack">
         <h2>Your Target Roles</h2>
         {roles.length === 0 ? (
           <p className="muted">No Target Roles saved yet. Add one above to extract or build its Role Brief.</p>
         ) : (
-          roles.map((role) => <TargetRoleCard key={role.id} role={role} hasAnthropicKey={hasAnthropicKey} />)
+          roles.map((role) => <TargetRoleCard key={role.id} role={role} hasLlmKey={hasLlmKey} />)
         )}
       </section>
     </div>
