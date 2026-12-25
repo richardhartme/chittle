@@ -15,14 +15,18 @@ export function ReassessPanel({
   recordingId,
   scoringVersion,
   canReassess,
+  providerLabel,
 }: {
   recordingId: string;
   scoringVersion: number | null;
   canReassess: boolean;
+  providerLabel?: string | null;
 }) {
   const [confirming, setConfirming] = useState(false);
   const outdated = scoringVersion === null || scoringVersion < SCORING_VERSION;
   if (!outdated && !canReassess) return null;
+
+  const keyLabel = providerLabel ?? "AI provider";
 
   return (
     <section className="card stack" aria-label="Re-assess">
@@ -31,7 +35,7 @@ export function ReassessPanel({
         (confirming ? (
           <form action={assessRecording} className="stack">
             <input type="hidden" name="recordingId" value={recordingId} />
-            <p>This re-runs the assessment on your Anthropic key and replaces the current results.</p>
+            <p>This re-runs the assessment on your {keyLabel} key and replaces the current results.</p>
             <div className="row">
               <SubmitButton className="primary" label="Re-assess" pendingLabel="Starting…" />
               <button type="button" className="link-button" onClick={() => setConfirming(false)} autoFocus>

@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assessments, categories, recordings, topics, transcripts } from "@/db/schema";
 import { recentFocusVotes } from "@/lib/focus-votes";
+import type { LlmCredentials } from "@/lib/llm";
 import { redactForLogs } from "@/lib/logging";
 import { refreshProgressInsight } from "@/lib/progress-insight";
 import { getSpeakerProfile, getTargetRole } from "@/lib/roles";
@@ -16,7 +17,7 @@ import type { AssessmentResult } from "./result";
 import { scoreJudgement } from "./score";
 import { SCORING_VERSION } from "./version";
 
-type AssessmentKeys = { deepgram: string; anthropic: string };
+export type AssessmentKeys = { deepgram: string; llm: LlmCredentials };
 
 const UNEXPECTED = "Something went wrong while assessing this recording. Try again.";
 
@@ -59,7 +60,7 @@ export async function runAssessment(recordingId: string, claimedAt: Date, keys: 
       getSpeakerProfile(recording.userId),
       recording.storyId ? getStory(recording.userId, recording.storyId) : Promise.resolve(null),
     ]);
-    const judgement = await judge(
+    const { judgement, provider, model } = await judge(
       {
         topic: row.topic,
         category: row.category,
@@ -72,13 +73,15 @@ export async function runAssessment(recordingId: string, claimedAt: Date, keys: 
         resumeText: speakerProfile?.resumeText ?? null,
         story,
       },
-      keys.anthropic,
+      keys.llm,
     );
     const { scores, total, judged } = scoreJudgement({ judgement, measured, words, durationSeconds });
     const stored = await finish(recordingId, claimedAt, {
       status: "done",
       error: null,
       scoringVersion: SCORING_VERSION,
+      llmProvider: provider,
+      llmModel: model,
       totalScore: total,
       substanceScore: scores.substance,
       structureScore: scores.structure,
@@ -91,18 +94,17 @@ export async function runAssessment(recordingId: string, claimedAt: Date, keys: 
     });
     if (stored) assessedFor = recording.userId;
   } catch (err) {
+    const secrets = [keys.deepgram, keys.llm.key];
     if (!(err instanceof AssessmentError)) {
-      console.error(`Assessment of recording ${recordingId} failed:`, redactForLogs(err, Object.values(keys)));
+      console.error(`Assessment of recording ${recordingId} failed:`, redactForLogs(err, secrets));
     }
     await finish(recordingId, claimedAt, {
       status: "failed",
       error: err instanceof AssessmentError ? err.message : UNEXPECTED,
-    }).catch((finishErr) =>
-      console.error("Couldn't record the failed assessment:", redactForLogs(finishErr, Object.values(keys))),
-    );
+    }).catch((finishErr) => console.error("Couldn't record the failed assessment:", redactForLogs(finishErr, secrets)));
   }
   // Outside the try, so that nothing here can mark the stored assessment failed.
-  if (assessedFor) await refreshProgressInsight(assessedFor, keys.anthropic);
+  if (assessedFor) await refreshProgressInsight(assessedFor, keys.llm);
 }
 
 /**

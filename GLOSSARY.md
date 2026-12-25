@@ -182,5 +182,5 @@ A signed-in user of the app.
 _Avoid_: Customer, member
 
 **Provider key**:
-An API key a speaker supplies for a service the app runs on (Deepgram or Anthropic), paid for by them.
+An API key a speaker supplies for a service the app runs on (Deepgram, Anthropic, or OpenAI), paid for by them.
 _Avoid_: Token, credentials

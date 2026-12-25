@@ -402,14 +402,41 @@ p {
   align-items: center;
 }
 
-.provider-key {
-  padding-top: 1rem;
+.provider-group {
+  padding-top: 1.25rem;
   border-top: 2px solid var(--border);
 }
 
-.provider-key h3 {
-  font-size: 1.1rem;
+.provider-group h3 {
+  font-size: 1.15rem;
   margin: 0;
+}
+
+.provider-key {
+  padding: 1rem;
+  background: var(--well);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.provider-key.active {
+  border: 2px solid var(--line);
+}
+
+.provider-key-header {
+  justify-content: space-between;
+}
+
+.provider-key :is(h3, h4) {
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.provider-active-badge {
+  margin-right: 0;
+  background: var(--pop-mint);
+  border-color: var(--line);
+  color: var(--pop-ink);
 }
 
 /* Forms */

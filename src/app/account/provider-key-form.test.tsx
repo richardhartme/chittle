@@ -3,9 +3,13 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/account/actions", () => ({ saveProviderKey: vi.fn(), removeProviderKey: vi.fn() }));
+vi.mock("@/app/account/actions", () => ({
+  saveProviderKey: vi.fn(),
+  removeProviderKey: vi.fn(),
+  setActiveLlmProvider: vi.fn(),
+}));
 
-import { removeProviderKey, saveProviderKey } from "@/app/account/actions";
+import { removeProviderKey, saveProviderKey, setActiveLlmProvider } from "@/app/account/actions";
 
 import { ProviderKeyForm } from "./provider-key-form";
 
@@ -14,6 +18,7 @@ const props = { provider: "deepgram" as const, label: "Deepgram" };
 beforeEach(() => {
   vi.mocked(saveProviderKey).mockReset();
   vi.mocked(removeProviderKey).mockReset();
+  vi.mocked(setActiveLlmProvider).mockReset();
 });
 
 describe("ProviderKeyForm", () => {
@@ -102,5 +107,23 @@ describe("ProviderKeyForm", () => {
     await user.click(screen.getByRole("button", { name: "Remove" }));
 
     expect(vi.mocked(removeProviderKey).mock.calls[0][0].get("provider")).toBe("deepgram");
+  });
+
+  it("shows an Active badge when active, and lets the speaker switch to an inactive saved AI provider", async () => {
+    vi.mocked(setActiveLlmProvider).mockResolvedValue({ saved: true });
+    const user = userEvent.setup();
+
+    const { rerender } = render(
+      <ProviderKeyForm provider="anthropic" label="Anthropic" hint="1111" isActive canActivate={false} />,
+    );
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Use as active" })).not.toBeInTheDocument();
+
+    rerender(<ProviderKeyForm provider="openai" label="OpenAI" hint="2222" isActive={false} canActivate />);
+    expect(screen.queryByText("Active")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Use as active" }));
+
+    expect(setActiveLlmProvider).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(setActiveLlmProvider).mock.calls[0][1].get("provider")).toBe("openai");
   });
 });

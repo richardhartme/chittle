@@ -1,16 +1,20 @@
 import Anthropic, { AuthenticationError } from "@anthropic-ai/sdk";
+import OpenAI, { AuthenticationError as OpenAIAuthError } from "openai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ClaudeAuthError, ClaudeRefusalError } from "@/lib/claude";
+import { LlmAuthError, LlmRefusalError } from "@/lib/llm";
 import { claudeFails, claudeReplies, resetClaudeMock } from "@/test/claude";
+import { openaiFails, openaiRefuses, openaiReplies, resetOpenAIMock, stream as openaiStream } from "@/test/openai";
 
 import type { ProgressInsightAssessment } from "./context";
 import { buildProgressInsightRequest, generateProgressInsight } from "./generate";
 
 vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
+vi.mock("openai", async (importOriginal) => (await import("@/test/openai")).openaiMock(importOriginal));
 
 beforeEach(() => {
   resetClaudeMock();
+  resetOpenAIMock();
 });
 
 const scores = {
@@ -105,16 +109,42 @@ describe("buildProgressInsightRequest", () => {
 });
 
 describe("generateProgressInsight", () => {
-  it("calls Claude with maxRetries: 0 and maps auth and refusal errors to typed Claude errors", async () => {
+  it("calls Anthropic with maxRetries: 0 and maps auth and refusal errors to typed LLM errors", async () => {
     claudeReplies({ insight: "  Your Shape jumped by 50 points.  " });
 
-    expect(await generateProgressInsight(context, "sk-ant-key")).toBe("Your Shape jumped by 50 points.");
+    expect(await generateProgressInsight(context, { provider: "anthropic", key: "sk-ant-key" })).toBe(
+      "Your Shape jumped by 50 points.",
+    );
     expect(Anthropic).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-ant-key", maxRetries: 0 }));
 
     claudeFails(new AuthenticationError(401, undefined, "bad key", new Headers()));
-    await expect(generateProgressInsight(context, "sk-ant-bad")).rejects.toBeInstanceOf(ClaudeAuthError);
+    await expect(generateProgressInsight(context, { provider: "anthropic", key: "sk-ant-bad" })).rejects.toBeInstanceOf(
+      LlmAuthError,
+    );
 
     claudeReplies("Declined", "refusal");
-    await expect(generateProgressInsight(context, "sk-ant-key")).rejects.toBeInstanceOf(ClaudeRefusalError);
+    await expect(generateProgressInsight(context, { provider: "anthropic", key: "sk-ant-key" })).rejects.toBeInstanceOf(
+      LlmRefusalError,
+    );
+  });
+
+  it("calls OpenAI gpt-5.4 with maxRetries: 0 and maps auth and refusal errors", async () => {
+    openaiReplies({ insight: "  Your Fluency rose steadily.  " });
+
+    expect(await generateProgressInsight(context, { provider: "openai", key: "sk-proj-key" })).toBe(
+      "Your Fluency rose steadily.",
+    );
+    expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-proj-key", maxRetries: 0 }));
+    expect(openaiStream.mock.calls[0][0]).toMatchObject({ model: "gpt-5.4" });
+
+    openaiFails(new OpenAIAuthError(401, undefined, "bad key", new Headers()));
+    await expect(generateProgressInsight(context, { provider: "openai", key: "sk-proj-bad" })).rejects.toBeInstanceOf(
+      LlmAuthError,
+    );
+
+    openaiRefuses();
+    await expect(generateProgressInsight(context, { provider: "openai", key: "sk-proj-key" })).rejects.toBeInstanceOf(
+      LlmRefusalError,
+    );
   });
 });

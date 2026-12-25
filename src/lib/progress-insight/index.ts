@@ -3,6 +3,7 @@ import { count, eq, lt } from "drizzle-orm";
 import { db } from "@/db";
 import { assessments, progressInsights, recordings } from "@/db/schema";
 import { scoredAssessmentOf } from "@/lib/assessment/status";
+import type { LlmCredentials } from "@/lib/llm";
 import { redactForLogs } from "@/lib/logging";
 
 import { progressInsightContext } from "./context";
@@ -12,17 +13,17 @@ import { generateProgressInsight } from "./generate";
 export const MIN_ASSESSMENTS = 2;
 
 /**
- * Regenerates the speaker's progress insight from their recent assessments, with their Anthropic key.
- * Run after an assessment is stored. Captures a snapshot timestamp before loading context or calling
- * Claude so an older slow refresh finishing out of order never overwrites a newer stored insight.
- * Never throws: a failure is logged and the previous insight stays.
+ * Regenerates the speaker's progress insight from their recent assessments, with their active AI
+ * provider key. Run after an assessment is stored. Captures a snapshot timestamp before loading
+ * context or calling the model so an older slow refresh finishing out of order never overwrites a
+ * newer stored insight. Never throws: a failure is logged and the previous insight stays.
  */
-export async function refreshProgressInsight(userId: string, anthropicKey: string): Promise<void> {
+export async function refreshProgressInsight(userId: string, llm: LlmCredentials): Promise<void> {
   try {
     const startedAt = new Date();
     const context = await progressInsightContext(userId);
     if (context.assessments.length < MIN_ASSESSMENTS) return;
-    const text = await generateProgressInsight(context, anthropicKey);
+    const text = await generateProgressInsight(context, llm);
     await db
       .insert(progressInsights)
       .values({ userId, text, generatedAt: startedAt })
@@ -32,7 +33,7 @@ export async function refreshProgressInsight(userId: string, anthropicKey: strin
         setWhere: lt(progressInsights.generatedAt, startedAt),
       });
   } catch (err) {
-    console.error(`Progress insight for user ${userId} failed:`, redactForLogs(err, [anthropicKey]));
+    console.error(`Progress insight for user ${userId} failed:`, redactForLogs(err, [llm.key]));
   }
 }
 

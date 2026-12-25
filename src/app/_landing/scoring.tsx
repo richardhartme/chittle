@@ -10,8 +10,9 @@ export function Scoring() {
       <div className="landing-intro">
         <h2 id="scoring-heading">{MAX_TOTAL} points, seven dimensions.</h2>
         <p>
-          Claude judges what you said against the category&apos;s interview framework. How you said it is measured
-          directly from your recording. Open any dimension to see its sub-scores and the feedback on each one.
+          Your chosen AI provider (Anthropic or OpenAI) judges what you said against the category&apos;s interview
+          framework. How you said it is measured directly from your recording. Open any dimension to see its sub-scores
+          and the feedback on each one.
         </p>
       </div>
       <div className="scoring-bar" aria-hidden="true">

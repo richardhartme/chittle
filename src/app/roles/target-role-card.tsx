@@ -17,12 +17,12 @@ import { TargetRoleDetailsForm } from "./target-role-details-form";
 
 type Props = {
   role: TargetRole;
-  hasAnthropicKey: boolean;
+  hasLlmKey: boolean;
 };
 
 type Mode = "view" | "edit-details" | "edit-brief";
 
-export function TargetRoleCard({ role, hasAnthropicKey }: Props) {
+export function TargetRoleCard({ role, hasLlmKey }: Props) {
   const [mode, setMode] = useState<Mode>("view");
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -90,7 +90,7 @@ export function TargetRoleCard({ role, hasAnthropicKey }: Props) {
             seniorityLevel: role.seniorityLevel,
             jobDescription: role.jobDescription,
           }}
-          hasAnthropicKey={hasAnthropicKey}
+          hasLlmKey={hasLlmKey}
           action={detailsAction}
           pending={detailsPending}
           error={notice ?? undefined}
@@ -112,7 +112,7 @@ export function TargetRoleCard({ role, hasAnthropicKey }: Props) {
           roleId={role.id}
           jobDescription={role.jobDescription}
           brief={brief}
-          hasAnthropicKey={hasAnthropicKey}
+          hasLlmKey={hasLlmKey}
           notice={notice}
           reextractAction={reextractAction}
           reextractPending={reextractPending}

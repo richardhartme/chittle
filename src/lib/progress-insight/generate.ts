@@ -1,20 +1,21 @@
 import { z } from "zod";
 
+import type { LlmProvider } from "@/db/schema";
 import { DIMENSION_KEYS, DIMENSIONS, MAX_TOTAL } from "@/lib/assessment/dimensions";
-import { askClaudeStructured, buildStructuredRequest, DEFAULT_CLAUDE_MODEL } from "@/lib/claude";
+import { buildStructuredRequest } from "@/lib/claude";
 import { focusVotesSection } from "@/lib/focus-votes/prompt";
 import { FRAMEWORKS } from "@/lib/frameworks";
+import { askStructured, DEFAULT_LLM_MODELS, type LlmCredentials } from "@/lib/llm";
+import { providerDetails } from "@/lib/provider-keys/metadata";
 
 import type { ProgressInsightAssessment, ProgressInsightContext } from "./context";
 
-/** The model that writes the progress insight. Not tied to the scoring version, since nothing is scored. */
-const PROGRESS_INSIGHT_MODEL = DEFAULT_CLAUDE_MODEL;
-/** A short reply, but with room for adaptive thinking before it. */
+/** A short reply, but with room for adaptive thinking / reasoning before it. */
 const MAX_TOKENS = 16_000;
 /** The assessment is already stored by now, so this only bounds how long the background work runs. */
 const TIMEOUT_MS = 2 * 60 * 1000;
 
-const progressInsightSchema = z.object({ insight: z.string() });
+export const progressInsightSchema = z.object({ insight: z.string() });
 
 const SYSTEM_PROMPT = `You are an interview coach looking across a speaker's recent practice assessments. Each assessment scored one recorded answer out of ${MAX_TOTAL}, across seven dimensions, and listed the areas to improve. You also get the speaker's focus votes on those areas: what they want to work on, and feedback they didn't find useful.
 
@@ -49,29 +50,30 @@ ${assessments.map(assessmentLine).join("\n")}
 ${focusVotesSection(focusVotes)}Write the observation.`;
 }
 
-function progressInsightOptions(context: ProgressInsightContext) {
+function progressInsightOptions(context: ProgressInsightContext, provider: LlmProvider = "anthropic") {
   return {
     schema: progressInsightSchema,
-    model: PROGRESS_INSIGHT_MODEL,
+    model: DEFAULT_LLM_MODELS[provider],
     maxTokens: MAX_TOKENS,
     system: SYSTEM_PROMPT,
     content: userMessage(context),
   };
 }
 
-/** The request asking Claude for the speaker's progress insight. */
+/** The Anthropic request asking Claude for the speaker's progress insight. */
 export function buildProgressInsightRequest(context: ProgressInsightContext) {
-  return buildStructuredRequest(progressInsightOptions(context));
+  return buildStructuredRequest(progressInsightOptions(context, "anthropic"));
 }
 
-/** Asks Claude, with the speaker's key, for their progress insight. Throws on any failure. */
-export async function generateProgressInsight(context: ProgressInsightContext, anthropicKey: string): Promise<string> {
-  const { insight } = await askClaudeStructured({
-    ...progressInsightOptions(context),
-    apiKey: anthropicKey,
+/** Asks the speaker's active AI provider for their progress insight. Throws on any failure. */
+export async function generateProgressInsight(context: ProgressInsightContext, llm: LlmCredentials): Promise<string> {
+  const { insight } = await askStructured({
+    ...progressInsightOptions(context, llm.provider),
+    provider: llm.provider,
+    apiKey: llm.key,
     timeoutMs: TIMEOUT_MS,
   });
   const trimmed = insight.trim();
-  if (!trimmed) throw new Error("Claude's insight was empty.");
+  if (!trimmed) throw new Error(`${providerDetails[llm.provider].label}'s insight was empty.`);
   return trimmed;
 }

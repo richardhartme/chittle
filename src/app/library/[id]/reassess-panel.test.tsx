@@ -12,16 +12,19 @@ import { ReassessPanel } from "./reassess-panel";
 
 beforeEach(() => vi.mocked(assessRecording).mockReset());
 
-const COST = "This re-runs the assessment on your Anthropic key and replaces the current results.";
+const ANTHROPIC_COST = "This re-runs the assessment on your Anthropic key and replaces the current results.";
+const OPENAI_COST = "This re-runs the assessment on your OpenAI key and replaces the current results.";
 
 describe("ReassessPanel", () => {
-  it("explains the cost and re-assesses once confirmed", async () => {
+  it("explains the cost with the active provider name and re-assesses once confirmed", async () => {
     const user = userEvent.setup();
-    render(<ReassessPanel recordingId="rec-1" scoringVersion={SCORING_VERSION} canReassess />);
-    expect(screen.queryByText(COST)).not.toBeInTheDocument();
+    render(
+      <ReassessPanel recordingId="rec-1" scoringVersion={SCORING_VERSION} canReassess providerLabel="Anthropic" />,
+    );
+    expect(screen.queryByText(ANTHROPIC_COST)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Re-assess" }));
-    expect(screen.getByText(COST)).toBeInTheDocument();
+    expect(screen.getByText(ANTHROPIC_COST)).toBeInTheDocument();
     expect(assessRecording).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Re-assess" }));
@@ -29,14 +32,24 @@ describe("ReassessPanel", () => {
     expect(vi.mocked(assessRecording).mock.calls[0][0].get("recordingId")).toBe("rec-1");
   });
 
+  it("names OpenAI in the confirmation when OpenAI is the speaker's active provider", async () => {
+    const user = userEvent.setup();
+    render(<ReassessPanel recordingId="rec-1" scoringVersion={SCORING_VERSION} canReassess providerLabel="OpenAI" />);
+
+    await user.click(screen.getByRole("button", { name: "Re-assess" }));
+    expect(screen.getByText(OPENAI_COST)).toBeInTheDocument();
+  });
+
   it("goes back without re-assessing when cancelled", async () => {
     const user = userEvent.setup();
-    render(<ReassessPanel recordingId="rec-1" scoringVersion={SCORING_VERSION} canReassess />);
+    render(
+      <ReassessPanel recordingId="rec-1" scoringVersion={SCORING_VERSION} canReassess providerLabel="Anthropic" />,
+    );
 
     await user.click(screen.getByRole("button", { name: "Re-assess" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.queryByText(COST)).not.toBeInTheDocument();
+    expect(screen.queryByText(ANTHROPIC_COST)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Re-assess" })).toBeInTheDocument();
     expect(assessRecording).not.toHaveBeenCalled();
   });

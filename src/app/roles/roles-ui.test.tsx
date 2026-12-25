@@ -70,10 +70,11 @@ describe("ProfileForm", () => {
 
 describe("NewTargetRoleForm", () => {
   it("shows extraction CTA when an Anthropic key is configured", async () => {
-    render(<NewTargetRoleForm hasAnthropicKey={true} />);
+    render(<NewTargetRoleForm hasLlmKey={true} />);
 
     expect(screen.getByRole("button", { name: /save & extract role brief/i })).toBeInTheDocument();
     expect(screen.queryByText(/fill in the role brief manually/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/active ai provider key/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/job title/i), { target: { value: "Staff Engineer" } });
     fireEvent.change(screen.getByLabelText(/company/i), { target: { value: "Acme" } });
@@ -90,16 +91,17 @@ describe("NewTargetRoleForm", () => {
   });
 
   it("shows no-key guidance and plain Save button when no Anthropic key is saved", () => {
-    render(<NewTargetRoleForm hasAnthropicKey={false} />);
+    render(<NewTargetRoleForm hasLlmKey={false} />);
 
     expect(screen.getByRole("button", { name: "Save Target Role" })).toBeInTheDocument();
+    expect(screen.getByText(/Anthropic or OpenAI key/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /account/i })).toHaveAttribute("href", "/account");
   });
 
   it("preserves entered values when validation fails and clears them after saving", async () => {
     mockCreateTargetRole.mockResolvedValueOnce({ error: "Job description is too short." });
 
-    render(<NewTargetRoleForm hasAnthropicKey={false} />);
+    render(<NewTargetRoleForm hasLlmKey={false} />);
     const titleInput = screen.getByLabelText(/job title/i);
     const companyInput = screen.getByLabelText(/company/i);
     const seniorityInput = screen.getByLabelText(/seniority level/i);
@@ -136,7 +138,7 @@ describe("NewTargetRoleForm", () => {
       extractionError: "Saved the role, but couldn't extract the Role Brief.",
     });
 
-    render(<NewTargetRoleForm hasAnthropicKey={true} />);
+    render(<NewTargetRoleForm hasLlmKey={true} />);
     fireEvent.change(screen.getByLabelText(/job title/i), { target: { value: "Staff Engineer" } });
     fireEvent.change(screen.getByLabelText(/seniority level/i), { target: { value: "Staff" } });
     fireEvent.change(screen.getByLabelText(/job description/i), { target: { value: "Own platform architecture." } });
@@ -150,7 +152,7 @@ describe("NewTargetRoleForm", () => {
 
 describe("TargetRoleCard", () => {
   it("renders the Role Brief competencies with shared taxonomy labels and bar notes", () => {
-    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    render(<TargetRoleCard role={sampleRole} hasLlmKey={true} />);
 
     expect(screen.getByText("Staff Platform Engineer")).toBeInTheDocument();
     expect(screen.getByText("Acme Corp")).toBeInTheDocument();
@@ -162,7 +164,7 @@ describe("TargetRoleCard", () => {
 
   it("lets a speaker manually fill in a Role Brief when none exists (no Anthropic key)", async () => {
     const roleWithoutBrief: TargetRole = { ...sampleRole, roleBrief: null };
-    render(<TargetRoleCard role={roleWithoutBrief} hasAnthropicKey={false} />);
+    render(<TargetRoleCard role={roleWithoutBrief} hasLlmKey={false} />);
 
     expect(screen.getByText(/no role brief yet/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /re-extract/i })).not.toBeInTheDocument();
@@ -188,7 +190,7 @@ describe("TargetRoleCard", () => {
   });
 
   it("lets a speaker edit an extracted Role Brief's bar note and summary via updateRoleBriefAction", async () => {
-    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    render(<TargetRoleCard role={sampleRole} hasLlmKey={true} />);
 
     fireEvent.click(screen.getByRole("button", { name: /edit role brief/i }));
     const noteInput = screen.getByLabelText(/bar note for technical \/ domain depth/i);
@@ -218,7 +220,7 @@ describe("TargetRoleCard", () => {
   });
 
   it("lets a speaker edit role details and trigger re-extraction when an Anthropic key is present", async () => {
-    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    render(<TargetRoleCard role={sampleRole} hasLlmKey={true} />);
 
     fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
     fireEvent.change(screen.getByLabelText(/job title/i), { target: { value: "Principal Platform Engineer" } });
@@ -233,7 +235,7 @@ describe("TargetRoleCard", () => {
   it("preserves edited details when updateTargetRoleAction returns a validation error", async () => {
     mockUpdateTargetRole.mockResolvedValueOnce({ error: "Enter a valid job description." });
 
-    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={false} />);
+    render(<TargetRoleCard role={sampleRole} hasLlmKey={false} />);
     fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
 
     const titleInput = screen.getByLabelText(/job title/i);
@@ -249,7 +251,7 @@ describe("TargetRoleCard", () => {
 
   it("confirms before deleting a Target Role and disables the delete button while pending", async () => {
     const confirmSpy = vi.spyOn(window, "confirm").mockReturnValueOnce(false);
-    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={false} />);
+    render(<TargetRoleCard role={sampleRole} hasLlmKey={false} />);
 
     fireEvent.click(screen.getByRole("button", { name: /^delete$/i }));
     expect(confirmSpy).toHaveBeenCalledTimes(1);
@@ -280,7 +282,7 @@ describe("TargetRoleCard", () => {
       extractionError: "Anthropic timed out.",
     });
 
-    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    render(<TargetRoleCard role={sampleRole} hasLlmKey={true} />);
     fireEvent.click(screen.getByRole("button", { name: /re-extract role brief/i }));
     await waitFor(() => expect(screen.getByText("Anthropic timed out.")).toBeInTheDocument());
 
@@ -301,7 +303,7 @@ describe("TargetRoleCard", () => {
         }),
     );
 
-    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    render(<TargetRoleCard role={sampleRole} hasLlmKey={true} />);
     fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
@@ -322,7 +324,7 @@ describe("TargetRoleCard", () => {
       extractionError: conflictMessage,
     });
 
-    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    render(<TargetRoleCard role={sampleRole} hasLlmKey={true} />);
     fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
 
     const titleInput = screen.getByLabelText(/job title/i);
@@ -361,7 +363,7 @@ describe("TargetRoleCard", () => {
         }),
     );
 
-    render(<TargetRoleCard role={sampleRole} hasAnthropicKey={true} />);
+    render(<TargetRoleCard role={sampleRole} hasLlmKey={true} />);
     fireEvent.click(screen.getByRole("button", { name: /edit details/i }));
     fireEvent.click(screen.getByRole("button", { name: "Save & re-extract Role Brief" }));
 
@@ -409,7 +411,7 @@ describe("TargetRoleCard", () => {
       },
     };
 
-    const { container } = render(<TargetRoleCard role={roleWithUnknownComp} hasAnthropicKey={false} />);
+    const { container } = render(<TargetRoleCard role={roleWithUnknownComp} hasLlmKey={false} />);
     expect(screen.getByText("legacy_unknown")).toBeInTheDocument();
     expect(screen.getByText("Legacy bar note.")).toBeInTheDocument();
 

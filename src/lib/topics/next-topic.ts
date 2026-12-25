@@ -3,8 +3,9 @@ import { and, asc, desc, eq, isNull, notExists, or, type SQL, sql } from "drizzl
 import { db } from "@/db";
 import { categories, topics, userSeenTopics, type Category, type TargetRole, type Topic } from "@/db/schema";
 import { isUuid } from "@/lib/forms";
+import type { LlmCredentials } from "@/lib/llm";
 import { customTopicText, type TopicSummary } from "@/lib/practice";
-import { getProviderKey } from "@/lib/provider-keys";
+import { getActiveLlmProviderKey } from "@/lib/provider-keys";
 import { checkRateLimit, RateLimitError } from "@/lib/rate-limit";
 import { getSpeakerProfile } from "@/lib/roles";
 
@@ -94,7 +95,7 @@ function generateRoleTopicsCoalesced(
   userId: string,
   category: Category,
   targetRole: TargetRole,
-  anthropicKey: string,
+  llm: LlmCredentials,
 ): Promise<number> {
   const key = `${userId}:${category.id}:${targetRole.id}`;
   const existing = inFlightRoleGeneration.get(key);
@@ -104,7 +105,7 @@ function generateRoleTopicsCoalesced(
     // Re-check in case another concurrent request already populated unseen topics while we fetched keys.
     if (await pickUnseenForRole(userId, category.id, targetRole.id)) return 1;
     const profile = await getSpeakerProfile(userId);
-    return generateRoleTopics(userId, category, targetRole, profile, anthropicKey);
+    return generateRoleTopics(userId, category, targetRole, profile, llm);
   })().finally(() => {
     inFlightRoleGeneration.delete(key);
   });
@@ -115,10 +116,10 @@ function generateRoleTopicsCoalesced(
 
 /**
  * Returns a topic in the category that the user hasn't seen yet and marks it as seen.
- * When a Target Role is supplied and the speaker has saved their own Anthropic provider key
- * (ADR 0002), serves (or generates) a private role-tailored topic for that speaker; otherwise
- * falls back to unseen shared topics (predefined first, generating more shared topics once they
- * run out).
+ * When a Target Role is supplied and the speaker has saved an AI provider key (Anthropic or
+ * OpenAI, ADR 0002), serves (or generates) a private role-tailored topic for that speaker;
+ * otherwise falls back to unseen shared topics (predefined first, generating more shared topics
+ * once they run out).
  */
 export async function nextTopic(
   userId: string,
@@ -136,10 +137,15 @@ export async function nextTopic(
   if (targetRole) {
     topic = await pickUnseenForRole(userId, category.id, targetRole.id);
     if (!topic) {
-      // Strictly BYOK (ADR 0002): private Role Brief / Resume context is only sent under the speaker's own Anthropic key.
-      const keyResult = await getProviderKey(userId, "anthropic");
+      // Strictly BYOK (ADR 0002): private Role Brief / Resume context is only sent under the speaker's active AI provider key.
+      const keyResult = await getActiveLlmProviderKey(userId);
       if (keyResult.status === "ok") {
-        if ((await generateRoleTopicsCoalesced(userId, category, targetRole, keyResult.key)) > 0) {
+        if (
+          (await generateRoleTopicsCoalesced(userId, category, targetRole, {
+            provider: keyResult.provider,
+            key: keyResult.key,
+          })) > 0
+        ) {
           topic = await pickUnseenForRole(userId, category.id, targetRole.id);
         }
       } else {

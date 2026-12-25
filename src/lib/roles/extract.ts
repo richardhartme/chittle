@@ -1,7 +1,9 @@
 import { z } from "zod";
 
-import { askClaudeStructured, buildStructuredRequest, DEFAULT_CLAUDE_MODEL } from "@/lib/claude";
+import type { LlmProvider } from "@/db/schema";
+import { buildStructuredRequest } from "@/lib/claude";
 import { COMPETENCIES, competencyIdSchema } from "@/lib/competencies";
+import { askStructured, DEFAULT_LLM_MODELS, type LlmCredentials } from "@/lib/llm";
 
 import { sanitisePromptText, UNTRUSTED_DATA_GUIDANCE } from "./prompt";
 import {
@@ -15,13 +17,11 @@ import {
   SUMMARY_MAX_LENGTH,
 } from "./types";
 
-/** The model that extracts a Role Brief from a Target Role's job description. */
-const ROLE_BRIEF_MODEL = DEFAULT_CLAUDE_MODEL;
-/** Plenty of room for adaptive thinking plus a compact structured Role Brief. */
+/** Plenty of room for adaptive thinking / reasoning plus a compact structured Role Brief. */
 const MAX_TOKENS = 16_000;
 const TIMEOUT_MS = 2 * 60 * 1000;
 
-const extractionSchema = z.object({
+export const roleBriefExtractionSchema = z.object({
   seniorityLevel: z
     .string()
     .describe(
@@ -83,29 +83,30 @@ function userMessage(input: ExtractRoleBriefInput): string {
   return lines.join("\n");
 }
 
-function roleBriefOptions(input: ExtractRoleBriefInput) {
+function roleBriefOptions(input: ExtractRoleBriefInput, provider: LlmProvider = "anthropic") {
   return {
-    schema: extractionSchema,
-    model: ROLE_BRIEF_MODEL,
+    schema: roleBriefExtractionSchema,
+    model: DEFAULT_LLM_MODELS[provider],
     maxTokens: MAX_TOKENS,
     system: SYSTEM_PROMPT,
     content: userMessage(input),
   };
 }
 
-/** The Claude request for extracting a Target Role's structured Role Brief. */
+/** The Anthropic request for extracting a Target Role's structured Role Brief. */
 export function buildRoleBriefRequest(input: ExtractRoleBriefInput) {
-  return buildStructuredRequest(roleBriefOptions(input));
+  return buildStructuredRequest(roleBriefOptions(input, "anthropic"));
 }
 
 /**
- * Extracts a structured Role Brief using the speaker's own Anthropic provider key (per ADR 0002).
+ * Extracts a structured Role Brief using the speaker's active AI provider key (per ADR 0002).
  * Throws on any API or validation error so callers can handle failure gracefully without losing user data.
  */
-export async function extractRoleBrief(input: ExtractRoleBriefInput, anthropicKey: string): Promise<RoleBrief> {
-  const raw = await askClaudeStructured({
-    ...roleBriefOptions(input),
-    apiKey: anthropicKey,
+export async function extractRoleBrief(input: ExtractRoleBriefInput, llm: LlmCredentials): Promise<RoleBrief> {
+  const raw = await askStructured({
+    ...roleBriefOptions(input, llm.provider),
+    provider: llm.provider,
+    apiKey: llm.key,
     timeoutMs: TIMEOUT_MS,
   });
 

@@ -34,6 +34,7 @@ describe("the dashboard", () => {
 
     const view = await dashboard();
 
+    expect(view.getByText(/Deepgram key plus an Anthropic or OpenAI key/)).toBeTruthy();
     expect(view.getByText("Coach's insight")).toBeTruthy();
     expect(view.getByText("Your coach's insight appears after two assessed practices.")).toBeTruthy();
   });

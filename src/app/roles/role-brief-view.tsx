@@ -7,7 +7,7 @@ type Props = {
   roleId: string;
   jobDescription: string;
   brief: RoleBrief | null;
-  hasAnthropicKey: boolean;
+  hasLlmKey: boolean;
   notice: string | null;
   reextractAction: (formData: FormData) => void;
   reextractPending: boolean;
@@ -19,7 +19,7 @@ export function RoleBriefView({
   roleId,
   jobDescription,
   brief,
-  hasAnthropicKey,
+  hasLlmKey,
   notice,
   reextractAction,
   reextractPending,
@@ -49,7 +49,7 @@ export function RoleBriefView({
             <button type="button" onClick={onEditBrief}>
               Edit Role Brief
             </button>
-            {hasAnthropicKey && (
+            {hasLlmKey && (
               <form action={reextractAction}>
                 <input type="hidden" name="roleId" value={roleId} />
                 <button disabled={reextractPending}>
@@ -68,7 +68,7 @@ export function RoleBriefView({
             <button type="button" className="primary" onClick={onEditBrief}>
               Fill in Role Brief manually
             </button>
-            {hasAnthropicKey && (
+            {hasLlmKey && (
               <form action={reextractAction}>
                 <input type="hidden" name="roleId" value={roleId} />
                 <button disabled={reextractPending}>{reextractPending ? "Extracting…" : "Extract Role Brief"}</button>

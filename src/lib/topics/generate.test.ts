@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { eq } from "drizzle-orm";
+import OpenAI from "openai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { targetRoles, topics } from "@/db/schema";
@@ -15,11 +16,13 @@ import {
   db,
   resetDb,
 } from "@/test/db";
+import { openaiReplies, resetOpenAIMock, stream as openaiStream } from "@/test/openai";
 
 import { canGenerateTopics, generateRoleTopics, generateTopics } from "./generate";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
+vi.mock("openai", async (importOriginal) => (await import("@/test/openai")).openaiMock(importOriginal));
 
 const systemText = (callIndex = 0) =>
   (stream.mock.calls[callIndex][0].system as { text: string }[]).map((block) => block.text).join("\n");
@@ -27,6 +30,7 @@ const systemText = (callIndex = 0) =>
 beforeEach(async () => {
   await resetDb();
   resetClaudeMock();
+  resetOpenAIMock();
   vi.stubEnv("ANTHROPIC_API_KEY", "sk-test");
   vi.stubEnv("TOPIC_MODEL", "test-model");
 });
@@ -198,8 +202,34 @@ describe("generateRoleTopics", () => {
     const category = await createCategory("behavioural", "Behavioural", "star");
     const role = await createTargetRole(user.id);
 
-    expect(await generateRoleTopics(user.id, category, role, null, "")).toBe(0);
+    expect(await generateRoleTopics(user.id, category, role, null, { provider: "anthropic", key: "" })).toBe(0);
     expect(Anthropic).not.toHaveBeenCalled();
+  });
+
+  it("generates private role-tailored topics with OpenAI gpt-5-mini and thinking disabled", async () => {
+    const user = await createUser();
+    const category = await createCategory("behavioural", "Behavioural", "star");
+    const role = await createTargetRole(user.id, { title: "Staff Backend Engineer", company: "Monzo" });
+    openaiReplies({ topics: ["Tell me about scaling a payments ledger under load."] });
+
+    expect(await generateRoleTopics(user.id, category, role, null, { provider: "openai", key: "sk-proj-byok" })).toBe(
+      1,
+    );
+    expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-proj-byok", maxRetries: 0 }));
+    expect(Anthropic).not.toHaveBeenCalled();
+    expect(openaiStream.mock.calls[0][0]).toMatchObject({
+      model: "gpt-5-mini",
+    });
+    expect(openaiStream.mock.calls[0][0].reasoning).toBeUndefined();
+
+    const rows = await db.select().from(topics);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      text: "Tell me about scaling a payments ledger under load.",
+      source: "generated",
+      userId: user.id,
+      targetRoleId: role.id,
+    });
   });
 
   it("incorporates the Role Brief and optional Resume using the speaker's key with maxRetries: 0 and stores private user-owned topics", async () => {
@@ -228,7 +258,9 @@ describe("generateRoleTopics", () => {
       ],
     });
 
-    expect(await generateRoleTopics(user.id, category, role, profile, "sk-ant-user-byok")).toBe(2);
+    expect(
+      await generateRoleTopics(user.id, category, role, profile, { provider: "anthropic", key: "sk-ant-user-byok" }),
+    ).toBe(2);
     expect(Anthropic).toHaveBeenCalledWith({
       apiKey: "sk-ant-user-byok",
       maxRetries: 0,
@@ -266,7 +298,9 @@ describe("generateRoleTopics", () => {
     });
     claudeReplies({ topics: ["Tell me about an accessibility challenge you solved."] });
 
-    expect(await generateRoleTopics(user.id, category, role, null, "sk-ant-user-byok")).toBe(1);
+    expect(
+      await generateRoleTopics(user.id, category, role, null, { provider: "anthropic", key: "sk-ant-user-byok" }),
+    ).toBe(1);
 
     const prompt = stream.mock.calls[0][0].messages[0].content;
     expect(prompt).toContain("Own design system accessibility.");
@@ -280,7 +314,10 @@ describe("generateRoleTopics", () => {
     const role = await createTargetRole(user.id);
     claudeFails(new Error("failure with sk-ant-user-secret"));
 
-    const err = await generateRoleTopics(user.id, category, role, null, "sk-ant-user-secret").catch((e) => e);
+    const err = await generateRoleTopics(user.id, category, role, null, {
+      provider: "anthropic",
+      key: "sk-ant-user-secret",
+    }).catch((e) => e);
     expect(err).toBeInstanceOf(Error);
     expect(err.message).not.toContain("sk-ant-user-secret");
   });
@@ -294,7 +331,7 @@ describe("generateRoleTopics", () => {
     await createCustomTopic(alice.id, category.id, "Alice's existing question");
     claudeReplies({ topics: ["A tailored question for Alice."] });
 
-    await generateRoleTopics(alice.id, category, aliceRole, null, "sk-ant-alice-byok");
+    await generateRoleTopics(alice.id, category, aliceRole, null, { provider: "anthropic", key: "sk-ant-alice-byok" });
 
     const prompt = stream.mock.calls[0][0].messages[0].content;
     expect(prompt).toContain("Alice's existing question");
@@ -307,7 +344,7 @@ describe("generateRoleTopics", () => {
     const role = await createTargetRole(user.id);
     claudeReplies({ topics: ["Role-specific question."] });
 
-    await generateRoleTopics(user.id, category, role, null, "sk-ant-user-byok");
+    await generateRoleTopics(user.id, category, role, null, { provider: "anthropic", key: "sk-ant-user-byok" });
     await db.delete(targetRoles).where(eq(targetRoles.id, role.id));
 
     const [row] = await db.select().from(topics);
