@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { formatDuration } from "@/lib/format";
 import {
+  DEFAULT_VIRTUAL_INTERVIEWER,
   type Mode,
   setupHref,
   type SpeakSeconds,
@@ -64,7 +65,7 @@ export function RecordSession({ topic, story = null, speakSeconds, mode, targetR
   const [chosenInterviewer, setChosenInterviewer] = useState<boolean | null>(interviewer ?? null);
   const storedInterviewer = useSyncExternalStore(subscribeToStorage, readStoredInterviewer, () => null);
   const resolvedInterviewer = chosenInterviewer ?? storedInterviewer;
-  const interviewerEnabled = resolvedInterviewer ?? false;
+  const interviewerEnabled = resolvedInterviewer ?? DEFAULT_VIRTUAL_INTERVIEWER;
   const [interviewerIndex, setInterviewerIndex] = useState(pickRandomInterviewerIndex);
   const [backgroundIndex, setBackgroundIndex] = useState(() => pickRandomBackgroundIndex());
   const [selfViewHidden, setSelfViewHidden] = useState(false);

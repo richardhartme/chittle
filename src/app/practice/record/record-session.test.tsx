@@ -211,9 +211,14 @@ describe("the microphone level meter", () => {
   });
 
   it("isn't shown for video, which has the camera preview instead", async () => {
-    await renderReady({ mode: "video" });
+    const { unmount } = render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={false} />);
+    await waitFor(() => expect(startButton()).toBeEnabled());
     expect(screen.queryByRole("meter")).not.toBeInTheDocument();
     expect(FakeAudioContext.instances).toHaveLength(0);
+    unmount();
+
+    await renderReady({ mode: "video" });
+    expect(screen.queryByRole("meter")).not.toBeInTheDocument();
   });
 
   it("resumes a suspended AudioContext and catches close() rejections on cleanup", async () => {
@@ -759,41 +764,41 @@ describe("Virtual Interviewer", () => {
     await advance(500);
   }
 
-  it("defaults to off, reads and writes localStorage, honours the initial prop, and forwards state in Change setup", async () => {
+  it("defaults to on, reads and writes localStorage, honours the initial prop, and forwards state in Change setup", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<RecordSession topic={topic} speakSeconds={60} mode="video" />);
     await waitFor(() => expect(startButton()).toBeEnabled());
 
     const toggle = screen.getByRole("button", { name: "Virtual Interviewer" });
-    expect(toggle).toHaveAttribute("aria-pressed", "false");
-    expect(screen.queryByText("Interviewer")).not.toBeInTheDocument();
-
-    // Turning it on shows the stage, persists to localStorage, and forwards in Change setup.
-    await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("Interviewer")).toBeInTheDocument();
-    expect(localStorage.getItem(VIRTUAL_INTERVIEWER_KEY)).toBe("1");
+
+    // Turning it off hides the stage, persists to localStorage, and forwards in Change setup.
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Interviewer")).not.toBeInTheDocument();
+    expect(localStorage.getItem(VIRTUAL_INTERVIEWER_KEY)).toBe("0");
     expect(screen.getByRole("link", { name: "Change setup" })).toHaveAttribute(
       "href",
-      `/practice?topic=${topic.id}&speak=60&mode=video&interviewer=1`,
+      `/practice?topic=${topic.id}&speak=60&mode=video&interviewer=0`,
     );
     unmount();
 
     // A new session with no explicit prop reads the stored preference.
     const second = render(<RecordSession topic={topic} speakSeconds={60} mode="video" />);
     await waitFor(() => expect(startButton()).toBeEnabled());
-    expect(screen.getByRole("button", { name: "Virtual Interviewer" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("Interviewer")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Virtual Interviewer" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Interviewer")).not.toBeInTheDocument();
     second.unmount();
 
     // An explicit initial prop wins over localStorage.
-    render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={false} />);
+    render(<RecordSession topic={topic} speakSeconds={60} mode="video" interviewer={true} />);
     await waitFor(() => expect(startButton()).toBeEnabled());
-    expect(screen.getByRole("button", { name: "Virtual Interviewer" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.queryByText("Interviewer")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Virtual Interviewer" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Interviewer")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Change setup" })).toHaveAttribute(
       "href",
-      `/practice?topic=${topic.id}&speak=60&mode=video&interviewer=0`,
+      `/practice?topic=${topic.id}&speak=60&mode=video&interviewer=1`,
     );
   });
 
@@ -831,7 +836,12 @@ describe("Virtual Interviewer", () => {
     await waitFor(() => expect(video.srcObject).not.toBeNull());
     const initialStream = video.srcObject;
 
-    // Enable Virtual Interviewer before recording: same <video> node, stream intact, self-view visible.
+    // Disable and re-enable Virtual Interviewer before recording: same <video> node, stream intact, self-view visible.
+    await user.click(screen.getByRole("button", { name: "Virtual Interviewer" }));
+    expect(container.querySelector("video")).toBe(video);
+    expect(video.srcObject).toBe(initialStream);
+    expect(video).toBeVisible();
+
     await user.click(screen.getByRole("button", { name: "Virtual Interviewer" }));
     expect(container.querySelector("video")).toBe(video);
     expect(video.srcObject).toBe(initialStream);
@@ -875,9 +885,9 @@ describe("Virtual Interviewer", () => {
     expect(uploadCalls()).toHaveLength(1);
   });
 
-  it("renders the Virtual Interviewer stage and compact microphone meter in audio-only mode", async () => {
+  it("renders the Virtual Interviewer stage and compact microphone meter by default in audio-only mode", async () => {
     const advance = useFakeClock();
-    render(<RecordSession topic={topic} speakSeconds={60} mode="audio" interviewer={true} />);
+    render(<RecordSession topic={topic} speakSeconds={60} mode="audio" />);
     await waitFor(() => expect(startButton()).toBeEnabled());
 
     expect(document.querySelector("video")).toBeNull();

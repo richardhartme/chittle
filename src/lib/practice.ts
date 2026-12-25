@@ -46,6 +46,8 @@ export const SPEAK_TIMES: readonly SpeakSeconds[] = [120, 300, 600, null];
 
 export const DEFAULT_SPEAK_SECONDS = 120;
 
+export const DEFAULT_VIRTUAL_INTERVIEWER = true;
+
 /** How the query string spells no time limit. */
 const UNLIMITED = "unlimited";
 
