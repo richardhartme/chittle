@@ -219,8 +219,8 @@ describe("generateRoleTopics", () => {
     expect(Anthropic).not.toHaveBeenCalled();
     expect(openaiStream.mock.calls[0][0]).toMatchObject({
       model: "gpt-5-mini",
+      reasoning: { effort: "minimal" },
     });
-    expect(openaiStream.mock.calls[0][0].reasoning).toBeUndefined();
 
     const rows = await db.select().from(topics);
     expect(rows).toHaveLength(1);

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import OpenAI, { AuthenticationError as OpenAIAuthError } from "openai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { topics, userSeenTopics } from "@/db/schema";
@@ -8,11 +9,13 @@ import { claudeFails, claudeReplies, claudeRepliesInTurn, resetClaudeMock, strea
 import { createCategory, createTargetRole, createTopic, createUser, db, resetDb } from "@/test/db";
 import { saveTestKeys } from "@/test/keys";
 import { cookieJar, resetNextMocks } from "@/test/next";
+import { openaiFails, openaiRefuses, resetOpenAIMock } from "@/test/openai";
 
 vi.mock("@/db", async () => ({ db: (await import("@/test/db")).db }));
 vi.mock("next/headers", async () => (await import("@/test/next")).headersMock);
 vi.mock("next/navigation", async () => (await import("@/test/next")).navigationMock);
 vi.mock("@anthropic-ai/sdk", async (importOriginal) => (await import("@/test/claude")).anthropicMock(importOriginal));
+vi.mock("openai", async (importOriginal) => (await import("@/test/openai")).openaiMock(importOriginal));
 
 import { POST } from "./route";
 
@@ -165,6 +168,27 @@ describe("POST /api/topics/next", () => {
       expect(res.status).toBe(500);
       expect(JSON.stringify(log.mock.calls)).not.toContain("sk-ant-super-secret");
       log.mockRestore();
+    });
+
+    it("returns provider-named 502 errors on active provider auth failure or refusal without falling back", async () => {
+      resetOpenAIMock();
+      const user = await signIn();
+      await saveTestKeys(user.id, { anthropic: "sk-ant-backup", openai: "sk-proj-active" }, "openai");
+      await createCategory("behavioural", "Behavioural", "star");
+      const role = await createTargetRole(user.id);
+
+      openaiFails(new OpenAIAuthError(401, { error: "bad" }, "invalid sk-proj-active", new Headers()));
+      const authRes = await post({ category: "behavioural", targetRoleId: role.id });
+      expect(authRes.status).toBe(502);
+      expect(await authRes.json()).toEqual({ error: "OpenAI rejected the key." });
+      expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-proj-active", maxRetries: 0 }));
+      expect(Anthropic).not.toHaveBeenCalled();
+
+      openaiRefuses();
+      const refusalRes = await post({ category: "behavioural", targetRoleId: role.id });
+      expect(refusalRes.status).toBe(502);
+      expect(await refusalRes.json()).toEqual({ error: "OpenAI declined the request." });
+      expect(Anthropic).not.toHaveBeenCalled();
     });
 
     it("falls back to shared unseen topics and shared topic generation when the speaker has no Anthropic key", async () => {

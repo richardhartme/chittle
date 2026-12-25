@@ -24,6 +24,28 @@ export type ActiveLlmKeyLookup =
   | { status: "missing" }
   | { status: "unreadable"; provider: LlmProvider };
 
+type KeyExecutor = Pick<typeof db, "select" | "insert" | "update" | "delete">;
+
+async function savedLlmProviders(executor: KeyExecutor, userId: string): Promise<Set<Provider>> {
+  const rows = await executor
+    .select({ provider: providerKeys.provider })
+    .from(providerKeys)
+    .where(and(eq(providerKeys.userId, userId), inArray(providerKeys.provider, [...llmProviders])));
+  return new Set(rows.map((row) => row.provider));
+}
+
+async function upsertProviderKey(
+  executor: KeyExecutor,
+  userId: string,
+  which: Provider,
+  values: { encryptedKey: string; keyHint: string; updatedAt: ReturnType<typeof sql> },
+): Promise<void> {
+  await executor
+    .insert(providerKeys)
+    .values({ userId, provider: which, ...values })
+    .onConflictDoUpdate({ target: [providerKeys.userId, providerKeys.provider], set: values });
+}
+
 /** Checks a key with its provider and, if it's accepted, stores it encrypted, replacing any earlier one. */
 export async function saveProviderKey(userId: string, which: Provider, key: string): Promise<SaveResult> {
   const trimmed = key.trim();
@@ -53,27 +75,16 @@ export async function saveProviderKey(userId: string, which: Provider, key: stri
 
   if (isLlmProvider(which)) {
     await db.transaction(async (tx) => {
-      await tx
-        .insert(providerKeys)
-        .values({ userId, provider: which, ...values })
-        .onConflictDoUpdate({ target: [providerKeys.userId, providerKeys.provider], set: values });
-
+      await upsertProviderKey(tx, userId, which, values);
       const [user] = await tx.select({ llmProvider: users.llmProvider }).from(users).where(eq(users.id, userId));
-      const savedLlmRows = await tx
-        .select({ provider: providerKeys.provider })
-        .from(providerKeys)
-        .where(and(eq(providerKeys.userId, userId), inArray(providerKeys.provider, [...llmProviders])));
-      const savedLlm = new Set(savedLlmRows.map((row) => row.provider));
+      const savedLlm = await savedLlmProviders(tx, userId);
 
       if (!user?.llmProvider || !savedLlm.has(user.llmProvider)) {
         await tx.update(users).set({ llmProvider: which }).where(eq(users.id, userId));
       }
     });
   } else {
-    await db
-      .insert(providerKeys)
-      .values({ userId, provider: which, ...values })
-      .onConflictDoUpdate({ target: [providerKeys.userId, providerKeys.provider], set: values });
+    await upsertProviderKey(db, userId, which, values);
   }
 
   return { saved: true };
@@ -91,11 +102,7 @@ export async function removeProviderKey(userId: string, which: Provider): Promis
     const [user] = await tx.select({ llmProvider: users.llmProvider }).from(users).where(eq(users.id, userId));
     if (user?.llmProvider !== which) return;
 
-    const remainingRows = await tx
-      .select({ provider: providerKeys.provider })
-      .from(providerKeys)
-      .where(and(eq(providerKeys.userId, userId), inArray(providerKeys.provider, [...llmProviders])));
-    const remainingSet = new Set(remainingRows.map((row) => row.provider));
+    const remainingSet = await savedLlmProviders(tx, userId);
     const fallback = llmProviders.find((p) => remainingSet.has(p)) ?? null;
 
     await tx.update(users).set({ llmProvider: fallback }).where(eq(users.id, userId));
@@ -121,15 +128,11 @@ export async function setActiveLlmProvider(userId: string, which: LlmProvider): 
  * Falls back defensively to a saved LLM provider if `users.llmProvider` is null or desynced.
  */
 export async function getActiveLlmProvider(userId: string): Promise<LlmProvider | null> {
-  const [[user], savedLlmRows] = await Promise.all([
+  const [[user], savedLlm] = await Promise.all([
     db.select({ llmProvider: users.llmProvider }).from(users).where(eq(users.id, userId)),
-    db
-      .select({ provider: providerKeys.provider })
-      .from(providerKeys)
-      .where(and(eq(providerKeys.userId, userId), inArray(providerKeys.provider, [...llmProviders]))),
+    savedLlmProviders(db, userId),
   ]);
 
-  const savedLlm = new Set(savedLlmRows.map((row) => row.provider));
   if (user?.llmProvider && savedLlm.has(user.llmProvider)) return user.llmProvider;
   return llmProviders.find((p) => savedLlm.has(p)) ?? null;
 }

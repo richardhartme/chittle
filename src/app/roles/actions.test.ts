@@ -436,6 +436,34 @@ describe("updateTargetRoleAction & reextractRoleBriefAction", () => {
     expect((await getTargetRole(alice.id, role.id))?.roleBrief).toEqual(refreshedBrief);
   });
 
+  it("re-extracts the Role Brief using OpenAI when OpenAI is the active AI provider", async () => {
+    const alice = await signIn("alice@example.com");
+    await saveTestKeys(alice.id, { openai: "sk-proj-alice-reextract" });
+    const role = await createTargetRole(alice.id, {
+      title: "Staff Engineer",
+      seniorityLevel: "Staff",
+      jobDescription: "Lead distributed systems reliability.",
+      roleBrief: null,
+    });
+
+    const refreshedBrief: RoleBrief = {
+      seniorityLevel: "Staff",
+      summary: "Refreshed summary extracted by OpenAI.",
+      competencies: [
+        { competencyId: "technical_depth", barNote: "Explains deep reliability trade-offs." },
+        { competencyId: "ownership", barNote: "Owns multi-quarter reliability goals." },
+      ],
+    };
+    openaiReplies(refreshedBrief);
+
+    const result = await reextractRoleBriefAction(undefined, form({ roleId: role.id }));
+
+    expect(result).toEqual({ saved: true, extracted: true });
+    expect(OpenAI).toHaveBeenCalledWith(expect.objectContaining({ apiKey: "sk-proj-alice-reextract", maxRetries: 0 }));
+    expect(Anthropic).not.toHaveBeenCalled();
+    expect((await getTargetRole(alice.id, role.id))?.roleBrief).toEqual(refreshedBrief);
+  });
+
   it("reextractRoleBriefAction preserves existing Role Brief when no AI provider key is saved", async () => {
     vi.stubEnv("ANTHROPIC_API_KEY", "sk-ant-server-ignored");
     const alice = await signIn("alice@example.com");
